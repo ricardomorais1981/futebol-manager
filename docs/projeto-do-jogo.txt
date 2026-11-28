@@ -1,0 +1,615 @@
+Vamos organizar o projeto desde o início pensando em três objetivos:
+
+1.  Construir um protótipo jogável para Windows.
+
+2.  Desenvolver uma base técnica que permita transformar o protótipo em
+    um jogo completo e comercializável na Steam.
+
+3.  Preservar a possibilidade de criar futuramente uma versão para
+    Android, sem precisar reconstruir o motor de partidas.
+
+Minha proposta é dividir o desenvolvimento em etapas. Não vamos tentar
+construir o jogo inteiro de uma vez. Primeiro teremos uma partida
+funcional; depois acrescentaremos os demais sistemas.
+
+1. Tecnologias que utilizaremos
+
+File:Electron Software Framework Logo.svg - Wikimedia Commons
+
+Electron
+
+Transforma o aplicativo em um programa independente para Windows, com
+janela própria.
+
+React Logo Vector PNG | Modern JavaScript UI Library Emblem - freepng
+
+React
+
+Constrói as telas, menus, escalações, fichas dos jogadores e
+configurações táticas.
+
+Download Typescript Logo Vector Free | Logowik
+
+TypeScript
+
+Linguagem utilizada na interface e no motor de jogo, com organização e
+verificação de tipos.
+
+How to achieve top-notch scrolling performance using HTML5 Canvas - DEV
+Community
+
+Canvas 2D
+
+Desenha o campo, os jogadores, a bola e as movimentações durante as
+partidas.
+
+Logo SQLite – Logos PNG
+
+SQLite
+
+Armazena os dados do jogo, jogadores, clubes, configurações e progresso
+das temporadas.
+
+Logo Vite JS – Logos PNG
+
+Vite
+
+Ferramenta para desenvolver e compilar a interface do aplicativo.
+
+Por que essa combinação?
+
+Ela permite desenvolver um aplicativo para Windows com tecnologias web,
+sem obrigar que o jogo funcione dentro de um navegador. Também facilita
+o reaproveitamento de boa parte do código em uma futura versão para
+Android.
+
+Uma observação importante: Electron não será responsável pela simulação
+do futebol. Ele apenas executará o aplicativo e suas telas.
+
+2. Arquitetura do jogo
+
+Esta é a parte mais importante da organização.
+
+Vamos dividir o programa em quatro grandes componentes independentes.
+
+1. Interface do jogo
+
+React
+
+Menus, escalação, táticas, fichas, placar e controles da partida.
+
+2. Motor de partidas
+
+TypeScript independente
+
+Movimentação, posicionamento, passes, dribles, disputas, finalizações,
+goleiros e inteligência artificial.
+
+3. Dados e armazenamento
+
+SQLite
+
+Jogadores, atributos, clubes, partidas, resultados e arquivos de
+salvamento.
+
+4. Aplicativo para Windows
+
+Electron
+
+Janela do jogo, execução local, acesso controlado aos arquivos e
+distribuição.
+
+O motor de partidas será independente do Electron e do React. Isso
+significa que poderemos, no futuro, utilizar o mesmo motor em outra
+interface, inclusive no Android.
+
+3. Estrutura de pastas do projeto
+
+Esta será a estrutura planejada para o código-fonte:
+
+football-manager/
+
+│
+
+├── electron/
+
+│ ├── main.ts
+
+│ └── preload.ts
+
+│
+
+├── src/
+
+│ │
+
+│ ├── app/
+
+│ │ ├── App.tsx
+
+│ │ └── navigation/
+
+│ │
+
+│ ├── screens/
+
+│ │ ├── MainMenu/
+
+│ │ ├── TeamSelection/
+
+│ │ ├── Squad/
+
+│ │ ├── Tactics/
+
+│ │ ├── Match/
+
+│ │ └── Results/
+
+│ │
+
+│ ├── components/
+
+│ │ ├── FootballField/
+
+│ │ ├── Player/
+
+│ │ ├── PlayerCard/
+
+│ │ ├── Formation/
+
+│ │ └── MatchControls/
+
+│ │
+
+│ ├── game-engine/
+
+│ │ ├── match/
+
+│ │ ├── movement/
+
+│ │ ├── positioning/
+
+│ │ ├── passing/
+
+│ │ ├── dribbling/
+
+│ │ ├── defending/
+
+│ │ ├── shooting/
+
+│ │ ├── goalkeeper/
+
+│ │ ├── tactics/
+
+│ │ ├── artificial-intelligence/
+
+│ │ └── physics/
+
+│ │
+
+│ ├── data/
+
+│ │ ├── players/
+
+│ │ ├── clubs/
+
+│ │ ├── formations/
+
+│ │ └── initial-database/
+
+│ │
+
+│ ├── services/
+
+│ │ ├── database/
+
+│ │ ├── save-game/
+
+│ │ └── settings/
+
+│ │
+
+│ └── types/
+
+│
+
+├── public/
+
+│ ├── images/
+
+│ ├── icons/
+
+│ └── field/
+
+│
+
+├── tests/
+
+│ ├── engine/
+
+│ ├── movement/
+
+│ ├── shooting/
+
+│ └── artificial-intelligence/
+
+│
+
+├── package.json
+
+├── tsconfig.json
+
+└── vite.config.ts
+
+Essa é uma estrutura inicial planejada. Não significa que todos esses
+arquivos serão criados imediatamente. Cada pasta será preenchida
+conforme avançarmos.
+
+4. Etapas de desenvolvimento
+
+Organizei o desenvolvimento em 14 etapas, mas vamos trabalhar nas
+primeiras para produzir o protótipo jogável.
+
+Fase 1 — Fundação do aplicativo
+
+Prioridade inicial
+
+  -----------------------------------------------------------------------
+  Etapa       O que faremos
+  ----------- -----------------------------------------------------------
+  1.1         Examinar o ZIP da versão anterior e identificar o que pode
+              ser reaproveitado.
+
+  1.2         Preparar o ambiente de desenvolvimento no Windows.
+
+  1.3         Criar a estrutura Electron + React + TypeScript + Vite.
+
+  1.4         Configurar a janela do jogo, ícone, resolução e
+              funcionamento independente do navegador.
+
+  1.5         Criar a primeira tela e verificar se o aplicativo abre
+              corretamente.
+  -----------------------------------------------------------------------
+
+Resultado esperado: um aplicativo básico funcionando no Windows.
+
+Fase 2 — Jogadores e clubes
+
+  -----------------------------------------------------------------------
+  Etapa         O que faremos
+  ------------- ---------------------------------------------------------
+  2.1           Criar dois clubes fictícios.
+
+  2.2           Criar os elencos com 22 jogadores ou mais.
+
+  2.3           Implementar os 57 atributos individuais.
+
+  2.4           Implementar as características antropométricas.
+
+  2.5           Implementar experiência e adequação às funções.
+
+  2.6           Criar fichas individuais dos jogadores.
+  -----------------------------------------------------------------------
+
+Resultado esperado: dois clubes com jogadores e características
+individuais cadastradas.
+
+Fase 3 — Escalação e formações
+
+  -----------------------------------------------------------------------
+  Etapa        O que faremos
+  ------------ ----------------------------------------------------------
+  3.1          Criar tela de elenco.
+
+  3.2          Permitir escolher os 11 titulares.
+
+  3.3          Implementar as dez formações aprovadas.
+
+  3.4          Permitir posicionar qualquer jogador em qualquer função.
+
+  3.5          Configurar formações com e sem posse.
+
+  3.6          Implementar as trocas de posição entre as duas formações.
+  -----------------------------------------------------------------------
+
+Resultado esperado: treinador consegue montar sua equipe e definir sua
+organização em campo.
+
+Fase 4 — Instruções táticas
+
+  -----------------------------------------------------------------------
+  Etapa          O que faremos
+  -------------- --------------------------------------------------------
+  4.1            Implementar instruções coletivas com posse.
+
+  4.2            Implementar instruções coletivas sem posse.
+
+  4.3            Implementar instruções individuais com posse.
+
+  4.4            Implementar instruções individuais sem posse.
+
+  4.5            Criar a tela de configuração tática.
+
+  4.6            Fazer o motor interpretar as instruções.
+  -----------------------------------------------------------------------
+
+Resultado esperado: as decisões do treinador começam a influenciar o
+comportamento dos jogadores.
+
+Fase 5 — Motor de movimentação
+
+Esta será uma das etapas mais importantes.
+
+-   Movimentação individual dos jogadores.
+
+-   Posicionamento de acordo com a formação.
+
+-   Deslocamentos com e sem posse.
+
+-   Distâncias e velocidade de movimentação.
+
+-   Aceleração e desaceleração.
+
+-   Resistência física e gasto de energia.
+
+-   Transições entre as formações.
+
+-   Ocupação dos espaços e movimentação coletiva.
+
+Resultado esperado: os 22 jogadores conseguem se movimentar de maneira
+coerente com as decisões táticas.
+
+Fase 6 — Motor de ações com a bola
+
+-   Passe curto.
+
+-   Passe longo.
+
+-   Lançamento.
+
+-   Cruzamento.
+
+-   Recepção e domínio.
+
+-   Condução.
+
+-   Dribles.
+
+-   Proteção da bola.
+
+-   Interceptações.
+
+-   Desarmes.
+
+-   Disputas físicas e aéreas.
+
+Resultado esperado: os jogadores conseguem disputar a posse e construir
+jogadas.
+
+Fase 7 — Finalizações e goleiros
+
+-   Cálculo da qualidade das oportunidades.
+
+-   Aplicação dos atributos do finalizador.
+
+-   Posicionamento e atributos do goleiro.
+
+-   Direção e altura dos chutes.
+
+-   Bloqueios e desvios.
+
+-   Defesas, rebotes e gols.
+
+-   Pênaltis.
+
+Resultado esperado: o jogo consegue produzir finalizações e determinar
+seus resultados.
+
+Fase 8 — Inteligência artificial adversária
+
+-   Escolha de formação.
+
+-   Escolha dos titulares.
+
+-   Configuração tática.
+
+-   Interpretação das características dos próprios jogadores.
+
+-   Análise do comportamento adversário.
+
+-   Decisões durante a partida.
+
+-   Adaptações táticas.
+
+Resultado esperado: o treinador humano enfrenta um adversário que também
+toma decisões táticas.
+
+Fase 9 — Funcionamento completo da partida
+
+-   Relógio.
+
+-   Primeiro e segundo tempos.
+
+-   Intervalo.
+
+-   Acréscimos.
+
+-   Reinícios de jogo.
+
+-   Laterais.
+
+-   Escanteios.
+
+-   Tiros de meta.
+
+-   Faltas.
+
+-   Pênaltis.
+
+-   Placar e estatísticas.
+
+Resultado esperado: uma partida completa, do apito inicial ao final.
+
+Fase 10 — Interface de acompanhamento
+
+-   Campo com os jogadores e a bola.
+
+-   Placar.
+
+-   Cronômetro.
+
+-   Identificação dos atletas.
+
+-   Indicadores de energia.
+
+-   Estatísticas.
+
+-   Controles de velocidade da simulação.
+
+-   Pausa.
+
+-   Alterações táticas durante o jogo.
+
+Resultado esperado: o treinador consegue acompanhar e controlar a
+partida.
+
+Protótipo jogável
+
+Ao terminar a Fase 10, teremos o primeiro grande objetivo: dois clubes
+disputando uma partida completa, com escalações, táticas, jogadores
+individualizados e treinador adversário controlado pela IA.
+
+Fase 11 — Testes e equilíbrio
+
+Vamos testar principalmente:
+
+-   Se as instruções táticas produzem efeitos perceptíveis.
+
+-   Se atributos diferentes geram comportamentos diferentes.
+
+-   Se formações produzem vantagens e desvantagens.
+
+-   Se a IA toma decisões coerentes.
+
+-   Se os resultados das partidas são plausíveis.
+
+-   Se existem comportamentos repetitivos ou abusivos.
+
+-   Se o motor funciona sem travamentos.
+
+Fase 12 — Sistemas de carreira e competições
+
+Depois que o protótipo estiver funcionando:
+
+-   Quatro divisões nacionais.
+
+-   Copa Nacional.
+
+-   Torneios continentais.
+
+-   Calendário.
+
+-   Classificação.
+
+-   Promoção e rebaixamento.
+
+-   Temporadas.
+
+Fase 13 — Administração do clube
+
+-   Mercado de jogadores.
+
+-   Contratações e vendas.
+
+-   Scout.
+
+-   Salários e finanças.
+
+-   Evolução dos jogadores.
+
+-   Salvamento e carregamento de temporadas.
+
+Fase 14 — Preparação para lançamento
+
+-   Interface definitiva.
+
+-   Sons e efeitos.
+
+-   Animações e recursos visuais.
+
+-   Configurações gráficas.
+
+-   Testes de desempenho.
+
+-   Instalador para Windows.
+
+-   Sistema de atualização.
+
+-   Preparação para publicação na Steam.
+
+-   Posteriormente, adaptação para Android.
+
+5. Como organizaremos o desenvolvimento
+
+Minha sugestão é utilizar três ambientes:
+
+Desenvolvimento
+
+Onde criaremos e modificaremos os arquivos do jogo.
+
+Seu computador Windows
+
+Testes
+
+Onde executaremos o aplicativo e verificaremos cada funcionalidade.
+
+Aplicativo de desenvolvimento
+
+Versões estáveis
+
+Cópias identificadas e preservadas quando uma etapa estiver funcionando.
+
+Backups e versões numeradas
+
+Também adotaremos algumas regras:
+
+-   Não avançar para uma etapa importante sem testar a anterior.
+
+-   Não substituir arquivos funcionais sem preservar uma cópia.
+
+-   Não implementar vários sistemas simultaneamente.
+
+-   Testar o motor de partidas separadamente da interface sempre que
+    possível.
+
+-   Manter o código organizado para facilitar futuras alterações.
+
+-   Priorizar soluções leves, sem acrescentar complexidade
+    desnecessária.
+
+6. O que precisamos fazer primeiro
+
+Como você ainda não consegue enviar o ZIP anterior, não vamos começar a
+escrever o código definitivo. Primeiro precisamos examinar o projeto
+antigo para descobrir se podemos aproveitar alguma coisa.
+
+Quando o arquivo estiver disponível, seguiremos esta sequência:
+
+1.  Examinar todos os arquivos do ZIP.
+
+2.  Identificar tecnologias e funcionalidades existentes.
+
+3.  Verificar o que pode ser reaproveitado.
+
+4.  Comparar a estrutura antiga com a nova arquitetura.
+
+5.  Definir a estrutura definitiva.
+
+6.  Começar a implementação da Fase 1.
+
+Minha recomendação é preservar a simplicidade do protótipo. Não
+precisamos construir agora um jogo comercial completo. Precisamos
+construir um motor de futebol funcional, capaz de demonstrar que as
+decisões táticas do treinador realmente fazem diferença.
+
+Esse será o fundamento de todo o projeto.

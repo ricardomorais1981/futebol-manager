@@ -1,0 +1,156 @@
+// Desenho do campo em Canvas 2D. Medidas oficiais em metros (campo 105 x 68).
+import type { PartidaView } from './viewModel';
+import { corContraste } from './viewModel';
+
+export const CAMPO = { comprimento: 105, largura: 68 } as const;
+export const MARGEM = 4; // metros de grama em volta das linhas
+export const PROPORCAO = (CAMPO.comprimento + 2 * MARGEM) / (CAMPO.largura + 2 * MARGEM);
+
+const M = {
+  raioCirculo: 9.15,
+  grandeAreaProf: 16.5,
+  grandeAreaLarg: 40.32,
+  pequenaAreaProf: 5.5,
+  pequenaAreaLarg: 18.32,
+  marcaPenalti: 11,
+  raioEscanteio: 1,
+  golLarg: 7.32,
+  golProf: 2,
+};
+
+export interface Escala { px: number; ox: number; oy: number } // pixels por metro + origem
+
+export function calcularEscala(larguraPx: number, alturaPx: number): Escala {
+  const px = Math.min(larguraPx / (CAMPO.comprimento + 2 * MARGEM), alturaPx / (CAMPO.largura + 2 * MARGEM));
+  const ox = (larguraPx - CAMPO.comprimento * px) / 2;
+  const oy = (alturaPx - CAMPO.largura * px) / 2;
+  return { px, ox, oy };
+}
+
+export function desenharCampo(ctx: CanvasRenderingContext2D, w: number, h: number, e: Escala): void {
+  const X = (m: number) => e.ox + m * e.px;
+  const Y = (m: number) => e.oy + m * e.px;
+  const L = CAMPO.comprimento, A = CAMPO.largura;
+
+  // grama com faixas
+  ctx.fillStyle = '#2e7d32';
+  ctx.fillRect(0, 0, w, h);
+  const faixas = 14;
+  for (let i = 0; i < faixas; i++) {
+    if (i % 2 === 0) continue;
+    ctx.fillStyle = '#33873a';
+    ctx.fillRect(X((L / faixas) * i), Y(-MARGEM), (L / faixas) * e.px, (A + 2 * MARGEM) * e.px);
+  }
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.lineWidth = Math.max(1.5, 0.12 * e.px); // 12 cm (oficial), mínimo 1,5 px
+  ctx.lineCap = 'round';
+
+  // linhas externas e meio-campo
+  ctx.strokeRect(X(0), Y(0), L * e.px, A * e.px);
+  linha(ctx, X(L / 2), Y(0), X(L / 2), Y(A));
+
+  // círculo central e marca central
+  circulo(ctx, X(L / 2), Y(A / 2), M.raioCirculo * e.px);
+  ponto(ctx, X(L / 2), Y(A / 2), 0.25 * e.px);
+
+  for (const lado of [0, 1] as const) {
+    const dir = lado === 0 ? 1 : -1;
+    const base = lado === 0 ? 0 : L;
+    // grande área
+    const ga = M.grandeAreaLarg;
+    retangulo(ctx, X(base), Y((A - ga) / 2), dir * M.grandeAreaProf * e.px, ga * e.px);
+    // pequena área
+    const pa = M.pequenaAreaLarg;
+    retangulo(ctx, X(base), Y((A - pa) / 2), dir * M.pequenaAreaProf * e.px, pa * e.px);
+    // marca do pênalti
+    const px = base + dir * M.marcaPenalti;
+    ponto(ctx, X(px), Y(A / 2), 0.25 * e.px);
+    // arco da grande área (parte do círculo de 9,15 m fora da área)
+    const ang = Math.acos((M.grandeAreaProf - M.marcaPenalti) / M.raioCirculo);
+    ctx.beginPath();
+    if (lado === 0) ctx.arc(X(px), Y(A / 2), M.raioCirculo * e.px, -ang, ang);
+    else ctx.arc(X(px), Y(A / 2), M.raioCirculo * e.px, Math.PI - ang, Math.PI + ang);
+    ctx.stroke();
+    // gol (fora da linha de fundo)
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    retangulo(ctx, X(base), Y((A - M.golLarg) / 2), -dir * M.golProf * e.px, M.golLarg * e.px);
+    ctx.restore();
+  }
+  // arcos de escanteio
+  const r = M.raioEscanteio * e.px;
+  arco(ctx, X(0), Y(0), r, 0, Math.PI / 2);
+  arco(ctx, X(L), Y(0), r, Math.PI / 2, Math.PI);
+  arco(ctx, X(L), Y(A), r, Math.PI, 1.5 * Math.PI);
+  arco(ctx, X(0), Y(A), r, 1.5 * Math.PI, 2 * Math.PI);
+}
+
+export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e: Escala): void {
+  const X = (m: number) => e.ox + m * e.px;
+  const Y = (m: number) => e.oy + m * e.px;
+  const raio = Math.max(7, 1.3 * e.px);
+
+  for (const j of p.jogadores) {
+    const clube = p.clubes[j.lado];
+    const cor = j.goleiro && clube.goleiro ? clube.goleiro : clube.cores.camisa;
+    // sombra
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath();
+    ctx.arc(X(j.x) + raio * 0.15, Y(j.y) + raio * 0.2, raio, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = cor;
+    ctx.beginPath();
+    ctx.arc(X(j.x), Y(j.y), raio, 0, Math.PI * 2);
+    ctx.fill();
+    // contorno: branco se a camisa se confunde com a grama, senão escuro
+    const pertoDaGrama = distanciaCor(cor, '#2e7d32') < 90;
+    ctx.lineWidth = Math.max(1, raio * (pertoDaGrama ? 0.22 : 0.14));
+    ctx.strokeStyle = pertoDaGrama ? 'rgba(255,255,255,0.95)' : 'rgba(0,0,0,0.55)';
+    ctx.stroke();
+    ctx.fillStyle = j.goleiro ? corContraste(cor) : clube.cores.numero;
+    ctx.font = `bold ${Math.round(raio * 1.05)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(j.numero), X(j.x), Y(j.y) + raio * 0.05);
+  }
+
+  // bola (sombra afastada conforme altura z)
+  const z = p.bola.z ?? 0;
+  const rb = Math.max(3, 0.45 * e.px) * (1 + Math.min(z, 10) * 0.04);
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath();
+  ctx.arc(X(p.bola.x) + z * e.px * 0.3, Y(p.bola.y) + z * e.px * 0.3, rb * 0.9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#111111';
+  ctx.lineWidth = Math.max(1, rb * 0.3);
+  ctx.beginPath();
+  ctx.arc(X(p.bola.x), Y(p.bola.y), rb, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+}
+
+function linha(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number) {
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+}
+function circulo(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+}
+function ponto(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.beginPath(); ctx.arc(x, y, Math.max(1.5, r), 0, Math.PI * 2); ctx.fill();
+}
+function arco(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, a0: number, a1: number) {
+  ctx.beginPath(); ctx.arc(x, y, r, a0, a1); ctx.stroke();
+}
+function retangulo(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.stroke();
+}
+
+/** distância euclidiana RGB (0..441) entre duas cores #rrggbb */
+export function distanciaCor(c1: string, c2: string): number {
+  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) || 0);
+  const [a, b] = [rgb(c1), rgb(c2)];
+  return Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+}

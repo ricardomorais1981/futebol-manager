@@ -1,0 +1,102 @@
+import { useEffect, useRef, useState } from 'react';
+import { FootballField } from './FootballField';
+import type { FontePartida } from './fonte';
+import { t } from './i18n';
+import type { PartidaView } from './viewModel';
+import { formatarRelogio } from './viewModel';
+
+const VELOCIDADES = [1, 2, 4] as const;
+type Velocidade = (typeof VELOCIDADES)[number];
+
+declare global {
+  interface Window { __fm?: { ler: () => PartidaView; fonte: string; rodando: () => boolean } }
+}
+
+export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
+  const [partida, setPartida] = useState<PartidaView>(() => fonte.ler());
+  const [rodando, setRodando] = useState(false);
+  const [iniciado, setIniciado] = useState(false);
+  const [velocidade, setVelocidade] = useState<Velocidade>(1);
+  const [erro, setErro] = useState<string | null>(null);
+  const velRef = useRef<Velocidade>(1);
+  velRef.current = velocidade;
+  const rodandoRef = useRef(false);
+  rodandoRef.current = rodando;
+
+  useEffect(() => {
+    window.__fm = { ler: () => fonte.ler(), fonte: fonte.nome, rodando: () => rodandoRef.current };
+  }, [fonte]);
+
+  // laço de animação: tempo real × velocidade
+  useEffect(() => {
+    if (!rodando) return;
+    let id = 0;
+    let anterior = performance.now();
+    const quadro = (agora: number) => {
+      const dt = Math.min(0.25, (agora - anterior) / 1000); // evita saltos após aba inativa
+      anterior = agora;
+      try {
+        fonte.avancar(dt * velRef.current);
+        setPartida(fonte.ler());
+        if (fonte.terminou()) { setRodando(false); return; }
+      } catch (e) {
+        setErro(String(e));
+        setRodando(false);
+        console.error(e);
+        return;
+      }
+      id = requestAnimationFrame(quadro);
+    };
+    id = requestAnimationFrame(quadro);
+    return () => cancelAnimationFrame(id);
+  }, [rodando, fonte]);
+
+  const reiniciar = () => { fonte.reiniciar(); setPartida(fonte.ler()); setRodando(false); setIniciado(false); setErro(null); };
+  const [casa, fora] = partida.clubes;
+  const periodo = partida.periodo === 'fim' ? t('fimDeJogo')
+    : partida.periodo === 'segundo' ? t('segundoTempo')
+    : partida.periodo === 'intervalo' ? t('intervalo') : t('primeiroTempo');
+
+  return (
+    <div className="app">
+      <header className="placar" data-testid="placar">
+        <span className="time casa">
+          <i className="cor" style={{ background: casa.cores.camisa }} />
+          {partida.posse === 0 && <b className="bola-posse" title={t('posse')}>●</b>}
+          {casa.nome}
+        </span>
+        <span className="gols" data-testid="gols">{partida.placar[0]} – {partida.placar[1]}</span>
+        <span className="time fora">
+          {fora.nome}
+          {partida.posse === 1 && <b className="bola-posse" title={t('posse')}>●</b>}
+          <i className="cor" style={{ background: fora.cores.camisa }} />
+        </span>
+        <span className="relogio" data-testid="relogio">{formatarRelogio(partida.segundos)}</span>
+        <span className="periodo">{periodo}</span>
+      </header>
+
+      <FootballField partida={partida} />
+
+      <footer className="controles">
+        <button data-testid="btn-iniciar" onClick={() => { setRodando(!rodando); setIniciado(true); }} disabled={fonte.terminou()}>
+          {fonte.terminou() ? t('fimDeJogo') : rodando ? t('pausar') : iniciado ? t('continuar') : t('iniciar')}
+        </button>
+        <button onClick={reiniciar}>{t('reiniciar')}</button>
+        <span className="rotulo">{t('velocidade')}:</span>
+        {VELOCIDADES.map((v) => (
+          <button key={v} data-testid={`vel-${v}`} className={v === velocidade ? 'ativo' : ''} onClick={() => setVelocidade(v)}>
+            {v}x
+          </button>
+        ))}
+        {fonte.trocarPosse && (
+          <button data-testid="btn-posse" onClick={() => { fonte.trocarPosse?.(); setPartida(fonte.ler()); }} disabled={fonte.terminou()}>
+            {t('trocarPosse')}
+          </button>
+        )}
+        <span className="status">
+          {erro ? `${t('erroMotor')}: ${erro}` : aviso ?? (fonte.nome === 'motor' ? t('motorConectado') : t('aguardandoMotor'))}
+        </span>
+      </footer>
+    </div>
+  );
+}

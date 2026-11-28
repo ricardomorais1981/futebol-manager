@@ -1,0 +1,1393 @@
+FUTEBOL MANAGER
+
+Documento mestre de projeto, especificações e continuidade
+
+Versão do documento: 1.0 • Data: 20 de novembro de 2026
+
+Status: especificação consolidada até o início do protótipo jogável.
+
+Formato-alvo inicial: aplicativo para Windows; possibilidade futura de
+publicação na Steam e adaptação para Android.
+
+CONTROLE DO DOCUMENTO
+
+Este documento reúne as decisões tomadas até aqui para orientar a
+continuidade do projeto. Ele é uma especificação de referência, não uma
+afirmação de que todos os sistemas descritos já estejam programados.
+
+  -----------------------------------------------------------------------
+  Status                              Significado
+  ----------------------------------- -----------------------------------
+  DEFINIDO                            Regra ou decisão aprovada pelo
+                                      usuário.
+
+  PROVISÓRIO                          Proposta aceita como ponto de
+                                      partida, sujeita a testes e
+                                      calibração.
+
+  PENDENTE                            Detalhe ainda não decidido ou
+                                      sistema ainda não implementado.
+
+  FUTURO                              Funcionalidade planejada para
+                                      depois do protótipo jogável.
+  -----------------------------------------------------------------------
+
+Regra de trabalho: avançar passo a passo, fazendo uma pergunta de cada
+vez quando uma decisão do usuário for necessária. Quando o usuário
+delegar uma escolha técnica, priorizar a alternativa mais simples, leve
+e sustentável.
+
+1. PROPOSTA DO JOGO
+
+O projeto é um jogo de futebol manager centrado na atuação do treinador.
+A essência não é acumular dinheiro, administrar instalações ou vencer
+por ter o elenco mais caro: é utilizar da melhor maneira os jogadores
+disponíveis por meio de decisões de escalação, organização, instruções
+individuais e coletivas e adaptações táticas.
+
+O jogador humano comanda um clube e enfrenta equipes controladas por
+treinadores de inteligência artificial. A IA deve obedecer às mesmas
+regras e limitações do treinador humano. A diferença é somente quem toma
+as decisões.
+
+1.1 Objetivos centrais
+
+-   Fazer com que atributos individuais influenciem o comportamento e a
+    execução das ações, sem determinar sozinhos o resultado.
+
+-   Fazer com que as decisões táticas tenham consequências perceptíveis
+    no posicionamento, movimentação, desgaste, criação de oportunidades
+    e defesa.
+
+-   Permitir que qualquer jogador seja escalado em qualquer função, sem
+    posições fixas impostas pelo programa.
+
+-   Premiar a coerência entre características dos atletas, funções,
+    formação, instruções e estratégia.
+
+-   Evitar que maior riqueza produza vantagem excessiva; mercado e
+    finanças são secundários.
+
+-   Manter a primeira versão simples e funcional, deixando sofisticações
+    para versões posteriores.
+
+1.2 Plataforma e modelo de lançamento
+
+-   Primeira plataforma: aplicativo instalado no Windows, com janela
+    própria, não apenas um site aberto no navegador.
+
+-   Objetivo futuro: preparar o produto para distribuição na Steam.
+
+-   Possibilidade futura: versão Android, depois de validar a
+    jogabilidade no PC.
+
+-   Primeira versão offline e single-player.
+
+-   Todos os clubes, jogadores, nomes e personagens serão fictícios.
+
+1.3 Escopo do primeiro protótipo jogável
+
+O primeiro protótipo não precisa conter a carreira completa. Deve provar
+que o núcleo do jogo funciona:
+
+-   Dois clubes fictícios e seus elencos.
+
+-   Seleção de titulares e montagem das formações.
+
+-   Configuração de instruções táticas coletivas e individuais.
+
+-   Motor de movimentação dos 22 jogadores.
+
+-   Passes, recepções, condução, dribles, interceptações e desarmes.
+
+-   Finalizações, goleiros e determinação de gols.
+
+-   Treinador adversário controlado pela IA.
+
+-   Partida completa com relógio, placar e reinícios essenciais.
+
+-   Interface que permita observar a partida e testar se decisões
+    diferentes geram comportamentos diferentes.
+
+2. MODELO DE JOGADOR: VARIÁVEIS DA ENGINE
+
+Cada jogador possui 57 atributos individuais distribuídos em três
+categorias. Além deles, há quatro características antropométricas. O
+jogador não tem posição fixa: sua adequação a uma função é calculada
+conforme os atributos, a função escolhida e o contexto com ou sem posse.
+
+2.1 Atributos técnicos — 24
+
+  -----------------------------------------------------------------------
+  Nº                                  Atributo
+  ----------------------------------- -----------------------------------
+  1                                   Passe curto
+
+  2                                   Passe longo
+
+  3                                   Lançamento
+
+  4                                   Cruzamento
+
+  5                                   Passe em profundidade
+
+  6                                   Visão de jogo
+
+  7                                   Domínio de bola
+
+  8                                   Controle de bola
+
+  9                                   Condução de bola
+
+  10                                  Drible
+
+  11                                  Proteção de bola
+
+  12                                  Finalização
+
+  13                                  Chute de longa distância
+
+  14                                  Cabeceio ofensivo
+
+  15                                  Cabeceio defensivo
+
+  16                                  Primeiro toque
+
+  17                                  Bola parada – faltas
+
+  18                                  Bola parada – escanteios
+
+  19                                  Bola parada – pênaltis
+
+  20                                  Desarme
+
+  21                                  Interceptação
+
+  22                                  Marcação individual
+
+  23                                  Jogo de primeira
+
+  24                                  Uso do pé não dominante
+  -----------------------------------------------------------------------
+
+2.2 Atributos físicos — 16
+
+  -----------------------------------------------------------------------
+  Nº                                  Atributo
+  ----------------------------------- -----------------------------------
+  1                                   Velocidade máxima
+
+  2                                   Aceleração
+
+  3                                   Agilidade
+
+  4                                   Equilíbrio
+
+  5                                   Força física
+
+  6                                   Resistência física
+
+  7                                   Resistência muscular
+
+  8                                   Impulsão
+
+  9                                   Potência muscular
+
+  10                                  Velocidade de reação
+
+  11                                  Coordenação motora
+
+  12                                  Flexibilidade
+
+  13                                  Mobilidade
+
+  14                                  Mudança de direção
+
+  15                                  Capacidade de recuperação
+
+  16                                  Robustez física
+  -----------------------------------------------------------------------
+
+2.3 Atributos mentais e cognitivos — 17
+
+  -----------------------------------------------------------------------
+  Nº                                  Atributo
+  ----------------------------------- -----------------------------------
+  1                                   Inteligência tática
+
+  2                                   Tomada de decisão
+
+  3                                   Concentração
+
+  4                                   Antecipação
+
+  5                                   Posicionamento
+
+  6                                   Leitura de jogo
+
+  7                                   Criatividade
+
+  8                                   Compostura
+
+  9                                   Coragem
+
+  10                                  Determinação
+
+  11                                  Disciplina tática
+
+  12                                  Trabalho em equipe
+
+  13                                  Liderança
+
+  14                                  Agressividade competitiva
+
+  15                                  Consistência
+
+  16                                  Capacidade de adaptação
+
+  17                                  Resiliência
+  -----------------------------------------------------------------------
+
+Distinções importantes: Concentração representa foco e atenção;
+Compostura, controle emocional sob tensão; Determinação, persistência
+diante de dificuldades; Resiliência, recuperação emocional após erros,
+gols sofridos e derrotas.
+
+2.4 Características antropométricas — 4
+
+  -----------------------------------------------------------------------
+  Característica          Unidade                 Comportamento previsto
+  ----------------------- ----------------------- -----------------------
+  Altura                  cm                      Pode crescer na
+                                                  juventude e estabilizar
+                                                  na maturidade;
+                                                  influencia alcance e
+                                                  disputas aéreas.
+
+  Peso                    kg                      Pode aumentar ou
+                                                  diminuir; excesso pode
+                                                  prejudicar aceleração e
+                                                  agilidade.
+
+  Percentual de gordura   %                       Pode variar; redução
+  corporal                                        adequada pode favorecer
+                                                  velocidade, aceleração
+                                                  e resistência.
+
+  Massa muscular          kg                      Pode variar; aumento
+                                                  pode favorecer força e
+                                                  potência, conforme o
+                                                  contexto.
+  -----------------------------------------------------------------------
+
+As quatro características corporais são variáveis dinâmicas
+independentes. Idade não determina sozinha a condição física ou o
+declínio. Treino e alimentação podem manter ou modificar gordura e massa
+muscular mesmo em idade avançada.
+
+2.5 Indicadores calculados e experiência
+
+-   Adequação à Função: indicador calculado, não atributo fixo. Deriva
+    dos atributos, da função escolhida e do contexto com/sem posse. A
+    experiência naquela função também influencia.
+
+-   Experiência por função: cresce conforme o jogador é escalado e atua
+    naquela função.
+
+-   Profissionalismo: indicador informativo calculado de 1 a 100 a
+    partir de Determinação, Disciplina tática, Consistência, Capacidade
+    de adaptação e Tomada de decisão. Não é um 58º atributo e os
+    atributos-base continuam sendo usados diretamente.
+
+-   Classificação geral do jogador: cálculo ainda pendente.
+
+2.6 Treino, alimentação e adesão
+
+O treinador poderá recomendar programas para reduzir gordura, aumentar
+ou manter massa muscular, melhorar condicionamento ou preservar
+capacidades físicas. São recomendações, não ordens. A adesão do jogador
+depende de características mentais/cognitivas como Determinação,
+Disciplina tática, Capacidade de adaptação e Tomada de decisão. O
+mapeamento exato ainda está pendente.
+
+2.7 Níveis de informação sobre jogadores
+
+  -----------------------------------------------------------------------
+  Grupo                               Informações disponíveis
+  ----------------------------------- -----------------------------------
+  Próprio elenco                      Ficha completa: 57 atributos,
+                                      quatro características
+                                      antropométricas, experiência por
+                                      função, adequação numérica às
+                                      funções, profissionalismo calculado
+                                      e evolução.
+
+  Jogadores avaliados por scout       Informações graduais conforme áreas
+                                      avaliadas; faixas qualitativas e,
+                                      mediante avaliação aprofundada,
+                                      valores exatos dos atributos que
+                                      compõem uma área.
+
+  Demais jogadores                    Informações genéricas: idade,
+                                      avaliação aproximada, qualidades
+                                      técnicas/físicas/mentais gerais,
+                                      funções aparentes e características
+                                      físicas gerais.
+  -----------------------------------------------------------------------
+
+O nível de informação depende da relação do jogador com o clube e do
+trabalho de observação, não apenas da qualidade do atleta.
+
+3. SCOUTING
+
+Na primeira versão, cada clube poderá contratar apenas um scout. Não
+haverá níveis profissionais ou qualidades diferentes de scout.
+
+-   Contratação: 50 moedas; salário anual: 25 moedas (valores
+    provisórios).
+
+-   O scout pode avaliar jogadores de qualquer clube, jogadores livres e
+    jovens não profissionais.
+
+-   Avaliação inicial: treinador escolhe até cinco áreas. Faixas: ruim,
+    razoável, bom, muito bom e excelente.
+
+-   Custo da avaliação inicial: uma área = 5 moedas; duas = 9; três =
+    12; quatro = 14; cinco = 15.
+
+-   Avaliação complementar: até três áreas adicionais, sem repetir;
+    custos de 3, 7 ou 12 moedas para uma, duas ou três áreas.
+
+-   Avaliação aprofundada: uma área já avaliada por vez, revela valores
+    numéricos exatos dos atributos componentes; custa 5 moedas por área.
+
+3.1 As 14 áreas de scouting
+
+1.  Marcação e desarme
+
+2.  Posicionamento e leitura defensiva
+
+3.  Saída de bola e distribuição
+
+4.  Controle e proteção da bola
+
+5.  Progressão com a bola
+
+6.  Criação de jogadas
+
+7.  Jogo pelas laterais e cruzamentos
+
+8.  Finalização e capacidade goleadora
+
+9.  Jogo aéreo
+
+10. Velocidade e mobilidade
+
+11. Resistência e capacidade física
+
+12. Disciplina e cumprimento tático
+
+13. Consistência e estabilidade emocional
+
+14. Liderança e competitividade
+
+4. MERCADO DE JOGADORES E ELENCOS
+
+4.1 Modalidades de pesquisa
+
+  -----------------------------------------------------------------------
+  Modalidade                          Regras
+  ----------------------------------- -----------------------------------
+  Jogadores dos 80 clubes brasileiros Jogadores já existentes no banco e
+                                      vinculados aos clubes. Contratação
+                                      exige multa rescisória ao clube
+                                      atual e salário superior ao atual.
+
+  Jogadores livres                    Cada pesquisa gera 20 jogadores
+                                      aleatórios. Os resultados não
+                                      salvos desaparecem ao fechar a
+                                      janela. Os salvos ficam disponíveis
+                                      até o fim da temporada.
+
+  Pesquisa pelo scout                 Segue o sistema escalonado de
+                                      avaliação descrito na seção de
+                                      scouting.
+  -----------------------------------------------------------------------
+
+Na pesquisa de livres, a proporção esperada é aproximadamente dois
+terços profissionais e um terço jovens sem experiência profissional, sem
+obrigação de acertar exatamente em cada lista. Jovens: idade mínima 17 e
+máxima 20; podem ser contratados diretamente, sem multa. Cada nova
+pesquisa na mesma temporada gera jogadores diferentes dos resultados de
+pesquisas anteriores.
+
+Se um jogador salvo não for contratado até a temporada seguinte, a
+mensagem prevista é: “Jogador assinou com um clube de outra liga e não
+está mais disponível no mercado.” A geração sob demanda evita banco de
+dados infinito.
+
+4.2 Limite do elenco, dispensas e vendas
+
+-   Todos os clubes têm limite de 30 jogadores no elenco principal.
+
+-   Não há categorias de base na primeira versão; todos os contratados
+    integram o elenco principal.
+
+-   Para contratar com elenco cheio, é necessário liberar vaga: colocar
+    jogador à venda ou dispensá-lo.
+
+-   Dispensa custa multa equivalente a três vezes o salário anual.
+
+-   Jogador colocado à venda continua treinando, recebendo salário e
+    disponível para escalação até ser transferido.
+
+-   Jogador colocado à venda não pode recusar transferência nesta
+    versão.
+
+-   O clube vendedor define preço fixo; o comprador aceita exatamente o
+    preço ou não compra. Sem contraproposta ou barganha.
+
+-   Clubes IA seguem as mesmas regras e o mesmo limite.
+
+4.3 Categorias e valores de mercado
+
+  -----------------------------------------------------------------------
+  Categoria               Classificação geral     Faixa de venda
+  ----------------------- ----------------------- -----------------------
+  Bronze                  0–59                    10–30 moedas
+
+  Prata                   60–79                   30–50 moedas
+
+  Ouro                    80–100                  50–80 moedas
+  -----------------------------------------------------------------------
+
+Ao colocar o jogador à venda, o treinador escolhe preço fixo dentro da
+faixa correspondente. O cálculo da classificação geral permanece
+pendente. Valores econômicos são provisórios e secundários em relação à
+jogabilidade.
+
+5. FORMAÇÕES, ESCALAÇÃO E ORGANIZAÇÃO TÁTICA
+
+5.1 Formações aprovadas
+
+15. 4-3-3
+
+16. 4-4-2
+
+17. 4-2-3-1
+
+18. 4-1-4-1
+
+19. 4-3-1-2
+
+20. 3-5-2
+
+21. 3-4-3
+
+22. 5-3-2
+
+23. 4-5-1
+
+24. 5-4-1
+
+-   O treinador escolhe uma formação e distribui os jogadores nas
+    posições estruturais.
+
+-   Qualquer jogador pode ser colocado em qualquer posição; o jogo não
+    impõe posições fixas.
+
+-   Não será possível modificar manualmente o desenho estrutural de uma
+    formação na primeira versão.
+
+-   São configuradas duas formações: com posse e sem posse. A segunda é
+    opcional; se não for configurada, vale a mesma formação nas duas
+    situações.
+
+-   As duas formações usam exatamente os mesmos 11 jogadores; não há
+    substituições automáticas entre situações.
+
+-   É possível mudar jogadores entre posições estruturais nas duas
+    formações, inclusive entre setores e lados. A alteração será feita
+    selecionando posição de origem e destino, não por arrastar e soltar.
+
+-   A mudança de posição tem consequência real: distância, velocidade,
+    aceleração e reação determinam o tempo necessário para alcançar a
+    nova posição após a transição.
+
+5.2 Modelo das instruções coletivas
+
+As instruções coletivas são divididas em COM POSSE e SEM POSSE, cada uma
+com grupos Ataque, Meio-campo e Defesa. Cada opção utiliza intensidade
+de 0 a 10: 0 significa ausência daquela ação (não necessariamente
+comportamento oposto); 1–9 representam intensidade crescente; 10 é
+intensidade máxima.
+
+5.3 Instruções coletivas — com posse
+
+Ataque
+
+25. Amplitude do ataque
+
+26. Profundidade do ataque
+
+27. Mobilidade ofensiva
+
+28. Velocidade de circulação da bola
+
+29. Verticalidade do ataque
+
+30. Liberdade criativa
+
+31. Frequência de cruzamentos
+
+32. Velocidade de contra-ataque
+
+33. Frequência de finalizações
+
+Meio-campo
+
+34. Apoio ofensivo
+
+35. Compactação do meio-campo
+
+36. Progressão com a bola
+
+37. Apoio à saída de bola
+
+38. Infiltração na área
+
+39. Velocidade de circulação da bola
+
+40. Proteção da posse de bola
+
+41. Troca de corredor
+
+42. Apoio defensivo
+
+Defesa
+
+43. Apoio ofensivo
+
+44. Amplitude da defesa
+
+45. Apoio à saída de bola
+
+46. Progressão com a bola
+
+47. Velocidade de circulação da bola
+
+48. Apoio ao meio-campo
+
+49. Troca de corredor
+
+50. Participação na área adversária em bolas paradas
+
+51. Chutão para frente
+
+Notas conceituais: progressão com a bola varia entre priorizar
+distribuição por passes (0) e condução individual para avançar (10).
+Chutão para frente controla a preferência por afastar a bola sob
+pressão. A amplitude da defesa controla a largura dos defensores. A
+proteção defensiva decorre parcialmente de baixos níveis de apoio
+ofensivo e infiltração; não é uma instrução separada.
+
+5.4 Instruções coletivas — sem posse
+
+Ataque
+
+52. Pressão pós-perda
+
+53. Pressão sobre defensores adversários
+
+54. Altura do bloco
+
+55. Direcionamento da pressão
+
+Meio-campo
+
+56. Compactação
+
+57. Intensidade da pressão no meio
+
+58. Altura do meio-campo
+
+59. Marcação individual
+
+Defesa
+
+60. Altura da linha defensiva
+
+61. Intensidade da pressão na defesa
+
+62. Amplitude da linha
+
+63. Armadilha impedimento
+
+Direcionamento da pressão: 0 direciona a saída adversária para o lado
+esquerdo; 5 para o centro; 10 para o lado direito; valores
+intermediários graduam a preferência. Altura do bloco/linha e
+compactação têm efeitos próprios conforme as definições aprovadas.
+
+5.5 Instruções individuais
+
+Existem duas listas independentes, com posse e sem posse. São aplicáveis
+a jogadores de linha em qualquer posição. O treinador ativa ou não cada
+instrução por jogador e define intensidade de 0 a 10. Se nenhuma
+instrução for ativada, o comportamento decorre dos atributos,
+função/posição e instruções coletivas. Goleiros terão instruções
+próprias, ainda pendentes.
+
+Com posse — 22 instruções
+
+64. Liberdade de movimentação
+
+65. Participação no ataque
+
+66. Aproximação para receber a bola
+
+67. Condução de bola
+
+68. Dribles e jogadas individuais
+
+69. Frequência de finalizações
+
+70. Recuar para ajudar na construção
+
+71. Cruzar a bola
+
+72. Posicionamento para receber cruzamentos
+
+73. Procurar passes em profundidade
+
+74. Jogar de primeira
+
+75. Proteger a bola
+
+76. Permanecer mais avançado
+
+77. Trocar de posição com um companheiro
+
+78. Apoiar o jogador que conduz a bola
+
+79. Arriscar passes
+
+80. Aproximar-se da área para finalizar
+
+81. Procurar faltas
+
+82. Movimentar-se para criar espaço
+
+83. Participar da disputa por segundas bolas
+
+84. Dar opção de passe em profundidade
+
+85. Priorizar o passe para frente
+
+Sem posse — 15 instruções
+
+86. Pressionar o portador da bola
+
+87. Acompanhar um adversário
+
+88. Recuar para ajudar na defesa
+
+89. Antecipar a jogada
+
+90. Dar combate para recuperar a bola
+
+91. Fechar linhas de passe
+
+92. Manter a posição
+
+93. Cobrir o companheiro
+
+94. Afastar-se da linha defensiva
+
+95. Disputar bolas aéreas
+
+96. Acompanhar a movimentação dos adversários sem a bola
+
+97. Bloquear finalizações
+
+98. Acompanhar o adversário até determinada região
+
+99. Intensidade na disputa de bola
+
+100. Fazer faltas táticas
+
+Na instrução “Intensidade na disputa de bola”, 0 evita contatos/disputas
+intensas e 10 representa disputa com força/agressividade máxima. Isso
+não garante recuperação da bola; os atributos continuam influenciando o
+resultado.
+
+As listas de goleiros serão definidas separadamente. A lista de
+instruções individuais foi construída por aprovação/rejeição item a
+item; não acrescentar instruções novas sem decisão do usuário.
+
+6. MOTOR DE PARTIDAS: PRINCÍPIOS E MODELO DE SIMULAÇÃO
+
+6.1 Princípios
+
+-   O motor deve interpretar atributos no contexto da função e da
+    situação, e não usar uma posição fixa do jogador.
+
+-   Decisões táticas orientam o comportamento, mas não substituem
+    atributos individuais.
+
+-   A IA e o treinador humano obedecem às mesmas regras.
+
+-   O motor deve calcular estados e ações de forma independente da
+    interface gráfica.
+
+-   Usar soluções simples na primeira versão, deixando modelagem mais
+    avançada para versões futuras.
+
+-   Os testes devem verificar comportamento coletivo e plausibilidade,
+    não apenas se o programa executa sem erros.
+
+6.2 Componentes previstos do motor
+
+  -----------------------------------------------------------------------
+  Módulo                              Responsabilidade prevista
+  ----------------------------------- -----------------------------------
+  Match                               Estado geral da partida, relógio,
+                                      períodos, reinícios e fluxo de
+                                      eventos.
+
+  Movement                            Deslocamento, aceleração,
+                                      velocidade, reação, gasto de
+                                      energia e transições.
+
+  Positioning                         Posicionamento em função da
+                                      formação, posse, instruções e
+                                      contexto.
+
+  Passing                             Seleção e execução de passes
+                                      curtos/longos, lançamentos,
+                                      cruzamentos e passes em
+                                      profundidade.
+
+  Dribbling                           Condução, proteção, dribles e
+                                      disputas com defensores.
+
+  Defending                           Marcação, pressão, antecipação,
+                                      interceptação, desarme e bloqueios.
+
+  Shooting                            Qualidade da oportunidade,
+                                      escolha/execução da finalização e
+                                      resultado.
+
+  Goalkeeper                          Posicionamento, reação e tentativa
+                                      de defesa.
+
+  Tactics                             Interpretação das instruções
+                                      coletivas e individuais.
+
+  Artificial intelligence             Decisões do treinador adversário.
+
+  Physics                             Distâncias, trajetórias,
+                                      velocidades, contatos e estados
+                                      físicos necessários.
+  -----------------------------------------------------------------------
+
+A divisão acima é uma organização de software proposta. A implementação
+pode ser simplificada se testes mostrarem que módulos separados aumentam
+complexidade sem benefício.
+
+7. MODELO DE FINALIZAÇÕES E CÁLCULO DE GOLS
+
+A lógica aprovada separa duas etapas: primeiro o motor calcula a
+qualidade da oportunidade; depois aplica a capacidade do finalizador, a
+influência do goleiro e a imprevisibilidade.
+
+7.1 Estrutura geral
+
+P_gol = P_oportunidade + M_finalizador − M_goleiro + I
+
+O resultado é limitado ao intervalo de 0% a 100%. Não haverá regra fixa
+de 99% para gol vazio: a probabilidade será determinada pelo modelo e
+seus parâmetros.
+
+7.2 Ajustes individuais provisórios
+
+-   M_finalizador = (A − 50) × 0,08 pontos percentuais, com A entre 0
+    e 100. Faixa do ajuste: −4 a +4 p.p.
+
+-   M_goleiro = (G − 50) × 0,08 pontos percentuais, com G entre 0 e 100.
+    O ajuste é subtraído; faixa: −4 a +4 p.p.
+
+-   I = variável aleatória uniforme entre −2 e +2 pontos percentuais.
+
+-   A e G são avaliações contextuais calculadas a partir de atributos
+    relevantes para aquela situação, não um atributo único do jogador.
+
+Atributos sugeridos para o finalizador: Finalização, Cabeceio ofensivo
+quando for cabeceio, Chute de longa distância quando aplicável, Uso do
+pé não dominante quando aplicável, Compostura, Tomada de decisão e
+Equilíbrio. Pesos ainda podem ser calibrados. Os atributos do goleiro
+também serão escolhidos conforme a situação.
+
+7.3 Variáveis da qualidade da oportunidade
+
+  -----------------------------------------------------------------------
+  Variável                            Definição aprovada / proposta
+  ----------------------------------- -----------------------------------
+  Coordenadas do finalizador          Ponto exato no instante do
+                                      chute/cabeceio; campo padronizado
+                                      105 m × 68 m.
+
+  Posição dos defensores              Posições dos adversários no
+                                      instante da finalização.
+
+  Posição do goleiro                  Coordenada do goleiro no instante
+                                      da finalização, separada dos
+                                      atributos dele.
+
+  Distância finalizador–gol           Distância geométrica até o centro
+                                      do gol.
+
+  Ângulo visível do gol               Ângulo disponível a partir do ponto
+                                      de finalização.
+
+  Defensores na trajetória            Quantidade de defensores na
+                                      trajetória potencial da bola,
+                                      variável própria.
+
+  Pressão sobre finalizador           Livre; defensor próximo sem pressão
+                                      direta; pressão direta; tentativa
+                                      de desarme.
+
+  Distância ao defensor mais próximo  Distância específica entre defensor
+                                      mais próximo e finalizador.
+
+  Direção da finalização              Canto esquerdo, centro ou canto
+                                      direito.
+
+  Altura                              Rasteira, meia altura ou alta.
+
+  Tipo                                Chute com o pé ou cabeceio.
+
+  Pé utilizado                        Dominante ou não dominante; o
+                                      atributo de uso do pé não dominante
+                                      influencia.
+  -----------------------------------------------------------------------
+
+Não entram como variáveis próprias na versão 1: estado do finalizador
+parado/em movimento/em desequilíbrio; chute de primeira versus após
+domínio; assistência/rebote/sobra; dentro/fora da área como categoria
+(distância e ângulo exatos bastam); subdivisões de partes do corpo além
+de pé e cabeça.
+
+7.4 Bloqueio completo e desvio parcial
+
+-   Se um defensor fecha completamente a trajetória/ângulo, a bola não
+    chega ao gol: é bloqueio, não chute a gol.
+
+-   Após bloqueio completo, a bola pode rebater no defensor e continuar
+    em jogo; o destino é calculado conforme direção e força do chute.
+
+-   Se a bola sair pela linha de fundo após tocar no defensor,
+    considerar escanteio quando aplicável.
+
+-   Desvio parcial/resvalar muda a trajetória, mas a bola ainda pode
+    chegar ao gol.
+
+-   Após desvio parcial, recalcular trajetória e efeito sobre a
+    reação/defesa do goleiro; o desvio pode facilitar ou dificultar a
+    defesa.
+
+7.5 Fórmula inicial da oportunidade — PROVISÓRIA
+
+Foi proposta uma função logística para manter a probabilidade entre 0% e
+100%:
+
+P_oportunidade = 100 / (1 + e^(−Z))
+
+Com:
+
+Z = −0,50
+− 0,13 × D
++ 1,80 × A
+− 0,65 × H
+− 0,04 × max(0, 10 − GD)
+− 1,20 × GC
+− 0,40 × N
+− 0,04 × max(0, 5 − DF)
+− 0,25 × PR
++ DIR
++ ALT
+
+  -----------------------------------------------------------------------
+  Símbolo                             Significado
+  ----------------------------------- -----------------------------------
+  D                                   Distância finalizador–centro do
+                                      gol, em metros.
+
+  A                                   Ângulo visível do gol, em radianos.
+
+  H                                   1 para cabeceio; 0 para chute com
+                                      os pés.
+
+  GD                                  Distância entre goleiro e
+                                      finalizador, em metros.
+
+  GC                                  Cobertura do gol pelo
+                                      posicionamento do goleiro, de 0 a
+                                      1.
+
+  N                                   Quantidade de defensores na
+                                      trajetória potencial, máximo 3.
+
+  DF                                  Distância do defensor mais próximo,
+                                      em metros.
+
+  PR                                  Pressão: 0 livre; 1 próximo sem
+                                      pressão direta; 2 pressão direta; 3
+                                      tentativa de desarme.
+
+  DIR                                 Qualidade da direção escolhida em
+                                      relação à cobertura do goleiro,
+                                      proposta entre −0,15 e +0,15.
+
+  ALT                                 Qualidade da altura escolhida em
+                                      relação à cobertura do goleiro,
+                                      proposta entre −0,08 e +0,08.
+  -----------------------------------------------------------------------
+
+ATENÇÃO: esta fórmula e os coeficientes são estimativas iniciais de
+projeto, não probabilidades validadas empiricamente. Antes de tratar o
+resultado como equilibrado, será necessário testar e calibrar. Deve-se
+verificar possíveis problemas de escala, dupla contagem entre
+defensor/pressão e a forma de calcular GC, DIR e ALT. A estrutura
+matemática foi aceita como ponto de partida, não como fórmula final
+comprovada.
+
+8. COMPETIÇÕES E CALENDÁRIO
+
+8.1 Liga nacional
+
+-   Quatro divisões nacionais, 20 clubes em cada, total de 80 clubes.
+
+-   Cada divisão em pontos corridos de turno único: 19 jogos por clube.
+
+-   Uma rodada por semana, todos os jogos no mesmo dia,
+    preferencialmente domingo.
+
+-   Sorteio aleatório dos jogos a cada temporada, respeitando as
+    divisões atualizadas e equilibrando mandos: 9 ou 10 jogos em casa.
+
+-   Quatro primeiros sobem automaticamente, exceto na primeira divisão,
+    em que os quatro primeiros garantem vaga no principal torneio
+    continental.
+
+-   Quatro últimos caem automaticamente, exceto na quarta divisão, sem
+    rebaixamento.
+
+8.2 Desempates
+
+101. Maior número de vitórias
+
+102. Maior saldo de gols
+
+103. Maior número de gols marcados
+
+104. Confronto direto, quando aplicável
+
+105. Menor número de cartões vermelhos
+
+106. Menor número de cartões amarelos
+
+107. Sorteio
+
+8.3 Copa Nacional
+
+-   64 clubes: 20 da primeira divisão, 20 da segunda, 20 da terceira e
+    os quatro melhores da quarta divisão que não foram promovidos.
+
+-   Seis fases eliminatórias, todas em ida e volta, incluindo a final.
+
+-   Classificação pelo placar agregado; não há gol fora.
+
+-   Empate no agregado: disputa de pênaltis.
+
+-   Nas duas primeiras fases, evitar confronto entre clubes da mesma
+    divisão; a partir da terceira, sorteio livre.
+
+8.4 Torneios continentais
+
+-   Dois torneios continentais fictícios; nomes ainda serão definidos
+    pelo usuário.
+
+-   Clubes internacionais fictícios serão gerados sob demanda quando o
+    clube do usuário se classificar.
+
+-   Principal: quatro primeiros da primeira divisão e campeão da Copa.
+    Se o campeão da Copa já estiver entre os quatro primeiros, o quinto
+    colocado da liga recebe a vaga.
+
+-   Segundo: oito melhores da primeira divisão que não se classificaram
+    para o principal.
+
+A temporada ocorre de janeiro a dezembro. Liga nacional aos domingos;
+Copa Nacional e torneios continentais em quartas-feiras alternadas,
+conforme participação.
+
+9. ARQUITETURA TÉCNICA PROPOSTA
+
+A arquitetura ainda precisa ser validada contra o ZIP da versão
+anterior. A proposta atual é criar um aplicativo Windows usando
+Electron, com interface React, TypeScript e Vite; campo renderizado em
+Canvas 2D; motor de partidas independente da interface; e banco local
+SQLite.
+
+9.1 Tecnologias propostas
+
+  -----------------------------------------------------------------------
+  Tecnologia              Uso proposto            Observação
+  ----------------------- ----------------------- -----------------------
+  Electron                Aplicativo desktop      Adequado para
+                          Windows, janela própria reaproveitar
+                          e integração com        experiência web; maior
+                          sistema local.          consumo que soluções
+                                                  nativas.
+
+  React                   Interface, menus,       Não deve conter regras
+                          fichas, escalações e    centrais do motor.
+                          painéis.                
+
+  TypeScript              Código da interface e   Ajuda a manter
+                          motor.                  contratos de dados e
+                                                  detectar erros.
+
+  Vite                    Desenvolvimento e       Ferramenta de build.
+                          compilação da           
+                          interface.              
+
+  Canvas 2D               Desenho do campo,       A camada visual recebe
+                          jogadores, bola e       estado do motor.
+                          animação.               
+
+  SQLite                  Banco de dados local.   Persistência offline de
+                                                  clubes, atletas e
+                                                  progresso.
+  -----------------------------------------------------------------------
+
+A integração futura com Steam fica para uma etapa posterior. Recursos
+como conquistas e salvamento na nuvem não são necessários no protótipo.
+A adaptação para Android provavelmente exigirá uma interface própria; o
+objetivo é reaproveitar o motor e os modelos de dados, não presumir que
+Electron será usado no Android.
+
+9.2 Separação de responsabilidades
+
+  -----------------------------------------------------------------------
+  Camada                              Responsabilidade
+  ----------------------------------- -----------------------------------
+  Interface (React)                   Telas, menus, controles e
+                                      apresentação do estado da partida.
+
+  Motor (TypeScript independente)     Regras, estados, movimentação,
+                                      ações, resultados e IA.
+
+  Dados (SQLite e modelos)            Jogadores, atributos, clubes,
+                                      formações, partidas e salvamentos.
+
+  Aplicativo (Electron)               Janela Windows, ciclo de vida e
+                                      acesso controlado a recursos
+                                      locais.
+  -----------------------------------------------------------------------
+
+9.3 Estrutura inicial de pastas
+
+football-manager/
+├── electron/
+│ ├── main.ts
+│ └── preload.ts
+├── src/
+│ ├── app/
+│ │ ├── App.tsx
+│ │ └── navigation/
+│ ├── screens/
+│ │ ├── MainMenu/
+│ │ ├── TeamSelection/
+│ │ ├── Squad/
+│ │ ├── Tactics/
+│ │ ├── Match/
+│ │ └── Results/
+│ ├── components/
+│ │ ├── FootballField/
+│ │ ├── Player/
+│ │ ├── PlayerCard/
+│ │ ├── Formation/
+│ │ └── MatchControls/
+│ ├── game-engine/
+│ │ ├── match/
+│ │ ├── movement/
+│ │ ├── positioning/
+│ │ ├── passing/
+│ │ ├── dribbling/
+│ │ ├── defending/
+│ │ ├── shooting/
+│ │ ├── goalkeeper/
+│ │ ├── tactics/
+│ │ ├── artificial-intelligence/
+│ │ └── physics/
+│ ├── data/
+│ │ ├── players/
+│ │ ├── clubs/
+│ │ ├── formations/
+│ │ └── initial-database/
+│ ├── services/
+│ │ ├── database/
+│ │ ├── save-game/
+│ │ └── settings/
+│ └── types/
+├── public/
+│ ├── images/
+│ ├── icons/
+│ └── field/
+├── tests/
+│ ├── engine/
+│ ├── movement/
+│ ├── shooting/
+│ └── artificial-intelligence/
+├── package.json
+├── tsconfig.json
+└── vite.config.ts
+
+Esta árvore é uma proposta de organização. Não criar todos os diretórios
+de uma vez: cada módulo será introduzido quando sua etapa começar. A
+estrutura definitiva pode mudar após a inspeção do ZIP antigo.
+
+10. ROTEIRO DE DESENVOLVIMENTO
+
+FASE 1 — Fundação do aplicativo
+
+108. Examinar o ZIP anterior e identificar o que pode ser reaproveitado.
+
+109. Preparar ambiente de desenvolvimento no Windows.
+
+110. Criar a estrutura Electron + React + TypeScript + Vite.
+
+111. Configurar janela, ícone, resolução e execução independente do
+     navegador.
+
+112. Criar a primeira tela e verificar a abertura do aplicativo.
+
+FASE 2 — Jogadores e clubes
+
+113. Criar dois clubes fictícios e seus elencos.
+
+114. Cadastrar os 57 atributos e quatro características antropométricas.
+
+115. Implementar experiência e adequação por função.
+
+116. Criar fichas individuais.
+
+FASE 3 — Escalação e formações
+
+117. Criar tela de elenco e seleção dos 11 titulares.
+
+118. Implementar as dez formações.
+
+119. Permitir qualquer jogador em qualquer função.
+
+120. Configurar formações com e sem posse e mudanças de posição entre
+     elas.
+
+FASE 4 — Instruções táticas
+
+121. Implementar instruções coletivas com posse.
+
+122. Implementar instruções coletivas sem posse.
+
+123. Implementar instruções individuais com posse.
+
+124. Implementar instruções individuais sem posse.
+
+125. Criar tela tática e fazer o motor interpretar as instruções.
+
+FASE 5 — Motor de movimentação
+
+126. Movimentação individual, posicionamento e ocupação de espaços.
+
+127. Velocidade, aceleração, reação e mudança de direção.
+
+128. Gasto de energia e resistência.
+
+129. Transições entre formações com e sem posse.
+
+FASE 6 — Ações com a bola
+
+130. Passes, lançamentos e cruzamentos.
+
+131. Recepção, domínio, condução e proteção.
+
+132. Dribles, interceptações, desarmes e disputas.
+
+FASE 7 — Finalizações e goleiros
+
+133. Qualidade da oportunidade e atributos do finalizador.
+
+134. Posicionamento e atributos do goleiro.
+
+135. Chutes, cabeceios, bloqueios, desvios, defesas e gols.
+
+136. Pênaltis.
+
+FASE 8 — Inteligência artificial adversária
+
+137. Escolha de formação e titulares.
+
+138. Decisões táticas com base nos próprios atletas.
+
+139. Leitura do adversário e adaptações durante a partida.
+
+FASE 9 — Partida completa
+
+140. Relógio, tempos, intervalo e acréscimos.
+
+141. Reinícios: laterais, escanteios, tiros de meta, faltas e pênaltis.
+
+142. Fluxo de eventos, placar e estatísticas.
+
+FASE 10 — Interface de acompanhamento
+
+143. Campo, jogadores, bola, placar e cronômetro.
+
+144. Indicadores de energia e estatísticas.
+
+145. Controles de velocidade, pausa e alterações táticas.
+
+FASE 11 — Testes e equilíbrio
+
+146. Verificar efeitos perceptíveis das instruções táticas.
+
+147. Verificar diferenças produzidas pelos atributos.
+
+148. Testar formações, IA e plausibilidade dos resultados.
+
+149. Identificar comportamentos repetitivos, abusivos e erros de
+     simulação.
+
+FASE 12 — Competições e calendário
+
+150. Implementar quatro divisões, Copa Nacional e torneios continentais.
+
+151. Classificações, calendário, promoção e rebaixamento.
+
+152. Temporadas anuais.
+
+FASE 13 — Administração do clube
+
+153. Mercado, contratações, vendas e scouting.
+
+154. Salários, finanças e evolução dos jogadores.
+
+155. Salvamento e carregamento de temporadas.
+
+FASE 14 — Preparação para lançamento
+
+156. Interface definitiva, sons, efeitos e recursos visuais.
+
+157. Configurações, desempenho e testes.
+
+158. Instalador Windows, atualização e preparação para Steam.
+
+159. Estudo e adaptação posterior para Android.
+
+Marco do protótipo jogável: conclusão das Fases 1 a 10. O resultado
+esperado é uma partida completa entre dois clubes fictícios, com
+escalações, táticas, jogadores individualizados, motor de ações e
+treinador adversário IA.
+
+11. TESTES, QUALIDADE E CALIBRAÇÃO
+
+-   Testar módulos do motor separadamente da interface sempre que
+    possível.
+
+-   Usar cenários repetíveis para comparar mudanças de atributos,
+    instruções e formações.
+
+-   Verificar se as instruções realmente alteram posicionamento,
+    movimentação e decisões.
+
+-   Testar a influência de atributos em ações equivalentes.
+
+-   Executar muitas partidas simuladas para observar distribuição de
+    resultados, gols e eventos.
+
+-   Calibrar parâmetros do modelo de finalização; não assumir que a
+    fórmula inicial representa probabilidades reais.
+
+-   Manter cópias de versões estáveis e não substituir arquivos
+    funcionais sem backup.
+
+12. DECISÕES PENDENTES E PONTOS A VALIDAR
+
+160. Inspecionar o ZIP football-manager-career-web-prototype-v0.1.zip
+     antes de definir a estrutura final.
+
+161. Confirmar a arquitetura técnica definitiva após inspeção do projeto
+     anterior.
+
+162. Definir instruções individuais específicas para goleiros.
+
+163. Definir cálculo da classificação geral dos jogadores.
+
+164. Definir pesos exatos para adequação às funções e avaliação
+     contextual do finalizador/goleiro.
+
+165. Definir mapeamento de atributos e adesão aos programas de
+     treino/alimentação.
+
+166. Calibrar e validar a fórmula de qualidade da oportunidade e os
+     coeficientes.
+
+167. Definir os nomes dos dois torneios continentais.
+
+168. Detalhar eventos e regras de partida ainda não especificados.
+
+169. Definir interface e resolução inicial para PC.
+
+170. Definir estratégia de salvamento, migração de dados e
+     compatibilidade entre versões.
+
+13. REGRAS DE CONTINUIDADE DO PROJETO
+
+-   Uma pergunta de decisão por vez; aguardar resposta antes de avançar
+    para a próxima decisão.
+
+-   Não introduzir sistemas ou instruções não solicitados.
+
+-   Quando o usuário delegar uma escolha técnica, selecionar a
+    alternativa mais simples e leve que preserve os requisitos.
+
+-   Não confundir especificação aprovada com funcionalidade já
+    implementada.
+
+-   Registrar mudanças e manter este documento atualizado quando
+    decisões relevantes forem alteradas.
+
+-   Priorizar o protótipo jogável e o motor de partidas antes de
+    mercado, finanças e carreira completa.
+
+-   Dar instruções de Windows passo a passo, considerando que o usuário
+    está começando em programação.
+
+-   Não escrever código definitivo baseado em suposições sobre o ZIP
+    ainda não examinado.
+
+14. PRÓXIMO PASSO CONCRETO
+
+O usuário informou que possui o arquivo
+football-manager-career-web-prototype-v0.1.zip, mas não conseguiu
+anexá-lo devido ao limite de uploads. Assim que puder disponibilizá-lo,
+a primeira tarefa é inspecionar o conteúdo, identificar tecnologias,
+dependências, telas e funcionalidades existentes, e decidir o que pode
+ser reaproveitado. Até lá, não presumir que o ZIP foi analisado nem que
+qualquer código novo foi implementado.
+
+Depois da inspeção: validar a arquitetura, estabelecer a estrutura
+definitiva do repositório e iniciar a Fase 1 com instruções claras para
+Windows.
