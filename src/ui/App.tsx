@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { FootballField } from './FootballField';
+import { PainelPartida } from './PainelPartida';
+import { Escalacao } from './Escalacao';
+import { Tatica } from './Tatica';
 import type { FontePartida } from './fonte';
 import { t } from './i18n';
 import type { PartidaView } from './viewModel';
@@ -18,6 +21,7 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
   const [iniciado, setIniciado] = useState(false);
   const [velocidade, setVelocidade] = useState<Velocidade>(1);
   const [erro, setErro] = useState<string | null>(null);
+  const [aba, setAba] = useState<'partida' | 'escalacao' | 'tatica'>('partida');
   const velRef = useRef<Velocidade>(1);
   velRef.current = velocidade;
   const rodandoRef = useRef(false);
@@ -75,6 +79,19 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
         <span className="periodo">{periodo}</span>
       </header>
 
+      {fonte.escalacao && (
+        <nav className="abas">
+          <button data-testid="aba-partida" className={aba === 'partida' ? 'ativo' : ''} onClick={() => setAba('partida')}>{t('abaPartida')}</button>
+          <button data-testid="aba-escalacao" className={aba === 'escalacao' ? 'ativo' : ''} onClick={() => { setRodando(false); setAba('escalacao'); }}>{t('abaEscalacao')}</button>
+          {fonte.taticas && <button data-testid="aba-tatica" className={aba === 'tatica' ? 'ativo' : ''} onClick={() => { setRodando(false); setAba('tatica'); }}>{t('abaTatica')}</button>}
+        </nav>
+      )}
+
+      {aba === 'tatica' && fonte.taticas ? (
+        <Tatica tat={fonte.taticas} esc={fonte.escalacao} nomes={[casa.nome, fora.nome]} aoAplicar={() => { setPartida(fonte.ler()); setIniciado(false); }} />
+      ) : aba === 'escalacao' && fonte.escalacao ? (
+        <Escalacao esc={fonte.escalacao} aoAplicar={() => { setPartida(fonte.ler()); setIniciado(false); setErro(null); }} />
+      ) : (<>
       <FootballField partida={partida} />
 
       <footer className="controles">
@@ -93,10 +110,18 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
             {t('trocarPosse')}
           </button>
         )}
+        {fonte.passeCurto && (
+          <button data-testid="btn-passe" onClick={() => { fonte.passeCurto?.(); setPartida(fonte.ler()); }} disabled={fonte.terminou()}>
+            {t('passeCurto')}
+          </button>
+        )}
         <span className="status">
           {erro ? `${t('erroMotor')}: ${erro}` : aviso ?? (fonte.nome === 'motor' ? t('motorConectado') : t('aguardandoMotor'))}
         </span>
       </footer>
+
+      <PainelPartida partida={partida} />
+      </>)}
     </div>
   );
 }

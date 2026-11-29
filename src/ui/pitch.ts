@@ -109,6 +109,14 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
     ctx.lineWidth = Math.max(1, raio * (pertoDaGrama ? 0.22 : 0.14));
     ctx.strokeStyle = pertoDaGrama ? 'rgba(255,255,255,0.95)' : 'rgba(0,0,0,0.55)';
     ctx.stroke();
+    // portador da bola (Fase 6): anel amarelo
+    if (p.portadorId && j.id === p.portadorId) {
+      ctx.save();
+      ctx.strokeStyle = '#ffe14d';
+      ctx.lineWidth = Math.max(2, raio * 0.3);
+      ctx.beginPath(); ctx.arc(X(j.x), Y(j.y), raio * 1.45, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
     ctx.fillStyle = j.goleiro ? corContraste(cor) : clube.cores.numero;
     ctx.font = `bold ${Math.round(raio * 1.05)}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
@@ -119,15 +127,16 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
   // bola (sombra afastada conforme altura z)
   const z = p.bola.z ?? 0;
   const rb = Math.max(3, 0.45 * e.px) * (1 + Math.min(z, 10) * 0.04);
+  const pb = posicaoBolaDesenho(p, (raio + rb) / e.px);
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.beginPath();
-  ctx.arc(X(p.bola.x) + z * e.px * 0.3, Y(p.bola.y) + z * e.px * 0.3, rb * 0.9, 0, Math.PI * 2);
+  ctx.arc(X(pb.x) + z * e.px * 0.3, Y(pb.y) + z * e.px * 0.3, rb * 0.9, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#ffffff';
   ctx.strokeStyle = '#111111';
   ctx.lineWidth = Math.max(1, rb * 0.3);
   ctx.beginPath();
-  ctx.arc(X(p.bola.x), Y(p.bola.y), rb, 0, Math.PI * 2);
+  ctx.arc(X(pb.x), Y(pb.y), rb, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 }
@@ -153,4 +162,19 @@ export function distanciaCor(c1: string, c2: string): number {
   const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) || 0);
   const [a, b] = [rgb(c1), rgb(c2)];
   return Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+}
+
+/**
+ * Onde desenhar a bola. Livre: na posição do motor. Dominada: o motor a põe 0,5 m à frente do
+ * portador, o que ficaria escondido sob o círculo do jogador; desenhamos encostada na borda do
+ * círculo, na mesma direção (deslocamento só visual; o estado do motor não muda).
+ */
+export function posicaoBolaDesenho(p: PartidaView, distMin: number): { x: number; y: number } {
+  const j = p.portadorId ? p.jogadores.find((q) => q.id === p.portadorId) : undefined;
+  if (!j) return p.bola;
+  const dx = p.bola.x - j.x, dy = p.bola.y - j.y;
+  const d = Math.hypot(dx, dy);
+  if (d >= distMin) return p.bola;
+  const ux = d > 1e-6 ? dx / d : 1, uy = d > 1e-6 ? dy / d : 0;
+  return { x: j.x + ux * distMin, y: j.y + uy * distMin };
 }

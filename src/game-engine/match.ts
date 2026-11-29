@@ -9,6 +9,8 @@ import {
   PITCH_LENGTH,
   PITCH_WIDTH,
   type Club,
+  type CollectiveInstructions,
+  type IndividualInstructions,
   type MatchConfig,
   type MatchState,
   type Player,
@@ -18,6 +20,8 @@ import {
   type Vec2,
 } from './types';
 import { MOVEMENT_PARAMS } from './movement';
+import { applyCollectiveInstructions, individualShiftX, TACTICS_PARAMS, validateCollectiveInstructions, validateIndividualInstructions } from './tactics';
+import { advanceBall, applyShortPass, attachBall, carrySpeedFactorOf } from './ball';
 
 function getPlayer(state: MatchState, id: string): Player {
   const p = state.roster[id];
@@ -30,21 +34,48 @@ function attacksPositiveX(side: Side, period: 1 | 2): boolean {
   return (side === 'home') === (period === 1);
 }
 
-function currentSlot(state: MatchState, ps: PlayerMatchState) {
+function currentSlotIndex(state: MatchState, ps: PlayerMatchState): { withBall: boolean; index: number } {
   const setup = ps.side === 'home' ? state.homeSetup : state.awaySetup;
   // Sem posse (inclui bola sem dono) → formação sem posse.
   const withBall = state.possession === ps.side;
-  const formation = FORMATIONS[withBall ? setup.formationWithBall : setup.formationWithoutBall];
   const slots = withBall ? setup.slotsWithBall : setup.slotsWithoutBall;
-  return formation.slots[slots.indexOf(ps.playerId)]!;
+  return { withBall, index: slots.indexOf(ps.playerId) };
 }
 
-/** Posição-alvo de um jogador conforme a formação vigente (com/sem posse). */
-export function targetFor(state: MatchState, ps: PlayerMatchState): Vec2 {
-  const slot = currentSlot(state, ps);
+function currentSlot(state: MatchState, ps: PlayerMatchState) {
+  const setup = ps.side === 'home' ? state.homeSetup : state.awaySetup;
+  const { withBall, index } = currentSlotIndex(state, ps);
+  return FORMATIONS[withBall ? setup.formationWithBall : setup.formationWithoutBall].slots[index]!;
+}
+
+/** Posições estruturais do time após as instruções coletivas (referencial de quem ataca para +x). */
+function teamShape(state: MatchState, side: Side, withBall: boolean): Vec2[] {
+  const setup = side === 'home' ? state.homeSetup : state.awaySetup;
+  const formation = FORMATIONS[withBall ? setup.formationWithBall : setup.formationWithoutBall];
+  return applyCollectiveInstructions(formation, setup.instructions, withBall);
+}
+
+type ShapeCache = Map<string, Vec2[]>;
+
+/**
+ * Posição-alvo de um jogador conforme a formação vigente (com/sem posse) e as
+ * instruções coletivas do time (Fase 4, tactics.ts).
+ */
+export function targetFor(state: MatchState, ps: PlayerMatchState, cache?: ShapeCache): Vec2 {
+  const { withBall, index } = currentSlotIndex(state, ps);
+  const key = `${ps.side}:${withBall}`;
+  let shape = cache?.get(key);
+  if (!shape) {
+    shape = teamShape(state, ps.side, withBall);
+    cache?.set(key, shape);
+  }
+  const setup = ps.side === 'home' ? state.homeSetup : state.awaySetup;
+  const shift = individualShiftX(setup.individualInstructions?.[ps.playerId], withBall);
+  const base = shape[index]!;
+  const pt = shift ? { x: Math.max(TACTICS_PARAMS.minX, Math.min(TACTICS_PARAMS.maxX, base.x + shift)), y: base.y } : base;
   return attacksPositiveX(ps.side, state.period)
-    ? { x: slot.x, y: slot.y }
-    : { x: PITCH_LENGTH - slot.x, y: PITCH_WIDTH - slot.y };
+    ? { x: pt.x, y: pt.y }
+    : { x: PITCH_LENGTH - pt.x, y: PITCH_WIDTH - pt.y };
 }
 
 function buildPlayers(club: Club, side: Side, setup: TeamSetup): PlayerMatchState[] {
@@ -61,13 +92,15 @@ function buildPlayers(club: Club, side: Side, setup: TeamSetup): PlayerMatchStat
       target: { x: 0, y: 0 },
       energy: 100,
       reactionTimer: 0,
+      involved: false,
     };
   });
 }
 
 function placeAtTargets(state: MatchState) {
+  const cache: ShapeCache = new Map();
   for (const ps of state.players) {
-    ps.target = targetFor(state, ps);
+    ps.target = targetFor(state, ps, cache);
     ps.slotLabel = currentSlot(state, ps).label;
     ps.pos = { ...ps.target };
     ps.vel = { x: 0, y: 0 };
@@ -130,6 +163,27 @@ function cloneState(s: MatchState): MatchState {
 export function setPossession(state: MatchState, side: Side | null): MatchState {
   if (state.possession === side) return state;
   const s = cloneState(state);
+  // Invariante (Fase 6): se há portador, a posse é do time dele. Forçar a posse de fora
+  // (botão de teste / chamadas externas) entrega a bola ao jogador mais próximo dela no
+  // novo time; com `null`, a bola fica livre (e quem a tinha não a domina de novo por um instante).
+  const carrier = s.ball.carrierId ? s.players.find((p) => p.playerId === s.ball.carrierId) : undefined;
+  if (carrier && carrier.side !== side) {
+    if (side === null) {
+      s.ball = { pos: { ...s.ball.pos }, vel: { x: 0, y: 0 }, z: 0, passerId: carrier.playerId, passTime: s.timeSeconds };
+    } else {
+      const nearest = s.players
+        .filter((p) => p.side === side)
+        .reduce((a, b) => (Math.hypot(b.pos.x - s.ball.pos.x, b.pos.y - s.ball.pos.y) < Math.hypot(a.pos.x - s.ball.pos.x, a.pos.y - s.ball.pos.y) ? b : a));
+      attachBall(s, nearest);
+    }
+  }
+  applyPossession(s, side);
+  return s;
+}
+
+/** Muda a posse no próprio estado (uso interno): tempos de reação + evento. */
+function applyPossession(s: MatchState, side: Side | null) {
+  if (s.possession === side) return;
   s.possession = side;
   for (const ps of s.players) ps.reactionTimer = reactionTimeOf(getPlayer(s, ps.playerId));
   s.events.push({
@@ -138,19 +192,89 @@ export function setPossession(state: MatchState, side: Side | null): MatchState 
     side: side ?? undefined,
     text: side ? `Posse: ${side === 'home' ? 'casa' : 'visitante'}` : 'Bola sem dono',
   });
+}
+
+/**
+ * Fase 6: entrega a bola dominada a um jogador (ex.: saída de bola, testes).
+ * A posse passa para o time dele (com transição, se mudar).
+ */
+export function giveBall(state: MatchState, playerId: string): MatchState {
+  const s = cloneState(state);
+  const ps = s.players.find((p) => p.playerId === playerId);
+  if (!ps) throw new Error(`jogador fora de campo: ${playerId}`);
+  attachBall(s, ps);
+  applyPossession(s, ps.side);
   return s;
 }
 
+/**
+ * Fase 6: passe curto rasteiro do portador para um companheiro (ball.ts).
+ * A bola sai com erro de direção/força conforme Passe curto; o destinatário
+ * vai ao encontro da bola; quem chegar primeiro a ela e conseguir dominá-la
+ * (Domínio de bola) fica com ela — se for adversário, a posse muda.
+ * TODO: decisão automática de passar (para quem/quando) — ainda não especificada.
+ */
+export function shortPass(state: MatchState, fromId: string, toId: string): MatchState {
+  const s = cloneState(state);
+  applyShortPass(s, fromId, toId);
+  return s;
+}
+
+/**
+ * Troca as instruções coletivas de um time durante a partida (Fase 4, item 125).
+ * Os jogadores passam a buscar as novas posições após o tempo de reação de cada um.
+ */
+export function setCollectiveInstructions(state: MatchState, side: Side, instructions: CollectiveInstructions): MatchState {
+  const errors = validateCollectiveInstructions(instructions);
+  if (errors.length) throw new Error(`Instruções inválidas: ${errors.join('; ')}`);
+  const s = cloneState(state);
+  const key = side === 'home' ? 'homeSetup' : 'awaySetup';
+  s[key] = { ...s[key], instructions: structuredClone(instructions) };
+  for (const ps of s.players) if (ps.side === side) ps.reactionTimer = reactionTimeOf(getPlayer(s, ps.playerId));
+  return s;
+}
+
+/**
+ * Troca as instruções individuais (5.5) de um time durante a partida.
+ * Os jogadores passam a buscar as novas posições após o tempo de reação.
+ */
+export function setIndividualInstructions(state: MatchState, side: Side, individual: Record<string, IndividualInstructions>): MatchState {
+  const key = side === 'home' ? 'homeSetup' : 'awaySetup';
+  const newSetup = { ...state[key], individualInstructions: structuredClone(individual) };
+  const errors = validateIndividualInstructions(newSetup);
+  if (errors.length) throw new Error(`Instruções individuais inválidas: ${errors.join('; ')}`);
+  const s = cloneState(state);
+  s[key] = newSetup;
+  for (const ps of s.players) if (ps.side === side) ps.reactionTimer = reactionTimeOf(getPlayer(s, ps.playerId));
+  return s;
+}
+
+/** Atalho: troca (ou remove, com `undefined`) as instruções individuais de UM jogador durante a partida. */
+export function setPlayerIndividualInstructions(state: MatchState, side: Side, playerId: string, ins: IndividualInstructions | undefined): MatchState {
+  const current = { ...((side === 'home' ? state.homeSetup : state.awaySetup).individualInstructions ?? {}) };
+  if (ins) current[playerId] = ins;
+  else delete current[playerId];
+  return setIndividualInstructions(state, side, current);
+}
+
 function advance(s: MatchState, dt: number) {
+  const cache: ShapeCache = new Map();
+  const ball = s.ball;
+  const loose = !ball.carrierId;
   for (const ps of s.players) {
     if (ps.reactionTimer <= 0) {
-      ps.target = targetFor(s, ps);
+      ps.target = targetFor(s, ps, cache);
       ps.slotLabel = currentSlot(s, ps).label;
+      // Fase 6: o destinatário do passe vai ao encontro da bola
+      if (loose && ps.playerId === ball.intendedReceiverId) ps.target = { ...ball.pos };
     }
-    movePlayer(ps, getPlayer(s, ps.playerId), dt);
+    const involved = ps.playerId === ball.carrierId || (loose && ps.playerId === ball.intendedReceiverId);
+    const pl = getPlayer(s, ps.playerId);
+    movePlayer(ps, pl, dt, involved, ps.playerId === ball.carrierId ? carrySpeedFactorOf(pl) : 1);
   }
-  // TODO Fase 6: movimento da bola. Por ora a bola fica parada.
   s.timeSeconds += dt;
+  const got = advanceBall(s, dt);
+  if (got) applyPossession(s, got.side);
 }
 
 /** Avança a partida dtSeconds (subdivide em passos de até 0,1 s). Puro e determinístico. */

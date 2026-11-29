@@ -1,0 +1,167 @@
+// Fases 2–3 (itens 117–120): elenco, seleção dos 11 titulares e formações com/sem posse.
+// Regras do Doc. Mestre 5.1: 10 formações; qualquer jogador em qualquer posição;
+// os MESMOS 11 nas duas formações; o treinador pode trocar jogadores entre posições.
+// A validação é sempre a do motor (validateTeamSetup); a interface não cria regras.
+import { useState } from 'react';
+import { FORMATIONS, FORMATION_IDS, computeRoleSuitability, withFormationWithoutBall } from '../game-engine/index';
+import type { Club, FormationId, Player, SlotRole, TeamSetup } from '../game-engine/types';
+import type { FontePartida } from './fonte';
+import { t } from './i18n';
+import { FichaJogador } from './FichaJogador';
+
+type Esc = NonNullable<FontePartida['escalacao']>;
+
+/** troca/insere um jogador numa posição da formação com posse, mantendo os mesmos 11 na formação sem posse */
+export function escolherTitular(s: TeamSetup, slot: number, novoId: string): TeamSetup {
+  const antigo = s.slotsWithBall[slot];
+  if (antigo === novoId) return s;
+  const comBola = [...s.slotsWithBall];
+  const semBola = [...s.slotsWithoutBall];
+  const outro = comBola.indexOf(novoId);
+  if (outro >= 0) {
+    // já é titular: troca de posição só na formação com posse
+    comBola[outro] = antigo;
+    comBola[slot] = novoId;
+  } else {
+    // reserva entra no lugar do titular nas duas formações
+    comBola[slot] = novoId;
+    const k = semBola.indexOf(antigo);
+    if (k >= 0) semBola[k] = novoId;
+  }
+  return { ...s, slotsWithBall: comBola, slotsWithoutBall: semBola };
+}
+
+/** troca dois titulares de posição na formação sem posse */
+export function trocarSemPosse(s: TeamSetup, slot: number, novoId: string): TeamSetup {
+  const semBola = [...s.slotsWithoutBall];
+  const outro = semBola.indexOf(novoId);
+  if (outro < 0) return s;
+  semBola[outro] = semBola[slot];
+  semBola[slot] = novoId;
+  return { ...s, slotsWithoutBall: semBola };
+}
+
+function MiniCampo({ formacao, slots, clube }: { formacao: FormationId; slots: string[]; clube: Club }) {
+  const num = (id: string) => clube.squad.find((p) => p.id === id)?.shirtNumber ?? '?';
+  return (
+    <svg className="mini-campo" viewBox="-2 -2 109 72" role="img" aria-label={formacao}>
+      <rect x="-2" y="-2" width="109" height="72" fill="#2e7d32" />
+      <g fill="none" stroke="#ffffffcc" strokeWidth="0.5">
+        <rect x="0" y="0" width="105" height="68" />
+        <line x1="52.5" y1="0" x2="52.5" y2="68" />
+        <circle cx="52.5" cy="34" r="9.15" />
+        <rect x="0" y="13.84" width="16.5" height="40.32" />
+        <rect x="88.5" y="13.84" width="16.5" height="40.32" />
+      </g>
+      {FORMATIONS[formacao].slots.map((sl) => (
+        <g key={sl.index} transform={`translate(${sl.x} ${68 - sl.y})`}>
+          <circle r="3.2" fill={sl.role === 'GK' ? '#f2c230' : clube.colors.primary} stroke="#fff" strokeWidth="0.5" />
+          <text y="1.3" textAnchor="middle" fontSize="3.6" fontWeight="700" fill={sl.role === 'GK' ? '#111' : '#fff'}>{num(slots[sl.index])}</text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/** Adequação à Função (Doc. Mestre 2.5; cálculo do motor, pesos provisórios), 1–100 */
+function Adequacao({ jogador, papel, contexto }: { jogador?: Player; papel: SlotRole; contexto: 'withBall' | 'withoutBall' }) {
+  if (!jogador) return <span className="adeq" />;
+  const v = Math.round(computeRoleSuitability(jogador, papel, contexto));
+  return <span className={`adeq ${v >= 70 ? 'alta' : v >= 50 ? 'media' : 'baixa'}`} title={t('adequacao')} data-testid="esc-adequacao">{v}</span>;
+}
+
+export function Escalacao({ esc, aoAplicar }: { esc: Esc; aoAplicar: () => void }) {
+  const [lado, setLado] = useState<0 | 1>(0);
+  const [rascunhos, setRascunhos] = useState<[TeamSetup, TeamSetup]>(() => esc.setups());
+  const [erros, setErros] = useState<string[]>([]);
+  const [aplicado, setAplicado] = useState(false);
+  const [fichaId, setFichaId] = useState<string | null>(null);
+  const clube = esc.clubes()[lado];
+  const s = rascunhos[lado];
+  const atualizar = (n: TeamSetup) => {
+    const r: [TeamSetup, TeamSetup] = [...rascunhos] as [TeamSetup, TeamSetup];
+    r[lado] = n;
+    setRascunhos(r);
+    setAplicado(false);
+    setErros([]);
+  };
+  const jogador = (id: string) => clube.squad.find((p) => p.id === id);
+  const titulares = new Set(s.slotsWithBall);
+  const reservas = clube.squad.filter((p) => !titulares.has(p.id));
+  const aplicar = () => {
+    const e = esc.aplicar(lado, s);
+    setErros(e);
+    if (e.length === 0) { setAplicado(true); aoAplicar(); }
+  };
+
+  return (
+    <div className="escalacao" data-testid="tela-escalacao">
+      <div className="esc-topo">
+        {[0, 1].map((l) => (
+          <button key={l} className={l === lado ? 'ativo' : ''} data-testid={`esc-lado-${l}`} onClick={() => { setLado(l as 0 | 1); setErros([]); setAplicado(false); }}>
+            {esc.clubes()[l].name}
+          </button>
+        ))}
+        <button className="aplicar" data-testid="esc-aplicar" onClick={aplicar}>{t('aplicarEscalacao')}</button>
+        {aplicado && <span className="ok" data-testid="esc-ok">{t('escalacaoAplicada')}</span>}
+        {erros.length > 0 && <span className="erro" data-testid="esc-erros">{erros.join('; ')}</span>}
+      </div>
+      <div className="esc-colunas">
+        <section>
+          <h3>{t('formacaoComPosse')}
+            <select data-testid="esc-form-com" value={s.formationWithBall}
+              onChange={(e: { target: { value: string } }) => atualizar(withFormationWithoutBall({ ...s, formationWithBall: e.target.value as FormationId }, s.formationWithoutBall))}>
+              {FORMATION_IDS.map((f) => <option key={f} value={f}>{f}</option>)}
+            </select>
+          </h3>
+          <MiniCampo formacao={s.formationWithBall} slots={s.slotsWithBall} clube={clube} />
+          <ol className="esc-slots">
+            {FORMATIONS[s.formationWithBall].slots.map((sl) => (
+              <li key={sl.index}>
+                <span className="pos">{sl.label}</span>
+                <button className="info" title={t('verFicha')} data-testid={`esc-ficha-${sl.index}`} onClick={() => setFichaId(s.slotsWithBall[sl.index]!)}>i</button>
+                <Adequacao jogador={jogador(s.slotsWithBall[sl.index]!)} papel={sl.role} contexto="withBall" />
+                <select data-testid={`esc-com-${sl.index}`} value={s.slotsWithBall[sl.index]} onChange={(e: { target: { value: string } }) => atualizar(escolherTitular(s, sl.index, e.target.value))}>
+                  {clube.squad.map((p) => (
+                    <option key={p.id} value={p.id}>{p.shirtNumber} · {p.name}{titulares.has(p.id) ? '' : ` (${t('reserva')})`}</option>
+                  ))}
+                </select>
+              </li>
+            ))}
+          </ol>
+        </section>
+        <section>
+          <h3>{t('formacaoSemPosse')}
+            <select data-testid="esc-form-sem" value={s.formationWithoutBall} onChange={(e: { target: { value: string } }) => atualizar(withFormationWithoutBall(s, e.target.value as FormationId))}>
+              {FORMATION_IDS.map((f) => <option key={f} value={f}>{f}</option>)}
+            </select>
+          </h3>
+          <MiniCampo formacao={s.formationWithoutBall} slots={s.slotsWithoutBall} clube={clube} />
+          <ol className="esc-slots">
+            {FORMATIONS[s.formationWithoutBall].slots.map((sl) => (
+              <li key={sl.index}>
+                <span className="pos">{sl.label}</span>
+                <Adequacao jogador={jogador(s.slotsWithoutBall[sl.index]!)} papel={sl.role} contexto="withoutBall" />
+                <select data-testid={`esc-sem-${sl.index}`} value={s.slotsWithoutBall[sl.index]} onChange={(e: { target: { value: string } }) => atualizar(trocarSemPosse(s, sl.index, e.target.value))}>
+                  {s.slotsWithBall.map((id) => (
+                    <option key={id} value={id}>{jogador(id)?.shirtNumber} · {jogador(id)?.name}</option>
+                  ))}
+                </select>
+              </li>
+            ))}
+          </ol>
+        </section>
+        <section>
+          <h3>{t('reservas')} ({reservas.length})</h3>
+          <ul className="esc-reservas" data-testid="esc-reservas">
+            {reservas.map((p) => (
+              <li key={p.id} className="clicavel" title={t('verFicha')} onClick={() => setFichaId(p.id)}><span className="num">{p.shirtNumber}</span> {p.name} <span className="idade">{p.age} {t('anos')}</span></li>
+            ))}
+          </ul>
+          <p className="nota">{t('notaEscalacao')}</p>
+          {fichaId && jogador(fichaId) && <FichaJogador jogador={jogador(fichaId)!} aoFechar={() => setFichaId(null)} />}
+        </section>
+      </div>
+    </div>
+  );
+}

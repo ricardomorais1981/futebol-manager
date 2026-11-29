@@ -1,0 +1,79 @@
+// Fase 4, itens 123–124: instruções individuais com e sem posse (Doc. Mestre 5.5).
+// Chave presente = instrução ativada (intensidade 0–10); ausente = não ativada.
+// Só jogadores de linha dos 11 (instruções do goleiro pendentes no documento).
+// Ainda não há alteração em jogo no motor: aplicar recria a partida (validateTeamSetup).
+import { useState } from 'react';
+import { INDIVIDUAL_INSTRUCTION_LABELS_PT, INDIVIDUAL_WITH_BALL_KEYS, INDIVIDUAL_WITHOUT_BALL_KEYS, FORMATIONS } from '../game-engine/index';
+import type { IndividualInstructions, TeamSetup } from '../game-engine/types';
+import type { FontePartida } from './fonte';
+import { t } from './i18n';
+
+type Esc = NonNullable<FontePartida['escalacao']>;
+type Grupo = 'withBall' | 'withoutBall';
+
+/** ativa/desativa (valor null) ou ajusta uma instrução individual de um jogador */
+export function definirIndividual(s: TeamSetup, playerId: string, grupo: Grupo, chave: string, valor: number | null): TeamSetup {
+  const todas = { ...(s.individualInstructions ?? {}) } as Record<string, IndividualInstructions>;
+  const atual: IndividualInstructions = { ...(todas[playerId] ?? {}) };
+  const g = { ...((atual[grupo] ?? {}) as Record<string, number>) };
+  if (valor === null) delete g[chave];
+  else g[chave] = valor;
+  (atual as Record<string, unknown>)[grupo] = g;
+  todas[playerId] = atual;
+  return { ...s, individualInstructions: todas };
+}
+
+export function InstrucoesIndividuais({ esc, lado, aoAplicar }: { esc: Esc; lado: 0 | 1; aoAplicar: () => void }) {
+  const clube = esc.clubes()[lado];
+  const [setup, setSetup] = useState<TeamSetup>(() => esc.setups()[lado]);
+  const linha = FORMATIONS[setup.formationWithBall].slots.filter((sl) => sl.role !== 'GK').map((sl) => ({ id: setup.slotsWithBall[sl.index]!, label: sl.label }));
+  const [jogadorId, setJogadorId] = useState<string>(linha[0]?.id ?? '');
+  const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
+  const ins = (setup.individualInstructions ?? {})[jogadorId] ?? {};
+  const mudar = (grupo: Grupo, k: string, v: number | null) => { setSetup(definirIndividual(setup, jogadorId, grupo, k, v)); setMsg(null); };
+  const aplicar = () => {
+    // parte do setup atual (pode ter instruções coletivas aplicadas depois de abrir esta tela)
+    const erros = esc.aplicar(lado, { ...esc.setups()[lado], individualInstructions: setup.individualInstructions ?? {} });
+    setMsg(erros.length ? { ok: false, texto: erros.join('; ') } : { ok: true, texto: t('escalacaoAplicada') });
+    if (!erros.length) aoAplicar();
+  };
+  const nome = (id: string) => clube.squad.find((p) => p.id === id);
+  const bloco = (grupo: Grupo, chaves: readonly string[], titulo: string) => {
+    const vals = (ins[grupo] ?? {}) as Record<string, number>;
+    return (
+      <section>
+        <h4>{titulo}</h4>
+        {chaves.map((k) => {
+          const ativa = typeof vals[k] === 'number';
+          return (
+            <label key={k} className={`tat-linha ind ${ativa ? '' : 'desativada'}`}>
+              <input type="checkbox" checked={ativa} data-testid={`ind-${grupo}-${k}-ativa`}
+                onChange={() => mudar(grupo, k, ativa ? null : 5)} />
+              <span className="rot">{(INDIVIDUAL_INSTRUCTION_LABELS_PT as Record<string, string>)[k] ?? k}</span>
+              <input type="range" min={0} max={10} step={1} value={ativa ? vals[k] : 5} disabled={!ativa} data-testid={`ind-${grupo}-${k}`}
+                onChange={(e: { target: { value: string } }) => mudar(grupo, k, Number(e.target.value))} />
+              <span className="val">{ativa ? vals[k] : '—'}</span>
+            </label>
+          );
+        })}
+      </section>
+    );
+  };
+  return (
+    <div className="individuais" data-testid="tela-individuais">
+      <div className="esc-topo">
+        <span className="rotulo">{t('instrucoesIndividuais')}:</span>
+        <select data-testid="ind-jogador" value={jogadorId} onChange={(e: { target: { value: string } }) => setJogadorId(e.target.value)}>
+          {linha.map((l) => <option key={l.id} value={l.id}>{l.label} · {nome(l.id)?.shirtNumber} {nome(l.id)?.name}</option>)}
+        </select>
+        <button className="aplicar" data-testid="ind-aplicar" onClick={aplicar}>{t('aplicarEscalacao')}</button>
+        {msg && <span className={msg.ok ? 'ok' : 'erro'} data-testid={msg.ok ? 'ind-ok' : 'ind-erros'}>{msg.texto}</span>}
+      </div>
+      <div className="tat-colunas">
+        {bloco('withBall', INDIVIDUAL_WITH_BALL_KEYS, t('comPosseInd'))}
+        {bloco('withoutBall', INDIVIDUAL_WITHOUT_BALL_KEYS, t('semPosseInd'))}
+      </div>
+      <p className="nota">{t('notaIndividuais')}</p>
+    </div>
+  );
+}

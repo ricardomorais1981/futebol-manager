@@ -118,6 +118,12 @@ export interface Player {
   anthropometrics: Anthropometrics;
   /** Indicador calculado (2.5), 1–100. Informativo; não é 58º atributo. */
   professionalism: number;
+  /**
+   * Experiência por função (2.5), 0–100 por função (por ora a função = setor da
+   * posição estrutural: GK/DF/MF/FW). Cresce quando o jogador atua na função
+   * (TODO Fase 9: crescimento). Ausente = nenhuma experiência registrada.
+   */
+  roleExperience?: Partial<Record<SlotRole, number>>;
 }
 
 export interface ClubColors {
@@ -176,10 +182,138 @@ export interface Formation {
  * slotsWithBall[i] / slotsWithoutBall[i] = playerId na posição estrutural i.
  */
 export interface TeamSetup {
+  /** Instruções coletivas (5.2–5.4). Ausente = todas na intensidade padrão (ver DEFAULT_INSTRUCTION_LEVEL em tactics.ts). */
+  instructions?: CollectiveInstructions;
+  /** Instruções individuais (5.5) por playerId; só jogadores de linha (goleiro: pendente no Doc. Mestre). */
+  individualInstructions?: Record<string, IndividualInstructions>;
   formationWithBall: FormationId;
   formationWithoutBall: FormationId;
   slotsWithBall: string[]; // 11 playerIds
   slotsWithoutBall: string[]; // mesmos 11 playerIds, possivelmente em outra ordem
+}
+
+// ---------------------------------------------------------------- instruções coletivas (5.2–5.4)
+
+/** Instruções coletivas COM POSSE (5.3), itens 25–51. Intensidade 0–10. */
+export const WITH_BALL_INSTRUCTION_KEYS = [
+  // Ataque
+  'attackWidth', // 25 Amplitude do ataque
+  'attackDepth', // 26 Profundidade do ataque
+  'attackMobility', // 27 Mobilidade ofensiva
+  'attackCirculationSpeed', // 28 Velocidade de circulação da bola
+  'attackVerticality', // 29 Verticalidade do ataque
+  'creativeFreedom', // 30 Liberdade criativa
+  'crossFrequency', // 31 Frequência de cruzamentos
+  'counterAttackSpeed', // 32 Velocidade de contra-ataque
+  'shotFrequency', // 33 Frequência de finalizações
+  // Meio-campo
+  'midOffensiveSupport', // 34 Apoio ofensivo
+  'midCompactness', // 35 Compactação do meio-campo
+  'midBallProgression', // 36 Progressão com a bola
+  'midBuildUpSupport', // 37 Apoio à saída de bola
+  'midBoxInfiltration', // 38 Infiltração na área
+  'midCirculationSpeed', // 39 Velocidade de circulação da bola
+  'midPossessionProtection', // 40 Proteção da posse de bola
+  'midSwitchPlay', // 41 Troca de corredor
+  'midDefensiveSupport', // 42 Apoio defensivo
+  // Defesa
+  'defOffensiveSupport', // 43 Apoio ofensivo
+  'defWidth', // 44 Amplitude da defesa
+  'defBuildUpSupport', // 45 Apoio à saída de bola
+  'defBallProgression', // 46 Progressão com a bola
+  'defCirculationSpeed', // 47 Velocidade de circulação da bola
+  'defMidfieldSupport', // 48 Apoio ao meio-campo
+  'defSwitchPlay', // 49 Troca de corredor
+  'defSetPieceBoxParticipation', // 50 Participação na área adversária em bolas paradas
+  'defLongClearance', // 51 Chutão para frente
+] as const;
+
+/** Instruções coletivas SEM POSSE (5.4), itens 52–63. Intensidade 0–10. */
+export const WITHOUT_BALL_INSTRUCTION_KEYS = [
+  // Ataque
+  'counterPress', // 52 Pressão pós-perda
+  'pressOnDefenders', // 53 Pressão sobre defensores adversários
+  'blockHeight', // 54 Altura do bloco
+  'pressDirection', // 55 Direcionamento da pressão (0 esquerda, 5 centro, 10 direita)
+  // Meio-campo
+  'compactness', // 56 Compactação
+  'midPressIntensity', // 57 Intensidade da pressão no meio
+  'midfieldHeight', // 58 Altura do meio-campo
+  'manMarking', // 59 Marcação individual
+  // Defesa
+  'defensiveLineHeight', // 60 Altura da linha defensiva
+  'defPressIntensity', // 61 Intensidade da pressão na defesa
+  'lineWidth', // 62 Amplitude da linha
+  'offsideTrap', // 63 Armadilha impedimento
+] as const;
+
+export type WithBallInstructionKey = (typeof WITH_BALL_INSTRUCTION_KEYS)[number];
+export type WithoutBallInstructionKey = (typeof WITHOUT_BALL_INSTRUCTION_KEYS)[number];
+
+/** Cada valor é um inteiro de 0 a 10 (0 = ausência da ação; 10 = intensidade máxima). */
+export interface CollectiveInstructions {
+  withBall: Record<WithBallInstructionKey, number>;
+  withoutBall: Record<WithoutBallInstructionKey, number>;
+}
+
+// ---------------------------------------------------------------- instruções individuais (5.5)
+
+/** Instruções individuais COM POSSE (5.5), itens 64–85. Intensidade 0–10. */
+export const INDIVIDUAL_WITH_BALL_KEYS = [
+  'freedomOfMovement', // 64 Liberdade de movimentação
+  'attackParticipation', // 65 Participação no ataque
+  'comeShortToReceive', // 66 Aproximação para receber a bola
+  'ballCarrying', // 67 Condução de bola
+  'dribbling', // 68 Dribles e jogadas individuais
+  'shotFrequency', // 69 Frequência de finalizações
+  'dropToBuildUp', // 70 Recuar para ajudar na construção
+  'crossBall', // 71 Cruzar a bola
+  'positionForCrosses', // 72 Posicionamento para receber cruzamentos
+  'lookForThroughPasses', // 73 Procurar passes em profundidade
+  'oneTouchPlay', // 74 Jogar de primeira
+  'shieldBall', // 75 Proteger a bola
+  'stayForward', // 76 Permanecer mais avançado
+  'swapPositions', // 77 Trocar de posição com um companheiro
+  'supportCarrier', // 78 Apoiar o jogador que conduz a bola
+  'riskyPasses', // 79 Arriscar passes
+  'getIntoBox', // 80 Aproximar-se da área para finalizar
+  'drawFouls', // 81 Procurar faltas
+  'createSpace', // 82 Movimentar-se para criar espaço
+  'secondBalls', // 83 Participar da disputa por segundas bolas
+  'offerDepth', // 84 Dar opção de passe em profundidade
+  'preferForwardPass', // 85 Priorizar o passe para frente
+] as const;
+
+/** Instruções individuais SEM POSSE (5.5), itens 86–100. Intensidade 0–10. */
+export const INDIVIDUAL_WITHOUT_BALL_KEYS = [
+  'pressCarrier', // 86 Pressionar o portador da bola
+  'trackOpponent', // 87 Acompanhar um adversário
+  'dropToDefend', // 88 Recuar para ajudar na defesa
+  'anticipate', // 89 Antecipar a jogada
+  'tackleToWin', // 90 Dar combate para recuperar a bola
+  'closePassingLanes', // 91 Fechar linhas de passe
+  'holdPosition', // 92 Manter a posição
+  'coverTeammate', // 93 Cobrir o companheiro
+  'leaveDefensiveLine', // 94 Afastar-se da linha defensiva
+  'aerialDuels', // 95 Disputar bolas aéreas
+  'trackRunsOffBall', // 96 Acompanhar a movimentação dos adversários sem a bola
+  'blockShots', // 97 Bloquear finalizações
+  'trackToRegion', // 98 Acompanhar o adversário até determinada região
+  'duelIntensity', // 99 Intensidade na disputa de bola
+  'tacticalFouls', // 100 Fazer faltas táticas
+] as const;
+
+export type IndividualWithBallKey = (typeof INDIVIDUAL_WITH_BALL_KEYS)[number];
+export type IndividualWithoutBallKey = (typeof INDIVIDUAL_WITHOUT_BALL_KEYS)[number];
+
+/**
+ * Instruções individuais de UM jogador de linha (5.5). Chave presente = instrução
+ * ATIVADA com aquela intensidade (0–10); chave ausente = não ativada (o comportamento
+ * decorre dos atributos, função/posição e instruções coletivas).
+ */
+export interface IndividualInstructions {
+  withBall?: Partial<Record<IndividualWithBallKey, number>>;
+  withoutBall?: Partial<Record<IndividualWithoutBallKey, number>>;
 }
 
 // ---------------------------------------------------------------- partida
@@ -206,17 +340,30 @@ export interface PlayerMatchState {
   energy: number; // 0–100
   /** segundos restantes até reagir a uma mudança de alvo (transição). */
   reactionTimer: number;
+  /**
+   * Envolvido no lance (resposta do Ricardo 28/11): quem está envolvido gasta energia;
+   * quem está fora do lance anda/se posiciona e recupera. Por ora = deslocando-se acima
+   * do ritmo de caminhada (TODO Fase 6: com a bola, disputando, pressionando).
+   * Opcional para compatibilidade; o motor sempre preenche.
+   */
+  involved?: boolean;
 }
 
 export interface BallState {
   pos: Vec2; // metros
   vel: Vec2; // m/s
-  /** altura em metros (0 = no chão). Por enquanto sempre 0 — TODO Fase 6. */
+  /** altura em metros (0 = no chão). Por enquanto sempre 0 (só passe rasteiro) — TODO lançamentos/cruzamentos. */
   z: number;
-  /** TODO Fase 6: quem conduz, passes etc. */
+  /** Fase 6: playerId de quem está com a bola dominada (a bola acompanha o jogador). Ausente = bola livre/em trajetória. */
+  carrierId?: string;
+  /** Fase 6: destinatário do passe em andamento (ausente se não há passe em curso). */
+  intendedReceiverId?: string;
+  /** Fase 6 (uso interno): quem fez o último passe e quando (s de jogo). */
+  passerId?: string;
+  passTime?: number;
 }
 
-export type MatchEventType = 'kickoff' | 'possessionChange' | 'halfTime' | 'fullTime';
+export type MatchEventType = 'kickoff' | 'possessionChange' | 'halfTime' | 'fullTime' | 'pass' | 'reception';
 
 export interface MatchEvent {
   t: number; // segundos de jogo

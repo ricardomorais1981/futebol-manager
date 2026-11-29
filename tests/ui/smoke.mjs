@@ -102,13 +102,144 @@ try {
     const dica = await page.waitForSelector('[data-testid=dica]', { timeout: 2000 }).then((e) => e.textContent()).catch(() => null);
     ok(!!dica && !!alvo.nome && dica.includes(alvo.nome), `dica do jogador ao passar o mouse (${dica})`);
   }
-  await page.screenshot({ path: join(shots, '03-rodando.png') });
+  // Fase 10 item 144: painel de energia e estatísticas
+  const linhas = await page.$$eval('[data-testid=linha-energia]', (ls) => ls.length);
+  ok(linhas === 22, `painel de energia com 22 jogadores (${linhas})`);
+  const painel = await page.evaluate(() => {
+    const vals = [...document.querySelectorAll('[data-testid=valor-energia]')].map((e) => Number(e.textContent));
+    const larguras = [...document.querySelectorAll('[data-testid=linha-energia] .barra i')].map((e) => parseFloat(e.style.width));
+    const st = window.__fm.ler();
+    const media = st.jogadores.reduce((a, j) => a + (j.energia ?? 100), 0) / st.jogadores.length;
+    return { vals, larguras, media, estat: document.querySelector('[data-testid=estatisticas]')?.textContent ?? '', eventos: document.querySelectorAll('[data-testid=eventos] li').length };
+  });
+  ok(painel.vals.every((v) => v >= 0 && v <= 100) && painel.larguras.every((w, i) => Math.abs(w - painel.vals[i]) <= 1),
+    `barras de energia entre 0 e 100 e coerentes com o valor (mín ${Math.min(...painel.vals)})`);
+  ok(/Posse de bola/.test(painel.estat) && /Energia média/.test(painel.estat), `estatísticas exibidas (${painel.estat.replace(/\s+/g, ' ')})`);
+  if (fonte === 'motor') {
+    ok(painel.media < 100, `[motor] energia cai com o esforço (média ${painel.media.toFixed(2)})`);
+    ok(/\d+%.*Posse de bola.*\d+%/.test(painel.estat), '[motor] percentual de posse exibido');
+    ok(painel.eventos >= 1, `[motor] lista de eventos exibida (${painel.eventos})`);
+  }
+  await page.screenshot({ path: join(shots, '03-rodando.png'), fullPage: true });
 
   await page.click('[data-testid=btn-iniciar]'); // pausa
   const p1 = await page.evaluate(() => window.__fm.ler().segundos);
   await page.waitForTimeout(500);
   const p2 = await page.evaluate(() => window.__fm.ler().segundos);
   ok(p1 === p2, 'pausa congela o relógio');
+
+  // Fase 6 (teste): passe curto do motor, bola em movimento, portador e evento em PT
+  if (fonte === 'motor' && await page.$('[data-testid=btn-passe]')) {
+    const b0 = await page.evaluate(() => window.__fm.ler().bola);
+    await page.click('[data-testid=btn-passe]');
+    const comPortador = await page.evaluate(() => window.__fm.ler().portadorId ?? null);
+    await page.click('[data-testid=btn-iniciar]');
+    await page.waitForTimeout(1200);
+    await page.click('[data-testid=btn-iniciar]');
+    const st = await page.evaluate(() => window.__fm.ler());
+    const mov = Math.hypot(st.bola.x - b0.x, st.bola.y - b0.y);
+    const textoEv = await page.textContent('[data-testid=eventos]');
+    ok(mov > 1 && Number.isFinite(mov), `[motor] bola se move após o passe (${mov.toFixed(1)} m)`);
+    ok(/Passe curto/.test(textoEv ?? ''), `[motor] evento de passe na lista (${(textoEv ?? '').slice(0, 80)})`);
+    ok(!!comPortador || !!st.portadorId, `[motor] portador identificado (${comPortador ?? st.portadorId})`);
+    await page.screenshot({ path: join(shots, '08-passe.png'), fullPage: true });
+  }
+
+  // tela de escalação (Fases 2–3)
+  if (fonte === 'motor') {
+    await page.click('[data-testid=aba-escalacao]');
+    await page.waitForSelector('[data-testid=tela-escalacao]');
+    const slotsCom = await page.$$eval('[data-testid^=esc-com-]', (l) => l.length);
+    ok(slotsCom === 11, `escalação: 11 posições na formação com posse (${slotsCom})`);
+    const nRes = await page.$$eval('[data-testid=esc-reservas] li', (l) => l.length);
+    ok(nRes === 12, `escalação: 12 reservas listados (elenco de 23) (${nRes})`);
+    await page.selectOption('[data-testid=esc-form-com]', '3-5-2');
+    await page.selectOption('[data-testid=esc-form-sem]', '5-3-2');
+    // um reserva entra na posição 9
+    const reservaId = await page.$eval('[data-testid=esc-com-9]', (sel) => [...sel.options].find((o) => o.textContent.includes('(reserva)')).value);
+    await page.selectOption('[data-testid=esc-com-9]', reservaId);
+    const adeq = await page.$$eval('[data-testid=esc-adequacao]', (l) => l.map((e) => Number(e.textContent)));
+    ok(adeq.length === 22 && adeq.every((v) => v >= 1 && v <= 100), `escalação: Adequação à Função 1–100 em cada posição (${adeq.length})`);
+    await page.click('[data-testid=esc-ficha-9]');
+    await page.waitForSelector('[data-testid=ficha-jogador]');
+    const ficha = await page.evaluate(() => ({
+      n: document.querySelectorAll('[data-testid=ficha-atributo]').length,
+      txt: document.querySelector('[data-testid=ficha-jogador]').textContent,
+    }));
+    ok(ficha.n === 57 && /Profissionalismo: \d+/.test(ficha.txt) && /Passe curto/.test(ficha.txt), `ficha do jogador com 57 atributos e Profissionalismo (${ficha.n})`);
+    await page.screenshot({ path: join(shots, '05-escalacao.png'), fullPage: true });
+    await page.click('[data-testid=esc-aplicar]');
+    const aplicou = await page.$('[data-testid=esc-ok]');
+    const errosEsc = await page.$('[data-testid=esc-erros]').then((e) => e?.textContent());
+    ok(!!aplicou && !errosEsc, `escalação aplicada sem erros de validação${errosEsc ? ': ' + errosEsc : ''}`);
+    await page.click('[data-testid=aba-partida]');
+    await page.waitForSelector('canvas#campo');
+    const st = await page.evaluate(() => window.__fm.ler());
+    const ids = st.jogadores.filter((j) => j.lado === 0).map((j) => j.id);
+    ok(ids.includes(reservaId) && st.segundos === 0, `[motor] partida reiniciada com o reserva em campo (${reservaId})`);
+    const rot = st.jogadores.filter((j) => j.lado === 0).map((j) => j.rotulo);
+    ok(rot.filter((r) => /^DEF/.test(r ?? '')).length === 3, `[motor] casa em 3-5-2 com posse (rótulos: ${rot.join(',')})`);
+  }
+
+  // tela tática (Fase 4 / item 145): instruções coletivas aplicadas na partida
+  if (fonte === 'motor' && await page.$('[data-testid=aba-tatica]')) {
+    const mediaX = () => page.evaluate(() => {
+      const js = window.__fm.ler().jogadores.filter((j) => j.lado === 0 && !j.goleiro);
+      return js.reduce((a, j) => a + j.x, 0) / js.length;
+    });
+    const x0 = await mediaX();
+    await page.click('[data-testid=aba-tatica]');
+    await page.waitForSelector('[data-testid=tela-tatica]');
+    const nCom = await page.$$eval('[data-testid^=tat-com-]', (l) => l.length);
+    const nSem = await page.$$eval('[data-testid^=tat-sem-]', (l) => l.length);
+    ok(nCom === 27 && nSem === 12, `tática: 27 instruções com posse e 12 sem posse (${nCom}/${nSem})`);
+    for (const id of ['tat-com-attackDepth', 'tat-com-midOffensiveSupport', 'tat-com-defOffensiveSupport', 'tat-sem-blockHeight', 'tat-sem-defensiveLineHeight']) {
+      await page.$eval(`[data-testid=${id}]`, (el) => {
+        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+        set.call(el, '10');
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    }
+    const val = await page.$eval('[data-testid=tat-sem-blockHeight]', (el) => el.value);
+    ok(val === '10', `tática: controle deslizante alterado (Altura do bloco = ${val})`);
+    await page.screenshot({ path: join(shots, '06-tatica.png'), fullPage: true });
+    await page.click('[data-testid=tat-aplicar]');
+    const okTat = await page.$('[data-testid=tat-ok]');
+    ok(!!okTat, 'tática: instruções aplicadas sem erro de validação');
+    await page.click('[data-testid=aba-partida]');
+    await page.waitForSelector('canvas#campo');
+    await page.click('[data-testid=vel-4]');
+    await page.click('[data-testid=btn-iniciar]');
+    await page.waitForTimeout(3000);
+    await page.click('[data-testid=btn-iniciar]');
+    const x1 = await mediaX();
+    await page.screenshot({ path: join(shots, '07-tatica-aplicada.png'), fullPage: true });
+    ok(x1 > x0 + 2, `[motor] bloco da casa avança após as instruções (x médio ${x0.toFixed(1)} → ${x1.toFixed(1)} m)`);
+  }
+
+  // instruções individuais (itens 123–124)
+  if (fonte === 'motor' && await page.$('[data-testid=aba-tatica]')) {
+    await page.click('[data-testid=aba-tatica]');
+    await page.waitForSelector('[data-testid=tela-individuais]');
+    const nc = await page.$$eval('[data-testid^=ind-withBall-][data-testid$=-ativa]', (l) => l.length);
+    const ns = await page.$$eval('[data-testid^=ind-withoutBall-][data-testid$=-ativa]', (l) => l.length);
+    const nj = await page.$$eval('[data-testid=ind-jogador] option', (l) => l.length);
+    ok(nc === 22 && ns === 15 && nj === 10, `instruções individuais: 22 com posse, 15 sem posse, 10 jogadores de linha (${nc}/${ns}/${nj})`);
+    await page.click('[data-testid=ind-withBall-stayForward-ativa]');
+    await page.$eval('[data-testid=ind-withBall-stayForward]', (el) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '9');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const v = await page.$eval('[data-testid=ind-withBall-stayForward]', (el) => el.value);
+    await page.screenshot({ path: join(shots, '09-instrucoes-individuais.png'), fullPage: true });
+    await page.click('[data-testid=ind-aplicar]');
+    const okInd = await page.$('[data-testid=ind-ok]');
+    const errInd = await page.$('[data-testid=ind-erros]').then((e) => e?.textContent());
+    ok(v === '9' && !!okInd, `instrução individual ativada (Permanecer mais avançado = ${v}) e aplicada sem erros${errInd ? ': ' + errInd : ''}`);
+    await page.click('[data-testid=aba-partida]');
+    const seg = await page.evaluate(() => window.__fm.ler().segundos);
+    ok(seg === 0, `partida reiniciada com as instruções individuais (relógio ${seg})`);
+  }
 
   // partida curta (?tempo=6 → 2 tempos de 6 s): intervalo troca os lados e o jogo termina
   if (fonte === 'motor') {

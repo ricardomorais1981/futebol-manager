@@ -7,6 +7,8 @@
  * (x < 52,5) para servir também como posição de saída.
  * Ajustes por instruções coletivas (altura do bloco, amplitude etc.) são Fase 4 — TODO.
  */
+import { computeRoleSuitability } from './suitability';
+import { validateCollectiveInstructions, validateIndividualInstructions } from './tactics';
 import { PITCH_WIDTH, type Club, type Formation, type FormationId, type FormationSlot, type Player, type SlotRole, type TeamSetup } from './types';
 
 export const FORMATION_IDS: readonly FormationId[] = [
@@ -50,24 +52,12 @@ export const FORMATIONS: Record<FormationId, Formation> = Object.fromEntries(
 ) as Record<FormationId, Formation>;
 
 /**
- * Nota provisória de um jogador para um setor, só para a escolha automática.
- * TODO (Doc. Mestre item 164): a Adequação à Função oficial (pesos, função,
- * contexto com/sem posse, experiência) ainda não está definida.
+ * Nota de um jogador para um setor, usada pela escolha automática.
+ * Agora = Adequação à Função (suitability.ts; resposta do Ricardo 28/11), média de com/sem posse.
+ * Mantida por compatibilidade.
  */
 export function provisionalRoleScore(p: Player, role: SlotRole): number {
-  const t = p.attributes.technical;
-  const f = p.attributes.physical;
-  const m = p.attributes.mental;
-  switch (role) {
-    case 'GK':
-      return (f.reactionSpeed + m.positioning + f.jumping + f.agility + m.concentration) / 5;
-    case 'DF':
-      return (t.tackling + t.interception + t.manMarking + t.defensiveHeading + m.positioning) / 5;
-    case 'MF':
-      return (t.shortPassing + t.vision + t.ballControl + f.stamina + m.decisionMaking) / 5;
-    case 'FW':
-      return (t.finishing + t.dribbling + t.offensiveHeading + f.acceleration + m.composure) / 5;
-  }
+  return computeRoleSuitability(p, role);
 }
 
 /** Escolha automática dos 11 titulares para uma formação (guloso: melhor par jogador×posição primeiro). */
@@ -105,6 +95,8 @@ export function validateTeamSetup(club: Club, setup: TeamSetup): string[] {
   if (new Set(a).size !== a.length || new Set(b).size !== b.length) errors.push('jogador repetido na formação');
   if ([...a].sort().join() !== [...b].sort().join()) errors.push('as duas formações devem usar os mesmos 11 jogadores');
   for (const id of a) if (!ids.has(id)) errors.push(`jogador ${id} não pertence ao elenco`);
+  if (setup.instructions) errors.push(...validateCollectiveInstructions(setup.instructions));
+  errors.push(...validateIndividualInstructions(setup));
   return errors;
 }
 

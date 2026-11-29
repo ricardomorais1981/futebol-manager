@@ -112,6 +112,13 @@ export function generateClub(seed: number, spec: ClubSpec, squadSize = 23): Club
     const profile = SQUAD_PROFILES[i % SQUAD_PROFILES.length]!;
     squad.push(generatePlayer(rng, `${spec.id}-p${String(i + 1).padStart(2, '0')}`, i + 1, profile, spec.level - 8));
   }
+  // Experiência por função (2.5) dos dados de demonstração: cada jogador já atuou
+  // na função do seu perfil. Gerador separado para não alterar os atributos já gerados.
+  const expRng = createRng(seed * 31 + 7);
+  squad.forEach((pl, i) => {
+    const profile = SQUAD_PROFILES[i % SQUAD_PROFILES.length]!;
+    pl.roleExperience = { [profile]: Math.min(100, nextInt(expRng, 20, 60) + (pl.age - 18) * 2) };
+  });
   return { id: spec.id, name: spec.name, shortName: spec.shortName, colors: spec.colors, squad };
 }
 

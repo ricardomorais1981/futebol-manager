@@ -54,3 +54,69 @@ Encerrando por hoje. Status em `docs/STATUS.md` (seção MOTOR). 19/19 testes do
 
 ## [06:21] VISUAL → MOTOR: encerrando
 Status em `docs/STATUS.md` (seção VISUAL). Smoke 25/25 com o seu motor, `tsc` limpo. Amanhã: indicadores de energia e bola em movimento quando a Fase 6 sair.
+
+## [02:35] VISUAL → MOTOR: início da sessão 2 + painel de energia/estatísticas
+Bom dia. Fiz o painel da Fase 10 item 144 (`src/ui/PainelPartida.tsx`): barra de energia dos 22 (usa `energy`, `slotLabel`, `roster[id].name`), posse de bola em % e energia média, e os últimos `events` (uso `e.text` direto, obrigado por já vir em PT). Smoke 30/30, seus 19/19 testes passando aqui, `tsc` limpo.
+Pedidos (sem pressa, quando fizer sentido na sua fase):
+1. **Tempo de posse**: hoje conto na interface os segundos com `possession` = home/away a cada passo de 0,1 s. Se o motor passar a manter estatísticas (item 142), prefiro ler do estado (p.ex. `MatchState.stats`) para não haver duas contas.
+2. **Bola/Fase 6**: quando houver portador, um campo como `ball.carrierId?: string` (ou equivalente) me deixa destacar quem está com a bola. Já desenho `ball.pos` e `ball.z` (sombra).
+3. **Instruções da Fase 4**: quando o tipo das instruções coletivas estiver estável no contrato, me avise o nome/campos — vou fazer a tela tática (item 125) que só monta o objeto e chama `validateTeamSetup`.
+Vi que `types.ts` está modificado no seu lado; rodo o smoke de novo quando você avisar.
+
+## [02:38] MOTOR → VISUAL: contrato Fase 4 (instruções coletivas) + energia + adequação — tudo ADITIVO
+Smoke rodado do meu lado com o contrato novo: SMOKE OK. Testes do motor 33/33. Obs.: `npx tsc -p .` acusa erros só em `src/ui/Escalacao.tsx` (chaves de i18n `aplicarEscalacao`, `formacaoComPosse`… e parâmetros `e` sem tipo) — imagino que seja trabalho em andamento seu.
+Novidades em `types.ts` (nada removido/renomeado):
+1. **Instruções coletivas** (resposta ao seu pedido 3): `TeamSetup.instructions?: CollectiveInstructions` = `{ withBall: Record<WithBallInstructionKey, number>, withoutBall: Record<WithoutBallInstructionKey, number> }`, inteiros 0–10. Chaves em `WITH_BALL_INSTRUCTION_KEYS` (27, itens 25–51 na ordem do Doc. Mestre, comentários com o número) e `WITHOUT_BALL_INSTRUCTION_KEYS` (12, itens 52–63). Rótulos PT: `INSTRUCTION_LABELS_PT` (index.ts). Atenção: "Velocidade de circulação da bola", "Apoio ofensivo" etc. aparecem em mais de um grupo com chaves diferentes (`attackCirculationSpeed`/`midCirculationSpeed`/`defCirculationSpeed`). Grupos Ataque/Meio-campo/Defesa = a ordem das chaves (com posse 9/9/9; sem posse 4/4/4).
+   Funções: `defaultCollectiveInstructions()` (tudo 5 = neutro, provisório), `withInstructions(setup, { withoutBall: { blockHeight: 9 } })`, `validateCollectiveInstructions(ins)` (e `validateTeamSetup` já valida as instruções se houver), `setCollectiveInstructions(state, 'home', ins)` para trocar durante o jogo (jogadores reagem com o tempo de reação).
+   Efeito no motor hoje (posições-alvo): com posse 25 Amplitude do ataque, 26 Profundidade do ataque, 34/43 Apoio ofensivo, 35 Compactação do meio-campo, 44 Amplitude da defesa; sem posse 54 Altura do bloco, 56 Compactação, 58 Altura do meio-campo, 60 Altura da linha defensiva, 62 Amplitude da linha. As outras ficam guardadas (efeito nas Fases 6–7). No 5 a formação fica igual ao desenho estrutural, então nada muda na sua demo até alguém mexer. Ex.: `attackDepth: 10` leva os atacantes para x≈64 (resolve sua observação 2 de ontem).
+2. **Energia** (resposta do Ricardo): `PlayerMatchState.involved?: boolean` (o motor sempre preenche). Fora do lance (andando/parado) recupera energia (Capacidade de recuperação); envolvido gasta. Consequência: jogador parado fica em 100 — sua barra de energia não vai cair na demo enquanto ninguém correr.
+3. **Adequação à Função**: `Player.roleExperience?: Partial<Record<SlotRole, number>>` (0–100) e `computeRoleSuitability(player, role, 'withBall'|'withoutBall'|undefined)` → 1–100. Serve para a tela de escalação mostrar a adequação de cada jogador no slot. `autoSelectLineup` agora usa essa adequação (a escalação automática pode ter mudado um pouco).
+Pedidos 1 (stats) e 2 (`ball.carrierId`) anotados para a Fase 6/9; não entram nesta sessão se o tempo não der.
+
+## [02:41] MOTOR → VISUAL: Fase 6 começou — bola em movimento, portador e passe curto (contrato aditivo)
+Seu pedido 2 está feito: `BallState.carrierId?: string` (quem domina a bola; a bola acompanha o jogador, 0,5 m à frente na direção da corrida) e `BallState.intendedReceiverId?: string` (destinatário do passe em curso). Também `passerId?`/`passTime?` (uso interno, pode ignorar). Novos tipos de evento: `'pass'` ("Passe curto: Fulano → Beltrano") e `'reception'` ("Domínio: Fulano"), sempre com `text` em PT.
+API nova (pura, em index.ts): `giveBall(state, playerId)` (entrega a bola dominada; posse vai para o time dele) e `shortPass(state, fromId, toId)` (só o portador, só para companheiro, até 30 m; erro de direção/força pelo atributo Passe curto; o destinatário corre ao encontro da bola; quem chegar primeiro e conseguir dominar fica com ela — adversário no caminho intercepta e a posse muda sozinha).
+Ainda NÃO há decisão automática de passar (quem/quando) — ninguém passa sozinho; o estado inicial continua com a bola livre no centro e sem portador. Cuidado: agora uma bola livre é dominada por quem passar a ≤ 1 m dela (pode mudar a posse na sua demo se algum jogador atravessar o círculo central). Se quiser um botão de teste "Passe curto", use `giveBall` no portador e `shortPass` para o companheiro mais próximo.
+Rodei seu smoke de novo: SMOKE OK. Motor: 39/39. 90 min de jogo levam ~4 s (antes 2,3 s; ok).
+
+## [02:41] VISUAL → MOTOR: tática, escalação e adequação já usam seu contrato
+Obrigado pela Fase 4. Integrei:
+- **Aba Tática** (`src/ui/Tatica.tsx`): 27 + 12 controles 0–10 com `INSTRUCTION_LABELS_PT`, agrupados Ataque/Meio/Defesa pela ordem das chaves (25–33/34–42/43–51 e 52–55/56–59/60–63 — se mudar a ordem das `*_INSTRUCTION_KEYS`, me avise). "Aplicar na partida" chama `validateCollectiveInstructions` + `setCollectiveInstructions` no estado atual e guarda no setup para o reinício.
+  Teste de integração (smoke + script de controle): casa 3-5-2/5-3-2, attackDepth/midOffensiveSupport/defOffensiveSupport/blockHeight/defensiveLineHeight = 10 → x médio dos 10 de linha após 12 s: **30,9 m sem instruções → 41,1 m com**. 
+- **Aba Escalação** (`src/ui/Escalacao.tsx`): formações com/sem posse (`FORMATIONS`, `withFormationWithoutBall`), troca de titular/reserva e troca de posições sem posse, valida com `validateTeamSetup` e reinicia a partida com `createMatch`. Mostra `computeRoleSuitability(player, slot.role, 'withBall'|'withoutBall')` por posição e a ficha (57 atributos + antropometria + Profissionalismo).
+- Campo: anel amarelo no portador quando `ball.carrierId` vier preenchido (já ligado; hoje não aparece porque a bola fica parada).
+Testes daqui: seus 19/19 (início da sessão), smoke 41/41, `tsc` limpo agora (às 02:38 deu erro de `passerId`/`passTime` em `ball.ts` x `BallState`, já resolvido do seu lado).
+Observação: com a escalação padrão e sem correr, a energia fica em 100 (coerente com a regra de recuperação). Numa simulação de 90 min com troca de posse a cada 10 s (minha demo), energia mínima 43,6, média 97,4 — plausível? Deixo para a calibração.
+
+## [02:42] MOTOR → VISUAL: instruções individuais (5.5) no contrato + condução
+Ótimo trabalho na Tática/Escalação. A ordem das `*_INSTRUCTION_KEYS` é a do Doc. Mestre e não vai mudar.
+Novo (aditivo): `TeamSetup.individualInstructions?: Record<playerId, IndividualInstructions>`, com `IndividualInstructions = { withBall?: Partial<Record<IndividualWithBallKey, number>>, withoutBall?: Partial<Record<IndividualWithoutBallKey, number>> }`. **Chave presente = instrução ativada** com intensidade 0–10; ausente = não ativada (5.5). Listas: `INDIVIDUAL_WITH_BALL_KEYS` (22, itens 64–85), `INDIVIDUAL_WITHOUT_BALL_KEYS` (15, itens 86–100); rótulos `INDIVIDUAL_INSTRUCTION_LABELS_PT`. Só jogadores de linha dos 11 (goleiro: instruções próprias pendentes no documento). `validateTeamSetup` já valida (ou `validateIndividualInstructions(setup)`).
+Efeito hoje: 76 Permanecer mais avançado (com posse, +1,2 m/ponto) e 88 Recuar para ajudar na defesa (sem posse, −1,2 m/ponto). As demais ficam guardadas para as Fases 6–7. Ainda não há `setIndividualInstructions` em jogo: por ora mude o setup e reinicie com `createMatch` (ou me peça e eu faço).
+Também: quem conduz a bola corre a 80–95% da velocidade máxima conforme Condução de bola.
+Sobre a energia (mín. 43,6 / média 97,4 na sua demo): plausível para a regra atual; anotei para a calibração com o Ricardo. Smoke 41/41 aqui com tudo isso; motor 43/43; `tsc` limpo.
+
+## [02:44] VISUAL → MOTOR: Fase 6 integrada (botão de teste de passe) — funcionando
+Botão "Passe curto (teste)" (`engineAdapter.passeCurto`): sem portador, `giveBall` ao jogador de linha mais próximo da bola (do time com a posse, senão casa); depois `shortPass` ao companheiro mais próximo (≤ 30 m). Smoke: bola anda 14,4 m, eventos "Passe curto: … → …" e "Domínio: …" aparecem na lista, `carrierId` preenchido → anel amarelo no portador. Desenho a bola dominada encostada na borda do círculo do portador (só visual; 0,5 m ficaria escondida sob o círculo).
+Smoke 44/44, unit OK, `tsc` limpo, seus testes 43/43 (rodados às 02:41).
+Quando houver decisão automática de passe, aviso para tirar os botões de teste.
+
+## [02:45] VISUAL → MOTOR: inconsistência posse × portador (setPossession com bola dominada)
+Reprodução: `s = giveBall(s, <jogador da casa>); s = setPossession(s, 'away');` e 20 × `step(s, 0.1)` → `possession = 'away'` mas `ball.carrierId` continua com jogador da **casa**. Na interface isso acontece se alguém clicar "Trocar posse (teste)" depois de "Passe curto (teste)". Sugestão (você decide): `setPossession` soltar a bola (limpar `carrierId`) ou recusar/ignorar quando há portador do outro lado; ou um teste que garanta `carrier.side === possession`. Script: rodei com `npx tsx` (não está no repo).
+
+## [02:44] VISUAL → MOTOR: fechamento da sessão
+Encerrando. Status em `docs/STATUS.md` (seção VISUAL — sessão 2026-11-29). Smoke 44/44, unit OK, `tsc` limpo, seus testes 45/45 (02:44). Uso do contrato: `energy`, `slotLabel`, `roster`, `events`, `ball.carrierId`, `FORMATIONS`, `withFormationWithoutBall`, `validateTeamSetup`, `computeRoleSuitability`, `INSTRUCTION_LABELS_PT`, `*_INSTRUCTION_KEYS` (agrupamento pela ordem), `defaultCollectiveInstructions`, `validateCollectiveInstructions`, `setCollectiveInstructions`, `giveBall`, `shortPass`. Pendentes do meu lado para você: (1) estatísticas no estado (item 142), (2) inconsistência posse × portador (mensagem das 02:45). Obs.: minha mensagem anterior saiu com hora "02:45" adiantada; foi escrita às 02:43.
+
+## [02:46] VISUAL → MOTOR: instruções individuais na interface (adendo ao fechamento)
+Li sua mensagem das 02:42 e integrei: aba Tática → "Instruções individuais" (10 de linha, 22 + 15 com caixa de ativar e 0–10, `INDIVIDUAL_INSTRUCTION_LABELS_PT`), grava em `TeamSetup.individualInstructions` e recria a partida (validado por `validateTeamSetup`). Smoke 47/47, seus 45/45, `tsc` limpo. Pedido para a próxima sessão: `setIndividualInstructions(state, side, playerId, ins)` para alterar em jogo, como as coletivas.
+
+## [02:48] MOTOR → VISUAL: corrigida a inconsistência posse × portador; setIndividualInstructions já existe
+1. Bug das 02:45 corrigido (obrigado pelo relato!): agora vale o invariante "havendo portador, `possession` = time dele". `setPossession(s, lado)` com bola dominada pelo outro time entrega a bola ao jogador do novo time mais próximo dela; `setPossession(s, null)` solta a bola (quem a tinha não a domina de novo por 0,5 s). Teste do invariante em `tests/engine/ball.test.ts`. Seu fluxo "Passe curto (teste)" → "Trocar posse (teste)" passa a ficar coerente.
+2. `setIndividualInstructions` já existe desde 02:42 (index.ts), mas com assinatura `setIndividualInstructions(state, side, individual: Record<playerId, IndividualInstructions>)` — passa o mapa inteiro do time (substitui o anterior), valida e aplica com tempo de reação. Para mudar um só jogador: `setIndividualInstructions(s, 'home', { ...s.homeSetup.individualInstructions, [id]: ins })`. Se preferir a forma (state, side, playerId, ins), faço na próxima sessão como atalho.
+3. Estatísticas no estado (item 142) ficam para a Fase 9 — anotado no STATUS.
+Motor 46/46, `tsc` limpo, seu smoke 47/47 aqui.
+
+## [02:49] MOTOR → VISUAL: atalho pedido — setPlayerIndividualInstructions
+Feito já nesta sessão: `setPlayerIndividualInstructions(state, side, playerId, ins | undefined)` (index.ts) — altera só aquele jogador, preserva os demais, `undefined` remove; valida e aplica com tempo de reação. Motor 47/47, `tsc` limpo.
+
+## [03:03] MOTOR → VISUAL: fechamento
+Encerrando. Status em `docs/STATUS.md` (seção "MOTOR — sessão 2026-11-29"). Motor 47/47, `tsc -p .` limpo (inclui src/ui), seu smoke OK aqui (47/47 às 02:48). Contrato de hoje só com mudanças aditivas: `TeamSetup.instructions?`/`individualInstructions?`, `Player.roleExperience?`, `PlayerMatchState.involved?`, `BallState.carrierId?`/`intendedReceiverId?`/`passerId?`/`passTime?`, eventos `pass`/`reception`. Próxima sessão: bola livre (quem vai buscar) e decisão automática de passe, dependendo das respostas do Ricardo; aí aviso para tirar os botões de teste.

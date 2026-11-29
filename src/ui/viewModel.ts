@@ -22,6 +22,26 @@ export interface PartidaView {
   segundos: number; // tempo de jogo decorrido
   posse?: 0 | 1 | null;
   periodo?: 'primeiro' | 'intervalo' | 'segundo' | 'fim';
+  /** eventos do motor (texto já em português), do mais antigo ao mais recente */
+  eventos?: { segundos: number; texto: string }[];
+  /** segundos de jogo com a posse de cada lado (contados pela interface; TODO: vir do motor na Fase 9, item 142) */
+  posseSegundos?: [number, number];
+  /** id do jogador com a bola dominada (Fase 6), se houver */
+  portadorId?: string;
+}
+
+/** percentual de posse [casa, fora] arredondado; null sem tempo de posse */
+export function percentualPosse(ps?: [number, number]): [number, number] | null {
+  if (!ps) return null;
+  const tot = ps[0] + ps[1];
+  if (tot <= 0) return null;
+  const c = Math.round((ps[0] / tot) * 100);
+  return [c, 100 - c];
+}
+
+/** faixa visual da barra de energia (só cor; limites provisórios da interface, sem efeito no jogo) */
+export function faixaEnergia(e: number): 'alta' | 'media' | 'baixa' {
+  return e >= 70 ? 'alta' : e >= 40 ? 'media' : 'baixa';
 }
 
 export function formatarRelogio(segundos: number): string {

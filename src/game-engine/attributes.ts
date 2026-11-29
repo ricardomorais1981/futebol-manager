@@ -79,8 +79,7 @@ export function clampAttr(v: number): number {
  * Profissionalismo (Documento Mestre 2.5): indicador 1–100 calculado a partir de
  * Determinação, Disciplina tática, Consistência, Capacidade de adaptação e
  * Tomada de decisão.
- * TODO (pesos): o documento não define pesos; usa-se média simples (pesos iguais)
- * até haver definição.
+ * Média simples (pesos iguais) — DEFINIDO pelo Ricardo em 28/11/2026.
  */
 export function computeProfessionalism(attrs: PlayerAttributes): number {
   const m = attrs.mental;

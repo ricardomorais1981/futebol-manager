@@ -77,11 +77,12 @@ test('velocidade nunca passa da máxima do atributo', () => {
   assert.ok(maxRatio <= 1.0001, `razão velocidade/máxima = ${maxRatio}`);
 });
 
-test('energia: cai com o tempo, mais rápido correndo; nunca sai de 0–100', () => {
+test('energia: parado fora do lance não gasta; correndo gasta; nunca sai de 0–100', () => {
   let s = newMatch(5);
-  s = step(s, 600); // 10 min parados na posição
+  s = step(s, 600); // 10 min parados na posição (fora do lance → recupera, já está cheio)
   const idle = s.players.map((p) => p.energy);
-  for (const e of idle) assert.ok(e < 100 && e > 95);
+  for (const e of idle) assert.equal(e, 100);
+  for (const p of s.players) assert.equal(p.involved, false);
   // alterna a posse a cada 10 s com formações diferentes → corridas
   const [home, away] = createDemoClubs();
   const hs = withFormationWithoutBall(autoTeamSetup(home, '4-3-3'), '5-4-1');

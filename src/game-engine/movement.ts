@@ -38,6 +38,16 @@ export const MOVEMENT_PARAMS = {
   /** Peso (2.4): IMC acima deste valor reduz a aceleração nesta fração por ponto */
   refBmi: 24,
   perBmiPointAccelPenalty: 0.015,
+  /**
+   * Recuperação de energia (resposta do Ricardo 28/11, DEFINIDO; taxas PROVISÓRIAS):
+   * quem está fora do lance (andando ou parado, posicionado) recupera; quem está
+   * envolvido gasta. Por ora "envolvido" = deslocando-se acima desta velocidade (m/s);
+   * TODO Fase 6: com a bola, disputando, pressionando, correndo para a jogada.
+   */
+  walkSpeedThreshold: 2.2,
+  /** energia recuperada por segundo fora do lance, para Capacidade de recuperação 1 e 100 */
+  recoveryPerSecondMin: 0.01,
+  recoveryPerSecondMax: 0.04,
   /** passo interno máximo de integração (s) */
   maxSubstep: 0.1,
 } as const;
@@ -91,13 +101,14 @@ export function reactionTimeOf(p: Player): number {
  * Avança um jogador `dt` segundos em direção a `ps.target` (altera `ps`).
  * Já influenciam: Velocidade máxima, Aceleração, Velocidade de reação,
  * Mudança de direção, Resistência física, % de gordura e peso (IMC).
- * TODO Fase 5: Agilidade, Equilíbrio, Mobilidade, Massa muscular ainda não influenciam; recuperação de energia (Capacidade de
- * recuperação) ainda não implementada; desvio de colegas/adversários também não.
+ * Energia: gasta quando envolvido no lance, recupera fora dele (updateEnergy).
+ * TODO Fase 5: Agilidade, Equilíbrio, Mobilidade, Massa muscular ainda não influenciam;
+ * desvio de colegas/adversários também não.
  */
-export function movePlayer(ps: PlayerMatchState, p: Player, dt: number): void {
+export function movePlayer(ps: PlayerMatchState, p: Player, dt: number, forceInvolved = false, speedFactor = 1): void {
   if (ps.reactionTimer > 0) ps.reactionTimer = Math.max(0, ps.reactionTimer - dt);
 
-  const vmax = maxSpeedOf(p, ps.energy);
+  const vmax = maxSpeedOf(p, ps.energy) * speedFactor;
   let acc = accelerationOf(p);
   const dx = ps.target.x - ps.pos.x;
   const dy = ps.target.y - ps.pos.y;
@@ -126,10 +137,33 @@ export function movePlayer(ps: PlayerMatchState, p: Player, dt: number): void {
   ps.pos.x = Math.max(0, Math.min(PITCH_LENGTH, ps.pos.x + ps.vel.x * dt));
   ps.pos.y = Math.max(0, Math.min(PITCH_WIDTH, ps.pos.y + ps.vel.y * dt));
 
-  // energia
+  // energia (Doc. Mestre 2.2 + resposta do Ricardo 28/11)
+  updateEnergy(ps, p, dt, forceInvolved);
+}
+
+/** Velocidade nominal (energia cheia) do jogador. */
+function nominalMaxSpeed(p: Player): number {
+  return lerp(MOVEMENT_PARAMS.topSpeedMin, MOVEMENT_PARAMS.topSpeedMax, p.attributes.physical.topSpeed) * bodyFatFactor(p);
+}
+
+/** Taxa de recuperação de energia por segundo fora do lance (Capacidade de recuperação). PROVISÓRIO. */
+export function recoveryRateOf(p: Player): number {
+  return lerp(MOVEMENT_PARAMS.recoveryPerSecondMin, MOVEMENT_PARAMS.recoveryPerSecondMax, p.attributes.physical.recoveryCapacity);
+}
+
+/**
+ * Envolvido no lance → gasta (basal + esforço, modulado por Resistência física);
+ * fora do lance (andando/parado) → recupera (Capacidade de recuperação). Limite 0–100.
+ * `forceInvolved`: TODO Fase 6 (portador da bola, disputa, pressão).
+ */
+export function updateEnergy(ps: PlayerMatchState, p: Player, dt: number, forceInvolved = false): void {
   const speedNow = Math.hypot(ps.vel.x, ps.vel.y);
-  const nominalMax = lerp(MOVEMENT_PARAMS.topSpeedMin, MOVEMENT_PARAMS.topSpeedMax, p.attributes.physical.topSpeed) * bodyFatFactor(p);
-  const effort = Math.min(1, speedNow / nominalMax) ** 2;
+  ps.involved = forceInvolved || speedNow > MOVEMENT_PARAMS.walkSpeedThreshold;
+  if (!ps.involved) {
+    ps.energy = Math.min(100, ps.energy + recoveryRateOf(p) * dt);
+    return;
+  }
+  const effort = Math.min(1, speedNow / nominalMaxSpeed(p)) ** 2;
   const sprintDrain = lerp(MOVEMENT_PARAMS.sprintDrainLowStamina, MOVEMENT_PARAMS.sprintDrainHighStamina, p.attributes.physical.stamina);
   ps.energy = Math.max(0, ps.energy - (MOVEMENT_PARAMS.baseDrainPerSecond + sprintDrain * effort) * dt);
 }

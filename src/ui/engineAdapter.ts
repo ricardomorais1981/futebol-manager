@@ -1,6 +1,6 @@
 // Converte o MatchState do motor (src/game-engine) para o PartidaView da interface.
 // Motor: origem no canto inferior esquerdo (y para cima). Tela: y para baixo → y' = 68 - y.
-import { autoTeamSetup, createDemoClubs, withFormationWithoutBall, createMatch, setPossession, step } from '../game-engine/index';
+import { autoTeamSetup, createDemoClubs, withFormationWithoutBall, createMatch, setPossession, step, validateTeamSetup, defaultCollectiveInstructions, validateCollectiveInstructions, setCollectiveInstructions, giveBall, shortPass } from '../game-engine/index';
 import type { Club, FormationId, MatchConfig, MatchState, TeamSetup } from '../game-engine/types';
 import { PITCH_WIDTH } from '../game-engine/types';
 import type { FontePartida } from './fonte';
@@ -25,7 +25,7 @@ function corLegivel(fundo: string, preferida: string): string {
   return lum(fundo) > 0.5 ? '#111111' : '#ffffff';
 }
 
-export function paraView(s: MatchState, casa: Club, fora: Club): PartidaView {
+export function paraView(s: MatchState, casa: Club, fora: Club, posseSegundos?: [number, number]): PartidaView {
   return {
     jogadores: s.players.map((p) => ({
       id: p.playerId,
@@ -47,6 +47,9 @@ export function paraView(s: MatchState, casa: Club, fora: Club): PartidaView {
     segundos: s.timeSeconds,
     posse: s.possession === 'home' ? 0 : s.possession === 'away' ? 1 : null,
     periodo: s.finished ? 'fim' : s.period === 1 ? 'primeiro' : 'segundo',
+    ...(s.ball.carrierId ? { portadorId: s.ball.carrierId } : {}),
+    eventos: s.events.map((e) => ({ segundos: e.t, texto: e.text })),
+    ...(posseSegundos ? { posseSegundos } : {}),
   };
 }
 
@@ -61,7 +64,7 @@ function setupDemo(c: Club, comBola: FormationId, semBola: FormationId): TeamSet
 
 export function criarFonteMotor(seed = 1, duracaoTempo?: number): FontePartida {
   const [casa, fora] = createDemoClubs(seed);
-  const config: MatchConfig = {
+  let config: MatchConfig = {
     seed,
     ...(duracaoTempo ? { halfLengthSeconds: duracaoTempo } : {}),
     homeSetup: setupDemo(casa, '4-3-3', '4-4-2'),
@@ -70,20 +73,71 @@ export function criarFonteMotor(seed = 1, duracaoTempo?: number): FontePartida {
   let estado: MatchState = createMatch(casa, fora, config);
   let anterior: MatchState = estado; // para interpolar entre passos fixos (movimento suave a 60 fps)
   let acumulado = 0;
+  let posse: [number, number] = [0, 0]; // segundos de posse contados pela interface
+  const contarPosse = (s: MatchState, dt: number) => {
+    if (s.possession === 'home') posse = [posse[0] + dt, posse[1]];
+    else if (s.possession === 'away') posse = [posse[0], posse[1] + dt];
+  };
   return {
     nome: 'motor',
-    reiniciar() { estado = createMatch(casa, fora, config); anterior = estado; acumulado = 0; },
+    reiniciar() { estado = createMatch(casa, fora, config); anterior = estado; acumulado = 0; posse = [0, 0]; },
     avancar(dt) {
       acumulado += dt;
       // passo fixo: resultado não depende da taxa de quadros
       while (acumulado >= PASSO_SIM && !estado.finished) {
         anterior = estado;
+        contarPosse(estado, PASSO_SIM);
         estado = step(estado, PASSO_SIM);
         acumulado -= PASSO_SIM;
       }
     },
-    ler: () => interpolar(paraView(anterior, casa, fora), paraView(estado, casa, fora), acumulado / PASSO_SIM),
+    ler: () => interpolar(paraView(anterior, casa, fora), paraView(estado, casa, fora, posse), acumulado / PASSO_SIM),
     terminou: () => estado.finished,
+    escalacao: {
+      clubes: () => [casa, fora],
+      setups: () => [config.homeSetup!, config.awaySetup!],
+      aplicar(lado, setup) {
+        const erros = validateTeamSetup(lado === 0 ? casa : fora, setup);
+        if (erros.length) return erros;
+        config = lado === 0 ? { ...config, homeSetup: setup } : { ...config, awaySetup: setup };
+        estado = createMatch(casa, fora, config); anterior = estado; acumulado = 0; posse = [0, 0];
+        return [];
+      },
+    },
+    taticas: {
+      ler: (lado) => structuredClone((lado === 0 ? estado.homeSetup : estado.awaySetup).instructions ?? defaultCollectiveInstructions()),
+      aplicar(lado, ins) {
+        const erros = validateCollectiveInstructions(ins);
+        if (erros.length) return erros;
+        const side = lado === 0 ? 'home' : 'away';
+        estado = setCollectiveInstructions(estado, side, ins); anterior = estado;
+        // vale também ao reiniciar
+        if (lado === 0) config = { ...config, homeSetup: { ...config.homeSetup!, instructions: structuredClone(ins) } };
+        else config = { ...config, awaySetup: { ...config.awaySetup!, instructions: structuredClone(ins) } };
+        return [];
+      },
+    },
+    passeCurto() {
+      // TESTE (Fase 6): ainda não há decisão automática de passe no motor.
+      // Sem portador, entrega a bola ao jogador de linha mais próximo dela (do time com a posse, ou da casa).
+      let s = estado;
+      if (!s.ball.carrierId) {
+        const lado = s.possession ?? 'home';
+        const cand = s.players.filter((p) => p.side === lado && !p.isGoalkeeper);
+        const d = (p: { pos: { x: number; y: number } }) => Math.hypot(p.pos.x - s.ball.pos.x, p.pos.y - s.ball.pos.y);
+        cand.sort((a, b) => d(a) - d(b));
+        if (!cand[0]) return;
+        s = giveBall(s, cand[0].playerId);
+      }
+      const portador = s.players.find((p) => p.playerId === s.ball.carrierId);
+      if (!portador) return;
+      const dist = (p: { pos: { x: number; y: number } }) => Math.hypot(p.pos.x - portador.pos.x, p.pos.y - portador.pos.y);
+      const companheiro = s.players
+        .filter((p) => p.side === portador.side && p.playerId !== portador.playerId && dist(p) <= 30)
+        .sort((a, b) => dist(a) - dist(b))[0];
+      if (companheiro) s = shortPass(s, portador.playerId, companheiro.playerId);
+      estado = s; anterior = s;
+    },
     trocarPosse() { estado = setPossession(estado, estado.possession === 'home' ? 'away' : 'home'); anterior = estado; },
   };
 }
