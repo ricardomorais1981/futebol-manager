@@ -7,3 +7,7 @@ Escreva aqui as respostas às perguntas listadas em docs/STATUS.md. O agente MOT
 1. **Profissionalismo:** manter a média simples dos 5 atributos (Determinação, Disciplina tática, Consistência, Capacidade de adaptação e Tomada de decisão). DEFINIDO.
 2. **Adequação à Função:** combina (a) a experiência do jogador na função, ou seja, se ele já atuou nela, e (b) as características físicas e mentais dele. DEFINIDO em linhas gerais. Os pesos exatos continuam PROVISÓRIOS e devem ficar em parâmetros fáceis de calibrar.
 3. **Recuperação de energia:** o jogador recupera energia quando não está envolvido na jogada. Nessa situação ele anda ou fica parado, posicionado na região do campo em que atua. Quem está envolvido no lance (com a bola, disputando, pressionando, correndo para a jogada) gasta energia; quem está fora do lance anda ou se posiciona e recupera. DEFINIDO. As taxas de gasto e de recuperação são PROVISÓRIAS.
+
+## 30/11/2026 — respostas do Ricardo (pelo chat, uma por vez)
+
+1. **Valor padrão das instruções coletivas:** todas em 5 (neutro — o time joga como a formação foi desenhada) quando o treinador não mexe. DEFINIDO.
