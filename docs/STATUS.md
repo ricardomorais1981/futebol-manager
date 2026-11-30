@@ -1,88 +1,97 @@
 
-## MOTOR — sessão 2026-11-29
+## MOTOR — sessão 2026-11-30
 
 ### O que foi feito (src/game-engine/) — contrato só com mudanças ADITIVAS
-**Respostas do Ricardo (28/11) aplicadas**
-- Profissionalismo: média simples dos 5 atributos — marcado como DEFINIDO (`attributes.ts`).
-- Adequação à Função (`suitability.ts`, novo): `computeRoleSuitability(jogador, função, 'withBall'|'withoutBall'|undefined)` → 1–100 = atributos da função no contexto com/sem posse (grupos técnico/físico/mental com pesos) × fator de experiência na função. Novo `Player.roleExperience?` (0–100 por função; função = setor GK/DF/MF/FW por ora). Todos os pesos/listas em `SUITABILITY_PARAMS`/`ROLE_PROFILES` (PROVISÓRIOS). A escolha automática dos 11 passou a usar a adequação. Clubes demo ganharam experiência na função do perfil (gerador separado: atributos não mudaram).
-- Recuperação de energia (`movement.ts`): fora do lance (andando/parado, ≤ 2,2 m/s) recupera conforme Capacidade de recuperação (0,01–0,04/s); envolvido (correndo, com a bola, destinatário do passe) gasta (basal + esforço por Resistência física). Novo `PlayerMatchState.involved`. Taxas em `MOVEMENT_PARAMS` (PROVISÓRIAS).
+**Fase 6 — a partida joga sozinha (`decisions.ts`, novo; ligado por `MatchConfig.autoPlay?`, padrão false; `setAutoPlay(state, on)` em jogo)**
+- Saída simplificada: bola entregue ao jogador de linha do time da posse mais próximo do centro (início, 2º tempo e após gol); até o primeiro passe (`BallState.kickoff?`) os adversários ficam fora do círculo central (9,15 m, `CENTER_CIRCLE_RADIUS`), ninguém pressiona e o portador não conduz (observação do VISUAL). TODO Fase 9: demais reinícios e sorteio.
+- **Decisão do portador**: depois de um tempo de decisão (Tomada de decisão: 2,5 → 0,8 s) avalia todos os passes curtos (5–30 m): linha de passe livre, companheiro desmarcado, progressão rumo ao gol; a percepção da nota tem ruído que diminui com **Visão de jogo** (0,8 → 0,1). Passa se a nota ≥ limiar; senão conduz para a frente (até 12 m da linha de fundo) e reavalia a cada 0,5 s; segurando ≥ 4 s, passa para a melhor opção percebida. Goleiro não conduz (só passa).
+- **Bola livre — quem vai buscar** (pergunta 5 ainda aberta → escolha mínima PROVISÓRIA): 1 jogador de linha por time, o que chega primeiro ao ponto previsto da bola (`interceptPoint`/`predictBall`); o destinatário do passe é o do time dele. `BallState.chaserIds?`.
+- **Interceptação ativa**: num passe adversário em curso, o buscador do outro time só parte depois de "ler" o passe (**Antecipação**: 0,9 → 0,2 s). Evento novo `'interception'` ("Interceptação: X") quando um adversário domina um passe em curso.
+- **Pressão e desarme** (PROVISÓRIO): o adversário de linha que chega primeiro ao portador (até 15 m, energia ≥ 35) o pressiona (`BallState.presserId?`) e, a ≤ 1,6 m, tenta desarmar (0,8 tentativa/s; chance 35% ± 0,6 p.p. por ponto de **Desarme** − **Drible**, limitada a 5–85%). Sucesso → bola solta, posse `null`, evento `'tackle'` ("Desarme: X em Y").
+- Parâmetros em `DECISION_PARAMS` (todos PROVISÓRIOS). Novos campos internos `BallState.nextDecisionAt?`/`carrierSince?`.
 
-**Fase 4 — instruções táticas (`tactics.ts`, novo)**
-- Coletivas (5.3/5.4): 27 com posse (25–51) + 12 sem posse (52–63), intensidade 0–10, chaves em `WITH_BALL_INSTRUCTION_KEYS`/`WITHOUT_BALL_INSTRUCTION_KEYS`, rótulos `INSTRUCTION_LABELS_PT`; `TeamSetup.instructions?`; `defaultCollectiveInstructions`, `withInstructions`, `validateCollectiveInstructions` (também dentro de `validateTeamSetup`), `setCollectiveInstructions` em jogo (com tempo de reação).
-- Efeito nas posições-alvo (`applyCollectiveInstructions`; 5 = desenho estrutural): com posse 25 Amplitude do ataque, 26 Profundidade do ataque, 34/43 Apoio ofensivo, 35 Compactação do meio-campo, 44 Amplitude da defesa; sem posse 54 Altura do bloco, 56 Compactação, 58 Altura do meio-campo, 60 Altura da linha defensiva, 62 Amplitude da linha. Mantém linhas em ordem (defesa < meio < ataque, folga 4 m) e dentro do campo. Escalas em `TACTICS_PARAMS` (PROVISÓRIAS).
-- Individuais (5.5): 22 com posse (64–85) + 15 sem posse (86–100); `TeamSetup.individualInstructions?` (chave presente = ativada, 0–10; só jogadores de linha), validação, `setIndividualInstructions` (time inteiro) e `setPlayerIndividualInstructions` (um jogador; pedido do VISUAL) em jogo. Efeito hoje: 76 Permanecer mais avançado e 88 Recuar para ajudar na defesa (±1,2 m/ponto, `INDIVIDUAL_PARAMS`).
+**Fase 7 — início (`shooting.ts`, novo)**
+- Fórmulas do Doc. Mestre 7.1/7.2/7.5 como funções puras: `chanceZ`/`chanceQuality` (P_oportunidade logística, coeficientes do documento em `CHANCE_COEFFS`, N ≤ 3, DIR ±0,15, ALT ±0,08), `goalProbability` (P_op + M_fin − M_gol + I, I uniforme ±2 p.p., limite 0–100), `geometricInputs` (D, A = ângulo visível entre as traves, GD, N na trajetória, DF), `finisherRating` (A: Finalização/Cabeceio ofensivo, Chute de longa distância ≥ 20 m, Uso do pé não dominante, Compostura, Tomada de decisão, Equilíbrio — atributos sugeridos em 7.2, pesos PROVISÓRIOS), `goalkeeperRating` (G — atributos PROVISÓRIOS).
+- Em jogo (autoPlay): portador a ≤ 25 m chuta se a P_gol esperada ≥ 10% (`tryShot`); resolve na hora: gol → `score` + evento `'goal'` + saída do time que sofreu; senão evento `'save'` e a bola fica com o goleiro. Evento `'shot'` com distância e %. GC calculado pela geometria (`goalkeeperCoverage`: fração do ângulo do gol tapada por um alcance de 1,5 m do goleiro — PROVISÓRIO), DIR = ALT = 0, PR por distância do defensor mais próximo (≤ 2 m direta, ≤ 5 m próximo).
 
-**Fase 6 — início (`ball.ts`, novo)**
-- Bola em movimento: rola desacelerando (0,9 m/s²), para na linha (reinícios = Fase 9). `BallState.carrierId?`/`intendedReceiverId?` (pedido do VISUAL), eventos `pass`/`reception` em PT.
-- `giveBall(state, id)` e `shortPass(state, de, para)`: passe curto rasteiro (≤ 30 m) com erro de direção e força pelo atributo Passe curto; destinatário corre ao encontro da bola; domínio pelo mais próximo a ≤ 1 m se a bola não estiver rápida demais para o Domínio de bola dele; adversário no caminho intercepta e a posse muda sozinha.
-- Condução: portador corre a 80–95% da velocidade máxima conforme Condução de bola. `BALL_PARAMS` PROVISÓRIOS.
-- Desempenho: 90 min em passos de 0,1 s ≈ 3,5–4 s (antes 2,3 s).
+**Instruções coletivas ligadas às decisões** (PROVISÓRIO, 5 = neutro; `DECISION_INSTRUCTION_PARAMS`): 28/39/47 Velocidade de circulação (pelo terço do portador) → tempo de decisão ±6%/nível; 29 Verticalidade → peso da progressão ±12%/nível; 33 Frequência de finalizações → limiar de chute ∓1 p.p./nível; 53/57/61 Pressão → alcance da pressão ±12%/nível.
+
+**Desempenho**: `cloneState` copia `events` de forma rasa (eventos são imutáveis) — 90 min com autoPlay caiu de ~9,7 s para ~3 s.
 
 ### Testes (`node --import tsx --test tests/engine/*.test.ts`; `npx tsc -p .` limpo, inclusive src/ui)
 ```
-# tests 47
-# pass 47
+# tests 71
+# pass 71
 # fail 0
 ```
-Novos arquivos: `energy.test.ts` (recupera fora do lance, gasta envolvido, Capacidade de recuperação, teto 100), `suitability.test.ts` (faixa 1–100, função/contexto, experiência só na própria função, físicos/mentais influenciam, demo), `tactics.test.ts` (contagem 27/12 e 22/15 + rótulos, neutro = formação, bloco/linha/meio sobem e descem, compactação, amplitudes, profundidade leva o ataque além do meio-campo, plausibilidade em todas as formações × combinações extremas, efeito em partida e troca em jogo com reação, individuais), `ball.test.ts` (portador, física da bola ~20 m previstos, passe chega e é dominado, determinismo, Passe curto alto erra menos, regras do passe, interceptação, condução, 10 min de passes sem NaN/bola fora). Teste antigo de energia ajustado à regra nova (parado fica em 100). Corrigido bug relatado pelo VISUAL (02:45): `setPossession` com bola dominada deixava posse ≠ time do portador; agora a posse forçada entrega a bola ao jogador mais próximo do novo time (`null` solta a bola) — teste do invariante em `ball.test.ts`.
-Medição extra: 400 passes curtos sem marcação (40 sementes) → 400 dominados pelo destinatário (sem defesa ativa ainda, é esperado).
-Smoke do VISUAL rodado aqui após cada mudança de contrato: SMOKE OK (último: 47/47).
+Novos: `decisions.test.ts` (17: saída de bola com círculo central; autoPlay desligado = comportamento antigo; saída/posse dos dois lados/invariante portador × posse em 10 min; determinismo; 90 min sem NaN, bola no campo, energia 0–100, < 20 s; Tomada de decisão; linha bloqueada/companheiro marcado valem menos; Visão de jogo reduz o "arrependimento" da escolha; buscadores da bola livre; desarme × atributos; pressão gera desarme; Antecipação; finalização perto do gol com gols e defesas; placar = eventos de gol em 90 min; goleiro não conduz; efeitos das instruções 53/57/61, 29, 28/39/47 e 33), `shooting.test.ts` (7: GC geométrico; Z termo a termo pela fórmula 7.5, limites de N/DIR/ALT, monotonia, P_gol 7.1/7.2, geometria, A e G). `ball.test.ts`: interceptação gera evento `'interception'`.
+Simulação 90 min com autoPlay (demo, sementes 1–3): ~1130–1190 passes, 30–36 finalizações, 1–5 gols (com GC geométrico), 125–190 desarmes, ~390–410 interceptações, posse ~52/48, ~3 s de CPU, sem NaN.
+Smoke do VISUAL rodado aqui após cada mudança de contrato: SMOKE OK (último 07:49; às 07:48 falhou uma vez em `tests/ui/unit.ts:147` "todo gol foi destacado" — teste do VISUAL em andamento, relatado em COMUNICACAO.md; às 07:49 passou).
+
+### Problemas conhecidos / calibração
+- **Atacantes zeram a energia** no fim do jogo (envolvidos ~60% do tempo: conduzem, buscam e pressionam); demais ficam ~100. Precisa das taxas de gasto/recuperação e de quem está "envolvido" (pergunta 5).
+- **Interceptações demais** (~35% dos passes); mudanças de posse ~700–800/jogo. Calibrar `DECISION_PARAMS`/`BALL_PARAMS` (passe chega a 3,5 m/s, lento para 30 m).
+- A regra "energia < 35 não pressiona" é PROVISÓRIA e não está no Doc. Mestre (ver pergunta 7).
 
 ### TODO
-- Instruções coletivas sem efeito ainda (pressão, circulação, verticalidade, cruzamentos, marcação, impedimento…) e individuais exceto 76/88: dependem das ações com bola/defesa (Fases 6–7).
-- Fase 6: decisão automática de passar (quem/quando), bola livre sem ninguém indo buscar (só o destinatário corre até ela), passe longo, lançamento, cruzamento (z), dribles, proteção, desarmes, interceptação ativa (hoje só "estar no caminho").
-- Experiência por função ainda não cresce durante as partidas (2.5); "função" = setor até haver lista de funções.
-- Recuperação no intervalo; calibração de `MOVEMENT_PARAMS`/`TACTICS_PARAMS`/`BALL_PARAMS`/`SUITABILITY_PARAMS`; Agilidade, Equilíbrio, Mobilidade, Massa muscular sem efeito.
-- Fase 9: reinícios (bola hoje para na linha), sorteio da saída, acréscimos, estatísticas no estado (`MatchState.stats`, pedido do VISUAL).
+- Fase 7: trajetória do chute (bola com z), chute para fora, bloqueio/desvio (7.4), rebote, cabeceio, cálculo de DIR/ALT (GC já tem versão provisória), escolha de canto/altura/pé.
+- Fase 6: passe longo, lançamento, cruzamento, passe em profundidade, dribles, proteção; instruções ainda sem efeito (amplitude/mobilidade/criatividade/cruzamentos/contra-ataque, 52 pós-perda, 55 direcionamento, 59 marcação, 63 impedimento…) e individuais exceto 76/88.
+- Fase 9: reinícios (bola para na linha), sorteio da saída, acréscimos, estatísticas no estado (`MatchState.stats`, pedido do VISUAL), recuperação no intervalo.
+- Experiência por função ainda não cresce; Agilidade, Mobilidade, Massa muscular sem efeito; calibração geral.
 
 ### Perguntas para o Ricardo
-1. **Valor padrão das instruções coletivas**: quando o treinador não mexe, qual intensidade cada uma tem? (usei 5 = neutro, formação como desenhada.)
-2. **"Definições aprovadas" de Altura do bloco/linha e Compactação** (Doc. Mestre 5.4 cita, mas não traz): quanto cada ponto muda, em metros? Hoje: bloco 2,5 m/ponto, linha defensiva e meio-campo 1,5 m/ponto, compactação 6%/ponto.
-3. **Adequação à Função**: os atributos TÉCNICOS também entram (o Doc. Mestre diz "deriva dos atributos"; sua resposta citou físicos e mentais)? Hoje: técnico 40%, físico 30%, mental 30%; sem experiência perde 15%.
-4. **Lista de funções**: "função" é o setor (goleiro/defesa/meio/ataque) ou funções mais finas (lateral, zagueiro, volante, ponta…)? A experiência é guardada por função.
-5. **Quem está "envolvido no lance"** além de quem corre/tem a bola/vai receber: só os mais próximos da bola? (Fase 6 precisa disso para pressão e disputa.) E há recuperação no intervalo?
-6. **Passe longo × lançamento × passe curto**: qual a diferença prática (distância? pelo alto? em profundidade?). Hoje passe curto = rasteiro até 30 m.
+1. **Valor padrão das instruções coletivas**: quando o treinador não mexe, qual intensidade? (usei 5 = neutro.)
+2. **"Definições aprovadas" de Altura do bloco/linha e Compactação** (5.4 cita, mas não traz): quanto cada ponto muda, em metros? Hoje: bloco 2,5 m/ponto, linha e meio 1,5 m/ponto, compactação 6%/ponto.
+3. **Adequação à Função**: os atributos TÉCNICOS também entram? Hoje técnico 40%, físico 30%, mental 30%; sem experiência perde 15%.
+4. **Lista de funções**: "função" é o setor (GK/DF/MF/FW) ou funções finas (lateral, zagueiro, volante, ponta…)?
+5. **Quem está "envolvido no lance"** e quantos vão à bola/pressionam? Hoje (provisório): 1 por time busca a bola livre, 1 adversário pressiona o portador. Há recuperação de energia no intervalo?
+6. **Passe longo × lançamento × passe curto**: qual a diferença prática? Hoje passe curto = rasteiro até 30 m.
+7. **Cansaço e pressão**: jogador muito cansado deixa de pressionar? (usei: abaixo de 35 de energia não pressiona — provisório.)
+8. **Atributos do goleiro na finalização (G, 7.2)** e cobertura do gol (GC): quais atributos? (hoje G = Velocidade de reação 35%, Posicionamento 25%, Agilidade 20%, Concentração 20%; GC = fração do ângulo do gol tapada pelo alcance de 1,5 m do goleiro.)
+9. **Quando o jogador decide chutar** (não está no Doc. Mestre): hoje chuta se a chance de gol esperada ≥ 10% e estiver a ≤ 25 m; a instrução 33 (Frequência de finalizações) baixa/sobe esse limiar. Está bom como ponto de partida?
 
 ### Próximo passo
-1. Fase 6: bola livre — quem vai buscar (o mais próximo de cada time?) — e primeira decisão simples de passe (para quem) com base em Visão de jogo/Tomada de decisão, depois do OK do Ricardo à pergunta 5/6.
-2. Passe longo/lançamento (bola com z), recepção sob pressão, desarme/interceptação ativa.
-3. Ligar as instruções de pressão/marcação quando houver Defending.
+1. Fase 7: trajetória do chute e do goleiro (posicionamento/reação, defesa/rebote, chute para fora → tiro de meta/escanteio, bloqueio 7.4), DIR/ALT.
+2. Calibração com o Ricardo: energia dos atacantes, taxa de interceptação, número de chutes/gols.
+3. Fase 9: reinícios e estatísticas no estado (pedido do VISUAL).
 
-## VISUAL — sessão 2026-11-29
+## VISUAL — sessão 2026-11-30
 
 ### O que foi feito (src/ui/, tests/ui/)
-- **Fase 10, item 144 — `PainelPartida.tsx`** (abaixo do campo): barra de energia dos 22 jogadores (número, nome, `slotLabel`, valor 0–100; cores verde ≥ 70, amarelo ≥ 40, vermelho < 40 — só visual, limites provisórios), estatísticas "Posse de bola" (% do tempo, contado na interface a cada passo de 0,1 s) e "Energia média" por time, e os últimos 8 eventos do motor (`events[].text` em PT) com o minuto.
-- **Fases 2–3, itens 116–120 — aba "Escalação" (`Escalacao.tsx`)**: para cada clube, formação com posse e sem posse (as 10 de `FORMATIONS`, mini-campo SVG com os números), 11 posições com troca titular/reserva e troca entre titulares (qualquer jogador em qualquer posição), troca de posições na formação sem posse (só entre os mesmos 11), redistribuição padrão por `withFormationWithoutBall`, lista de reservas, **Adequação à Função** por posição (`computeRoleSuitability`, com/sem posse) e **ficha individual** (`FichaJogador.tsx`: 57 atributos agrupados com `ATTRIBUTE_LABELS_PT`, 4 antropométricas, Profissionalismo). "Aplicar e reiniciar partida" valida com `validateTeamSetup` e recria a partida.
-- **Fase 4, itens 121–122/125 + Fase 10, item 145 — aba "Tática" (`Tatica.tsx`)**: 27 instruções coletivas com posse e 12 sem posse, controles 0–10 com `INSTRUCTION_LABELS_PT`, agrupados Ataque/Meio-campo/Defesa (ordem do Doc. Mestre 5.3–5.4); dica da escala do Direcionamento da pressão (0 esquerda · 5 centro · 10 direita, Doc. Mestre). "Aplicar na partida" usa `validateCollectiveInstructions` + `setCollectiveInstructions` no jogo em andamento (alteração tática) e guarda para o reinício. Trocar de aba pausa a partida.
-- **Fase 4, itens 123–124 — instruções individuais** (`InstrucoesIndividuais.tsx`, na aba Tática): escolhe um dos 10 jogadores de linha; 22 instruções com posse e 15 sem posse (`INDIVIDUAL_INSTRUCTION_LABELS_PT`), caixa de marcar = ativada (chave presente, 0–10), desmarcada = não ativada. Como o motor ainda não tem alteração individual em jogo, "Aplicar e reiniciar partida" grava em `TeamSetup.individualInstructions` (validado por `validateTeamSetup`) e recria a partida.
-- **Fase 6 (integração)**: anel amarelo no portador (`ball.carrierId`); bola dominada desenhada encostada na borda do círculo do portador (deslocamento só visual, `posicaoBolaDesenho`); botão "Passe curto (teste)" (`giveBall` + `shortPass` ao companheiro mais próximo ≤ 30 m), pois o motor ainda não decide passes sozinho.
-- Correção: o contorno do jogador era desenhado no caminho errado quando havia anel do portador (ordem dos `stroke`).
-- Textos novos todos em `i18n.ts` (pt e en). Layout testado também a 800 px (colunas viram uma, sem rolagem horizontal).
+- **Jogo automático (Fase 6, integração com `autoPlay` do motor)**: a partida é criada com `autoPlay: true` por padrão (`AUTOMATICO_PADRAO` em `fontePadrao.ts`; `?auto=0` na URL desliga). Botão "Jogo automático: ligado/desligado" (`setAutoPlay` em jogo; vale também no reinício). Com o automático ligado, os botões "Trocar posse (teste)"/"Passe curto (teste)" somem; só aparecem desligado (modo de depuração).
+- **Trajetória do passe**: com a bola livre e `ball.intendedReceiverId`, linha tracejada amarela da bola ao destinatário + anel tracejado nele (`trajetoriaPasse` em `pitch.ts`).
+- **Pressão**: `ball.presserId` → anel tracejado laranja no adversário que pressiona o portador. `chaserIds` não é desenhado (o MOTOR confirmou que é só para depuração).
+- **Eventos destacados** (`PainelPartida.tsx`): quadradinho com a cor do time (`side`), fundo destacado nos eventos dos últimos 3 s de jogo (`eventoRecente`), `tackle`/`interception` em laranja, `kickoff`/`halfTime`/`fullTime` em itálico. View dos eventos ganhou `tipo` e `lado`; conversão com cache (eventos do motor são imutáveis; milhares por partida com autoPlay).
+- **Instruções individuais em jogo (item 145)**: "Aplicar na partida" usa `setPlayerIndividualInstructions` (sem reiniciar; reação pelo tempo de reação do motor) para TODOS os jogadores cujo rascunho difere da partida; erros do motor viram mensagem; grava também para o reinício. Sem instrução ativada → `undefined` (remove).
+- **Painel de energia**: linha do portador destacada com ● amarelo, a do pressionador em laranja; valor arredondado para baixo (99,9 aparece 99 — resolve o problema conhecido de ontem).
+- **Gols (Fase 7, integração)**: evento `goal` → placar amarelo e aviso "GOL! <clube>" (borda na cor do time) abaixo do placar por 5 s de jogo (`golRecente`); na lista, `goal` em negrito amarelo, `shot` azul-claro, `save` lilás.
+- Tática: botão das individuais renomeado "Aplicar individuais na partida" (havia dois "Aplicar na partida"); jogadores com instrução individual ativada aparecem com ★ na lista.
+- Textos novos em `i18n.ts` (pt/en).
 
-### Testes e resultados (29/11, 02:46)
-- `node tests/ui/smoke.mjs` → **SMOKE OK, 47/47** (antes 25). Inclui `npx tsx tests/ui/unit.ts` (novos: % de posse, faixas de energia, `escolherTitular`/`trocarSemPosse` sempre válidas em `validateTeamSetup`, posição de desenho da bola dominada, ativar/desativar instrução individual). Novas verificações no navegador: painel com 22 barras coerentes com os valores; estatísticas e eventos exibidos; energia cai com o esforço (média 99,91 após 10 s); passe curto move a bola 14,4 m, eventos "Passe curto"/"Domínio" listados, portador identificado; escalação com 11 posições, 12 reservas, 22 adequações 1–100, ficha com 57 atributos; troca para 3-5-2/5-3-2 com reserva em campo aplicada sem erros e a partida reinicia com ele; tática com 27/12 controles, aplicação sem erros; instruções individuais (22/15 controles, 10 jogadores de linha, "Permanecer mais avançado" = 9 aplicada e partida reiniciada) e **bloco da casa avança (x médio dos jogadores de linha 30,9 → 41,1 m em 12 s)** — conferido num script de controle direto no motor: sem instruções o x médio fica em 30,9 m; sem erros no console.
-- `npx tsc -p .` limpo. Motor: `node --import tsx --test tests/engine/*.test.ts` → **45/45** (02:46).
-- Simulação de 90 min (minha demo, troca de posse a cada 10 s): energia mínima 43,6, média 97,4. Com a escalação padrão e sem trocas, ninguém corre e a energia fica em 100 (coerente com a regra de recuperação).
-- Capturas conferidas visualmente em `tests/ui/screenshots/`: 01-inicial, 02-redimensionado, 03-rodando (campo + dica + painel), 04-fim-de-jogo, 05-escalacao (mini-campos, adequação, ficha), 06-tatica, 07-tatica-aplicada, 08-passe, 09-instrucoes-individuais.
-- **Melhor captura: `tests/ui/screenshots/08-passe.png`** (partida com o motor, portador com a bola após passe curto, eventos em PT e painel de energia/estatísticas). Para as telas novas: `05-escalacao.png`.
+### Testes e resultados (30/11, 07:53)
+- `node tests/ui/smoke.mjs` → **SMOKE OK, 60/60** (ontem 47). Novos: destinatário do passe identificado e trajetória desenhada (≈685 px amarelos), evento recente destacado; instruções individuais aplicadas em jogo sem reiniciar (relógio 12,1 → 12,1) e 2 jogadores alterados de uma vez; jogo automático ligado por padrão sem botões de teste, saída de bola com portador, partida joga sozinha (passes, domínios, interceptações em 16 s de jogo, bola em campo), posse contada, pressionador destacado (anel laranja), portador marcado no painel; desligar traz os botões de teste de volta; **gol destacado** com `?seed=9` (gol aos ~65 s de jogo após as mudanças do motor das 07:50: placar 0–1, aviso "GOL! Atlético Vale Verde", 1 item `ev-goal` na lista); partida curta termina com lados trocados; sem erros no console. Os testes de controle determinísticos (botões de teste, bloco tático 30,9 → 41,1 m) rodam com `?auto=0`.
+- `npx tsx tests/ui/unit.ts` → OK (roda dentro do smoke). Novos: `trajetoriaPasse`, `eventoRecente`, `golRecente`, `normalizarIndividual`, destinatário/evento com tipo e lado pelo adaptador, instrução individual em jogo (defensor com Permanecer mais avançado 10 fica > 3 m à frente do controle em 15 s; valor inválido devolve erro; `undefined` limpa), `setAutoPlay` em jogo e no reinício, e **90 min com autoPlay pela interface** (semente 11): 994 passes, 899 domínios, 246 desarmes, posse 54/46, portador em 62% dos quadros, pressão 49%, trajetória 38%, sem NaN, pressionador sempre adversário, eventos `goal` = soma do placar e todos destacados (placar 0–3, 53 finalizações, 50 defesas; script extra com 8 sementes: 36 gols, todos destacados no placar); **energia mín. 0,0 / média 80,4** (calibração pendente no MOTOR).
+- `npx tsc -p .` limpo. Motor: `node --import tsx --test tests/engine/*.test.ts` → **71/71** (07:53).
+- Capturas conferidas: 02-redimensionado (800 px, controles quebram linha sem rolagem), 08-passe, 09-instrucoes-individuais, **10-trajetoria-passe**, **11-automatico**, **12-gol**.
+- **Melhor captura: `tests/ui/screenshots/12-gol.png`** (partida jogando sozinha logo após um gol: placar 0–1 com "GOL! Atlético Vale Verde", eventos Finalização → GOL! → Saída de bola com o adversário fora do círculo central, interceptações/defesas coloridas, portador e pressionador destacados no campo e no painel). Outras: `11-automatico.png` (jogo automático), `10-trajetoria-passe.png` (trajetória do passe).
 
 ### Problemas conhecidos
-- Motor: `setPossession` com bola dominada deixa `possession` de um lado e `carrierId` do outro (reportado ao MOTOR em COMUNICACAO.md, 02:45). Na interface acontece ao clicar "Trocar posse (teste)" depois de "Passe curto (teste)".
-- "Posse de bola" é contada pela interface (TODO: ler do motor quando houver estatísticas, item 142).
-- Botões "Trocar posse (teste)" e "Passe curto (teste)" são provisórios até o motor decidir passes/posse sozinho.
-- Instruções individuais só entram reiniciando a partida (falta `setIndividualInstructions` no motor; o MOTOR ofereceu fazer).
-- "Aplicar e reiniciar partida" na Escalação recomeça o jogo (substituições durante a partida não estão especificadas).
-- Barra de energia mostra inteiros: quedas pequenas (ex.: 99,9) aparecem como 100.
+- Motor (já sabido por ele): atacantes chegam a energia 0 até o fim (sem finalização ainda, Fase 7); ~35% dos passes interceptados. Calibração após a Fase 7.
+- "Posse de bola" ainda contada pela interface (com posse `null` depois de desarme, o tempo não conta para ninguém). TODO: ler do motor (item 142, Fase 9).
+- Teste do gol depende da semente 9 marcar cedo; se a calibração do motor mudar, o smoke avisa para trocar a semente.
+- Muitos gols para o futebol real em algumas sementes (8 jogos: 36 gols, ~4,5 por jogo) e ~50 finalizações/jogo na semente 11 — calibração do MOTOR (Fase 7).
+- Escalação continua reiniciando a partida ao aplicar (substituições não especificadas); abrir Escalação/Tática pausa o jogo.
 - Sem `@types/react` (shim em `env.d.ts`); testado só no Chrome headless (1280×820 e 800 px), não no Electron.
 
 ### Perguntas para o Ricardo
-1. **Estatísticas (itens 142/144):** o Documento Mestre não lista quais. Hoje: posse de bola (%) e energia média. Quais mais mostrar (finalizações, finalizações no gol, passes certos/errados, desarmes, escanteios, faltas, distância percorrida…)?
+1. **Estatísticas (itens 142/144):** o Documento Mestre não lista quais. Hoje: posse de bola (%) e energia média. Agora o motor já gera passes, domínios, desarmes e interceptações — quais mostrar (passes certos/errados, desarmes, interceptações, finalizações, escanteios, faltas, distância percorrida…)?
 2. **Alterações durante a partida (item 145):** pode mudar instruções com o jogo rodando ou só pausado? (hoje: abrir a aba Tática pausa.) Haverá **substituições**? Quantas e quando?
 3. **Velocidades da simulação:** 1x = tempo real (90 min); 2x e 4x são provisórias. Quais velocidades o jogo deve oferecer?
 4. **Cores das barras** (energia: verde ≥ 70, amarelo ≥ 40, vermelho < 40; adequação: ≥ 70 / ≥ 50) estão boas? São só visuais.
 5. **Escalação do adversário:** por enquanto o usuário pode editar os dois clubes (útil para testes). Quando a IA (Fase 8) existir, o clube adversário fica bloqueado?
+6. **(nova) Destaques no campo:** hoje mostro portador (anel amarelo), destinatário do passe (linha tracejada amarela) e quem pressiona (anel laranja). Quer esses destaques sempre visíveis, ou só num "modo de análise" que se liga/desliga?
 
 ### Próximo passo
-1. Tirar os botões de teste quando o motor decidir passes/posse sozinho; mostrar a trajetória do passe (`intendedReceiverId`) e eventos novos (finalizações, gols) com destaque.
-2. Estatísticas vindas do motor (item 142) assim que o Ricardo definir a lista; trocar a contagem de posse da interface pela do motor.
-3. Instruções individuais em jogo quando o motor tiver `setIndividualInstructions`; substituições, se o Ricardo confirmar.
+1. Fase 7: trajetória do chute quando o motor tiver (hoje o resultado é instantâneo); chutes para fora/bloqueios/escanteios quando existirem. Fase 9: reinícios e acréscimos no relógio.
+2. Estatísticas vindas do motor (item 142) quando o Ricardo definir a lista; trocar a contagem de posse da interface pela do motor.
+3. Conforme as respostas do Ricardo: alterações táticas com o jogo rodando, substituições, velocidades; remover de vez os botões de teste quando não forem mais úteis para depuração.

@@ -3,7 +3,7 @@
 // TODO (Pergunta para o Ricardo): quais estatísticas exibir além da posse (Doc. Mestre item 142 não lista).
 import { t } from './i18n';
 import type { JogadorView, PartidaView } from './viewModel';
-import { faixaEnergia, formatarRelogio, percentualPosse } from './viewModel';
+import { eventoRecente, faixaEnergia, formatarRelogio, percentualPosse } from './viewModel';
 
 function ListaEnergia({ partida, lado }: { partida: PartidaView; lado: 0 | 1 }) {
   const clube = partida.clubes[lado];
@@ -15,12 +15,13 @@ function ListaEnergia({ partida, lado }: { partida: PartidaView; lado: 0 | 1 }) 
         {jogadores.map((j: JogadorView) => {
           const e = Math.max(0, Math.min(100, j.energia ?? 100));
           return (
-            <li key={j.id} data-testid="linha-energia" title={`${j.nome ?? ''} ${e.toFixed(1)}`}>
+            <li key={j.id} data-testid="linha-energia" title={`${j.nome ?? ''} ${e.toFixed(1)}`}
+              className={j.id === partida.portadorId ? 'com-bola' : j.id === partida.pressionadorId ? 'pressionando' : undefined}>
               <span className="num">{j.numero}</span>
-              <span className="nome">{j.nome ?? '—'}</span>
+              <span className="nome">{j.nome ?? '—'}{j.id === partida.portadorId && <b className="marca-bola" title={t('comABola')}> ●</b>}</span>
               <span className="pos">{j.rotulo ?? ''}</span>
               <span className="barra"><i className={faixaEnergia(e)} style={{ width: `${e}%` }} /></span>
-              <span className="valor" data-testid="valor-energia">{Math.round(e)}</span>
+              <span className="valor" data-testid="valor-energia">{Math.floor(e)}</span>
             </li>
           );
         })}
@@ -55,7 +56,10 @@ export function PainelPartida({ partida }: { partida: PartidaView }) {
         <ol className="eventos" data-testid="eventos">
           {eventos.length === 0 && <li className="vazio">{t('semEventos')}</li>}
           {eventos.map((e, i) => (
-            <li key={`${e.segundos}-${i}`}><span className="min">{formatarRelogio(e.segundos)}</span> {e.texto}</li>
+            <li key={`${e.segundos}-${i}`} data-tipo={e.tipo}
+              className={`ev-${e.tipo ?? 'outro'}${e.lado !== undefined ? ` lado-${e.lado}` : ''}${eventoRecente(e.segundos, partida.segundos) ? ' recente' : ''}`}>
+              {e.lado !== undefined && <i className="cor" style={{ background: partida.clubes[e.lado].cores.camisa }} />}
+              <span className="min">{formatarRelogio(e.segundos)}</span> {e.texto}</li>
           ))}
         </ol>
       </section>

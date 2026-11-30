@@ -23,7 +23,8 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') erros.push(m.text()); });
   page.on('pageerror', (e) => erros.push(String(e)));
 
-  await page.goto(pathToFileURL(join(root, 'dist/index.html')).href);
+  // ?auto=0: jogo automático desligado → testes de controle determinísticos (botões de teste, bloco tático)
+  await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?auto=0');
   await page.waitForSelector('canvas#campo');
 
   const dims = await page.$eval('canvas#campo', (c) => ({ w: c.clientWidth, h: c.clientHeight }));
@@ -133,6 +134,19 @@ try {
     const b0 = await page.evaluate(() => window.__fm.ler().bola);
     await page.click('[data-testid=btn-passe]');
     const comPortador = await page.evaluate(() => window.__fm.ler().portadorId ?? null);
+    // trajetória do passe (bola livre a caminho do destinatário): linha tracejada amarela no campo
+    const dest = await page.evaluate(() => window.__fm.ler().destinatarioId ?? null);
+    ok(!!dest, `[motor] destinatário do passe em curso identificado (${dest})`);
+    const amarelos = await page.$eval('canvas#campo', (c) => {
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 180 && d[i + 2] < 140) n++;
+      return n;
+    });
+    ok(amarelos > 30, `[motor] trajetória do passe desenhada (${amarelos} px amarelos)`);
+    const recentes = await page.$$eval('[data-testid=eventos] li.recente', (l) => l.length);
+    ok(recentes >= 1, `[motor] evento recente destacado (${recentes})`);
+    await page.screenshot({ path: join(shots, '10-trajetoria-passe.png'), fullPage: true });
     await page.click('[data-testid=btn-iniciar]');
     await page.waitForTimeout(1200);
     await page.click('[data-testid=btn-iniciar]');
@@ -232,13 +246,85 @@ try {
     });
     const v = await page.$eval('[data-testid=ind-withBall-stayForward]', (el) => el.value);
     await page.screenshot({ path: join(shots, '09-instrucoes-individuais.png'), fullPage: true });
-    await page.click('[data-testid=ind-aplicar]');
+    const seg0 = await page.evaluate(() => window.__fm.ler().segundos);
+    ok(await page.$('[data-testid=ind-aplicar]') === null, 'instruções individuais: sem botão de reiniciar (alteração em jogo)');
+    // segundo jogador alterado antes de aplicar: os dois devem entrar
+    const opcoes = await page.$$eval('[data-testid=ind-jogador] option', (l) => l.map((o) => o.value));
+    await page.selectOption('[data-testid=ind-jogador]', opcoes[1]);
+    await page.click('[data-testid^=ind-withoutBall-][data-testid$=-ativa]');
+    await page.click('[data-testid=ind-aplicar-jogo]');
+    const txtOk = await page.textContent('[data-testid=ind-ok]').catch(() => '');
+    ok(/\(2\)/.test(txtOk ?? ''), `instruções individuais: os 2 jogadores alterados aplicados de uma vez (${txtOk})`);
     const okInd = await page.$('[data-testid=ind-ok]');
     const errInd = await page.$('[data-testid=ind-erros]').then((e) => e?.textContent());
-    ok(v === '9' && !!okInd, `instrução individual ativada (Permanecer mais avançado = ${v}) e aplicada sem erros${errInd ? ': ' + errInd : ''}`);
+    ok(v === '9' && !!okInd, `instrução individual ativada (Permanecer mais avançado = ${v}) e aplicada na partida sem erros${errInd ? ': ' + errInd : ''}`);
     await page.click('[data-testid=aba-partida]');
     const seg = await page.evaluate(() => window.__fm.ler().segundos);
-    ok(seg === 0, `partida reiniciada com as instruções individuais (relógio ${seg})`);
+    ok(seg > 0 && seg === seg0, `partida NÃO reinicia com a instrução individual em jogo (relógio ${seg0.toFixed(1)} → ${seg.toFixed(1)})`);
+  }
+
+  // jogo automático (autoPlay do motor, Fase 6): a partida joga sozinha e os botões de teste somem
+  if (fonte === 'motor') {
+    await page.goto(pathToFileURL(join(root, 'dist/index.html')).href); // padrão: jogo automático ligado
+    await page.waitForSelector('canvas#campo');
+    const txtAuto = await page.textContent('[data-testid=btn-auto]');
+    const semTeste = (await page.$('[data-testid=btn-passe]')) === null && (await page.$('[data-testid=btn-posse]')) === null;
+    ok(/ligado/.test(txtAuto ?? '') && semTeste, `[motor] jogo automático ligado e sem botões de teste (${txtAuto})`);
+    const ini = await page.evaluate(() => window.__fm.ler());
+    ok(!!ini.portadorId, `[motor] saída de bola com portador (${ini.portadorId})`);
+    await page.click('[data-testid=vel-4]');
+    await page.click('[data-testid=btn-iniciar]');
+    await page.waitForTimeout(4000);
+    await page.click('[data-testid=btn-iniciar]');
+    const st = await page.evaluate(() => window.__fm.ler());
+    const tipos = await page.$$eval('[data-testid=eventos] li', (l) => l.map((li) => li.dataset.tipo));
+    const nPasses = st.eventos.filter((e) => e.tipo === 'pass').length;
+    const bolaOk = Number.isFinite(st.bola.x) && st.bola.x >= -1 && st.bola.x <= 106 && st.bola.y >= -1 && st.bola.y <= 69;
+    ok(nPasses >= 1 && bolaOk, `[motor] partida joga sozinha: ${nPasses} passes em ${st.segundos.toFixed(0)} s de jogo, bola em campo (tipos na lista: ${[...new Set(tipos)].join(',')})`);
+    const posse = await page.textContent('[data-testid=estatisticas]');
+    ok(/\d+%.*Posse de bola.*\d+%/.test(posse ?? ''), `[motor] posse contada no jogo automático (${(posse ?? '').replace(/\s+/g, ' ').slice(0, 40)})`);
+    // procura um momento com pressão no portador (anel laranja tracejado)
+    let pres = st.pressionadorId;
+    for (let i = 0; i < 20 && !pres; i++) {
+      await page.click('[data-testid=btn-iniciar]');
+      await page.waitForTimeout(250);
+      await page.click('[data-testid=btn-iniciar]');
+      pres = await page.evaluate(() => window.__fm.ler().pressionadorId);
+    }
+    const laranjas = await page.$eval('canvas#campo', (c) => {
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 230 && d[i + 1] > 110 && d[i + 1] < 160 && d[i + 2] < 90) n++;
+      return n;
+    });
+    const marcados = await page.$$eval('[data-testid=linha-energia].com-bola', (l) => l.length);
+    const portAgora = await page.evaluate(() => window.__fm.ler().portadorId);
+    ok(marcados === (portAgora ? 1 : 0), `[motor] portador marcado no painel de energia (${marcados})`);
+    ok(!!pres && laranjas > 10, `[motor] pressionador do portador destacado (${pres}, ${laranjas} px laranja)`);
+    await page.screenshot({ path: join(shots, '11-automatico.png'), fullPage: true });
+    await page.click('[data-testid=btn-auto]');
+    ok(await page.$('[data-testid=btn-passe]') !== null && /desligado/.test(await page.textContent('[data-testid=btn-auto]') ?? ''),
+      '[motor] desligar o jogo automático traz de volta os botões de teste');
+  }
+
+  // Fase 7: gol destacado no placar e na lista (semente 9: o motor marca um gol aos ~23 s de jogo)
+  if (fonte === 'motor') {
+    await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?seed=9');
+    await page.waitForSelector('canvas#campo');
+    await page.click('[data-testid=vel-4]');
+    await page.click('[data-testid=btn-iniciar]');
+    const aviso = await page.waitForSelector('[data-testid=aviso-gol]', { timeout: 20000 }).catch(() => null);
+    await page.click('[data-testid=btn-iniciar]');
+    if (aviso) {
+      const st = await page.evaluate(() => window.__fm.ler());
+      const txt = await aviso.textContent();
+      const golLista = await page.$$eval('[data-testid=eventos] li.ev-goal', (l) => l.map((li) => li.textContent));
+      ok(st.placar[0] + st.placar[1] === 1 && /GOL!/.test(txt ?? '') && golLista.length === 1,
+        `[motor] gol destacado no placar (${txt}, ${st.placar.join('–')}) e na lista (${golLista[0]})`);
+      await page.screenshot({ path: join(shots, '12-gol.png'), fullPage: true });
+    } else {
+      ok(false, '[motor] gol não apareceu em 20 s com ?seed=9 (o motor mudou? atualizar a semente do teste)');
+    }
   }
 
   // partida curta (?tempo=6 → 2 tempos de 6 s): intervalo troca os lados e o jogo termina

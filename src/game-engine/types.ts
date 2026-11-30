@@ -361,9 +361,19 @@ export interface BallState {
   /** Fase 6 (uso interno): quem fez o último passe e quando (s de jogo). */
   passerId?: string;
   passTime?: number;
+  /** Fase 6 (uso interno): instante (s de jogo) em que o portador decide de novo o que fazer (passar ou seguir conduzindo). */
+  nextDecisionAt?: number;
+  /** Fase 6: instante (s de jogo) em que o portador atual dominou a bola. */
+  carrierSince?: number;
+  /** Saída de bola em andamento (autoPlay): até o primeiro passe o adversário não pressiona e o portador não conduz. */
+  kickoff?: boolean;
+  /** Fase 6: adversário (1, PROVISÓRIO) que pressiona o portador com autoPlay. */
+  presserId?: string;
+  /** Fase 6: jogadores (1 por time, PROVISÓRIO) que vão buscar a bola livre. Ausente/vazio = ninguém (ou bola dominada). */
+  chaserIds?: string[];
 }
 
-export type MatchEventType = 'kickoff' | 'possessionChange' | 'halfTime' | 'fullTime' | 'pass' | 'reception';
+export type MatchEventType = 'kickoff' | 'possessionChange' | 'halfTime' | 'fullTime' | 'pass' | 'reception' | 'tackle' | 'interception' | 'shot' | 'goal' | 'save';
 
 export interface MatchEvent {
   t: number; // segundos de jogo
@@ -378,6 +388,13 @@ export interface MatchConfig {
   halfLengthSeconds?: number;
   homeSetup?: TeamSetup; // se ausente, escolha automática (4-4-2)
   awaySetup?: TeamSetup;
+  /**
+   * Fase 6: partida "joga sozinha" — o portador decide passes curtos (Visão de jogo /
+   * Tomada de decisão), conduz para a frente, e o mais próximo de cada time vai buscar
+   * a bola livre; na saída, a bola é entregue ao jogador do time da posse mais próximo
+   * do centro. Padrão: false (comportamento antigo, ninguém decide nada).
+   */
+  autoPlay?: boolean;
 }
 
 export interface MatchState {
@@ -401,6 +418,8 @@ export interface MatchState {
   roster: Record<string, Player>;
   /** estado interno do gerador aleatório (determinismo). */
   rngState: number;
+  /** Fase 6: cópia de MatchConfig.autoPlay (ausente = false). Pode ser trocado com `setAutoPlay`. */
+  autoPlay?: boolean;
 }
 
 // ---------------------------------------------------------------- API

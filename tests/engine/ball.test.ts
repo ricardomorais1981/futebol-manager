@@ -95,6 +95,11 @@ test('interceptação simples: adversário no caminho domina a bola e a posse mu
   for (let i = 0; i < 100 && !s.ball.carrierId; i++) s = step(s, 0.1);
   assert.equal(s.ball.carrierId, opp.playerId);
   assert.equal(s.possession, 'away');
+  // evento próprio (30/11): passe dominado por adversário = 'interception', não 'reception'
+  const last = s.events.filter((e) => e.type === 'interception' || e.type === 'reception').at(-1)!;
+  assert.equal(last.type, 'interception');
+  assert.ok(last.text.startsWith('Interceptação: '));
+  assert.equal(last.side, 'away');
 });
 
 import { carrySpeedFactorOf, maxSpeedOf } from '../../src/game-engine/index';

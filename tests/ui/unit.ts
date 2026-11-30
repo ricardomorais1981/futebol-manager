@@ -1,13 +1,13 @@
 // Testes de unidade da camada visual (sem navegador). Uso: npx tsx tests/ui/unit.ts
 import assert from 'node:assert/strict';
 import { formatarRelogio, corContraste } from '../../src/ui/viewModel';
-import { calcularEscala, PROPORCAO, distanciaCor, posicaoBolaDesenho } from '../../src/ui/pitch';
-import { interpolar, paraView } from '../../src/ui/engineAdapter';
+import { calcularEscala, PROPORCAO, distanciaCor, posicaoBolaDesenho, trajetoriaPasse } from '../../src/ui/pitch';
+import { interpolar, paraView, criarFonteMotor } from '../../src/ui/engineAdapter';
 import { criarPartidaDemo } from '../../src/ui/demoState';
 import { createDemoClubs, createMatch, autoTeamSetup, validateTeamSetup, withFormationWithoutBall } from '../../src/game-engine/index';
 import { escolherTitular, trocarSemPosse } from '../../src/ui/Escalacao';
-import { definirIndividual } from '../../src/ui/InstrucoesIndividuais';
-import { percentualPosse, faixaEnergia } from '../../src/ui/viewModel';
+import { definirIndividual, normalizarIndividual } from '../../src/ui/InstrucoesIndividuais';
+import { percentualPosse, faixaEnergia, eventoRecente, golRecente } from '../../src/ui/viewModel';
 
 assert.equal(formatarRelogio(0), '00:00');
 assert.equal(formatarRelogio(61.9), '01:01');
@@ -79,5 +79,98 @@ assert.equal(trocarSemPosse(es, 3, 'inexistente'), es); // não titular: sem efe
   si = definirIndividual(si, pid, 'withBall', 'stayForward', null);
   assert.equal(si.individualInstructions?.[pid]?.withBall?.stayForward, undefined);
   assert.deepEqual(validateTeamSetup(casa, si), []);
+}
+// trajetória do passe: só com bola livre e destinatário conhecido
+{
+  const pv = criarPartidaDemo();
+  const j = pv.jogadores[5]!;
+  assert.equal(trajetoriaPasse(pv), null);
+  assert.deepEqual(trajetoriaPasse({ ...pv, destinatarioId: j.id }), { x: j.x, y: j.y });
+  assert.equal(trajetoriaPasse({ ...pv, destinatarioId: j.id, portadorId: j.id }), null);
+  assert.equal(trajetoriaPasse({ ...pv, destinatarioId: 'inexistente' }), null);
+}
+// destaque de evento recente (3 s de jogo)
+assert.ok(eventoRecente(10, 10) && eventoRecente(10, 12.9));
+assert.ok(!eventoRecente(10, 13) && !eventoRecente(10, 9));
+// adaptador: passe curto preenche destinatarioId enquanto a bola está livre
+{
+  const f = criarFonteMotor(3);
+  f.passeCurto!();
+  const v = f.ler();
+  assert.ok(v.destinatarioId && !v.portadorId, 'destinatário do passe na view');
+  assert.ok(v.eventos!.some((e) => e.tipo === 'pass' && e.lado !== undefined), 'evento de passe com tipo e lado');
+}
+// instruções individuais em jogo (setPlayerIndividualInstructions): não reinicia e tem efeito
+{
+  const a = criarFonteMotor(5), b = criarFonteMotor(5);
+  for (const f of [a, b]) { if (f.ler().posse !== 0) f.trocarPosse!(); f.avancar(3); assert.equal(f.ler().posse, 0); }
+  const pid = a.escalacao!.setups()[0].slotsWithBall[2]!; // um defensor da casa
+  assert.deepEqual(a.individuais!.aplicar(0, pid, { withBall: { stayForward: 10 } }), []);
+  assert.ok(a.ler().segundos >= 2.9, 'relógio não reinicia');
+  assert.equal(a.escalacao!.setups()[0].individualInstructions?.[pid]?.withBall?.stayForward, 10, 'vale no reinício');
+  for (const f of [a, b]) f.avancar(15);
+  const xa = a.ler().jogadores.find((j) => j.id === pid)!.x, xb = b.ler().jogadores.find((j) => j.id === pid)!.x;
+  assert.ok(xa > xb + 3, `jogador avança com Permanecer mais avançado (${xb.toFixed(1)} → ${xa.toFixed(1)})`);
+  assert.ok(a.individuais!.aplicar(0, pid, { withBall: { stayForward: 99 } }).length > 0, 'valor inválido devolve erro');
+  assert.deepEqual(a.individuais!.aplicar(0, pid, undefined), []);
+  assert.equal(a.escalacao!.setups()[0].individualInstructions?.[pid], undefined, 'remover limpa o setup');
+}
+// partida inteira com o jogo automático (autoPlay) pela interface: view sempre válida
+{
+  const f = criarFonteMotor(11, undefined, true);
+  assert.equal(f.ler().automatico, true);
+  let passos = 0, comPortador = 0, comPressao = 0, comTrajetoria = 0, gols = 0;
+  const t0 = Date.now();
+  while (!f.terminou()) {
+    f.avancar(1);
+    const v = f.ler();
+    passos++;
+    if (v.portadorId) comPortador++;
+    if (v.pressionadorId) comPressao++;
+    if (trajetoriaPasse(v)) comTrajetoria++;
+    // gol novo neste quadro (contagem; não depende do arredondamento dos passos de 0,1 s)
+    const golsAgora = v.eventos!.filter((e) => e.tipo === 'goal');
+    if (golsAgora.length > gols) {
+      assert.equal(golRecente(v), golsAgora[golsAgora.length - 1]!.lado, `gol recente destacado no placar (${v.segundos.toFixed(1)} s)`);
+      gols = golsAgora.length;
+    }
+    if (passos % 60 === 0) for (const j of v.jogadores) {
+      assert.ok(Number.isFinite(j.x) && Number.isFinite(j.y) && j.energia! >= 0 && j.energia! <= 100, `jogador válido aos ${v.segundos}s`);
+    }
+    assert.ok(Number.isFinite(v.bola.x) && Number.isFinite(v.bola.y), 'bola sem NaN');
+    if (v.pressionadorId) assert.ok(v.portadorId && v.jogadores.find((j) => j.id === v.pressionadorId)!.lado !== v.jogadores.find((j) => j.id === v.portadorId)!.lado, 'pressionador é adversário do portador');
+  }
+  const v = f.ler();
+  const n = (tp: string) => v.eventos!.filter((e) => e.tipo === tp).length;
+  const pp = percentualPosse(v.posseSegundos)!;
+  const en = v.jogadores.map((j) => j.energia!);
+  console.log(`  90 min automático (semente 11, ${((Date.now() - t0) / 1000).toFixed(1)} s): ${n('pass')} passes, ${n('reception')} domínios, ${n('tackle')} desarmes, posse ${pp[0]}/${pp[1]}%, ` +
+    `quadros com portador ${Math.round(100 * comPortador / passos)}%, com pressão ${Math.round(100 * comPressao / passos)}%, com trajetória ${Math.round(100 * comTrajetoria / passos)}%, energia mín ${Math.min(...en).toFixed(1)} média ${(en.reduce((a, b) => a + b, 0) / en.length).toFixed(1)}`);
+  assert.equal(v.periodo, 'fim');
+  assert.equal(n('goal'), v.placar[0] + v.placar[1], 'eventos de gol = placar');
+  assert.equal(gols, n('goal'), 'todo gol foi destacado');
+  console.log(`  placar ${v.placar[0]}–${v.placar[1]}, ${n('shot')} finalizações, ${n('save')} defesas`);
+  assert.ok(n('pass') > 100 && comTrajetoria > 0 && comPressao > 0);
+}
+// alternar o jogo automático em jogo (setAutoPlay) e manter no reinício
+{
+  const f = criarFonteMotor(2);
+  assert.equal(f.automatico!.ligado(), false);
+  f.avancar(2);
+  f.automatico!.definir(true);
+  assert.ok(f.ler().automatico && f.ler().segundos >= 1.9);
+  f.reiniciar();
+  assert.equal(f.automatico!.ligado(), true);
+}
+assert.equal(normalizarIndividual(undefined), undefined);
+assert.equal(normalizarIndividual({ withBall: {}, withoutBall: {} }), undefined);
+assert.deepEqual(normalizarIndividual({ withBall: {}, withoutBall: { dropBack: 3 } as never }), { withoutBall: { dropBack: 3 } });
+// golRecente: só por DESTAQUE_GOL_S segundos
+{
+  const pv = criarPartidaDemo();
+  const comGol = { ...pv, segundos: 100, eventos: [{ segundos: 97, texto: 'GOL! X', tipo: 'goal', lado: 1 as const }] };
+  assert.equal(golRecente(comGol), 1);
+  assert.equal(golRecente({ ...comGol, segundos: 105 }), null);
+  assert.equal(golRecente({ ...comGol, eventos: [] }), null);
 }
 console.log('unit UI OK');

@@ -1,5 +1,5 @@
 // Fonte de estado da partida para a interface: o motor real ou o estado de exemplo.
-import type { Club, CollectiveInstructions, TeamSetup } from '../game-engine/types';
+import type { Club, CollectiveInstructions, IndividualInstructions, TeamSetup } from '../game-engine/types';
 import type { PartidaView } from './viewModel';
 
 export interface FontePartida {
@@ -26,5 +26,15 @@ export interface FontePartida {
     ler(lado: 0 | 1): CollectiveInstructions;
     /** valida e aplica no estado atual (setCollectiveInstructions); devolve os erros */
     aplicar(lado: 0 | 1, ins: CollectiveInstructions): string[];
+  };
+  /** instruções individuais (Fase 4, 5.5) — alteração de UM jogador durante a partida
+   *  (setPlayerIndividualInstructions; undefined remove). Só existe com o motor. Devolve os erros. */
+  individuais?: {
+    aplicar(lado: 0 | 1, playerId: string, ins: IndividualInstructions | undefined): string[];
+  };
+  /** partida jogando sozinha (autoPlay do motor, Fase 6). Só existe com o motor. */
+  automatico?: {
+    ligado(): boolean;
+    definir(ligado: boolean): void;
   };
 }

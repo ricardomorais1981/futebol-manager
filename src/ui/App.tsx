@@ -6,7 +6,7 @@ import { Tatica } from './Tatica';
 import type { FontePartida } from './fonte';
 import { t } from './i18n';
 import type { PartidaView } from './viewModel';
-import { formatarRelogio } from './viewModel';
+import { formatarRelogio, golRecente } from './viewModel';
 
 const VELOCIDADES = [1, 2, 4] as const;
 type Velocidade = (typeof VELOCIDADES)[number];
@@ -57,6 +57,7 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
 
   const reiniciar = () => { fonte.reiniciar(); setPartida(fonte.ler()); setRodando(false); setIniciado(false); setErro(null); };
   const [casa, fora] = partida.clubes;
+  const gol = golRecente(partida);
   const periodo = partida.periodo === 'fim' ? t('fimDeJogo')
     : partida.periodo === 'segundo' ? t('segundoTempo')
     : partida.periodo === 'intervalo' ? t('intervalo') : t('primeiroTempo');
@@ -69,7 +70,9 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
           {partida.posse === 0 && <b className="bola-posse" title={t('posse')}>●</b>}
           {casa.nome}
         </span>
-        <span className="gols" data-testid="gols">{partida.placar[0]} – {partida.placar[1]}</span>
+        <span className={`gols${gol !== null ? ' gol-recente' : ''}`} data-testid="gols">{partida.placar[0]} – {partida.placar[1]}
+          {gol !== null && <span className="aviso-gol" data-testid="aviso-gol" style={{ borderColor: partida.clubes[gol].cores.camisa }}>{t('gol')} {partida.clubes[gol].nome}</span>}
+        </span>
         <span className="time fora">
           {fora.nome}
           {partida.posse === 1 && <b className="bola-posse" title={t('posse')}>●</b>}
@@ -88,7 +91,7 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
       )}
 
       {aba === 'tatica' && fonte.taticas ? (
-        <Tatica tat={fonte.taticas} esc={fonte.escalacao} nomes={[casa.nome, fora.nome]} aoAplicar={() => { setPartida(fonte.ler()); setIniciado(false); }} />
+        <Tatica tat={fonte.taticas} esc={fonte.escalacao} ind={fonte.individuais} aoAlterarEmJogo={() => setPartida(fonte.ler())} nomes={[casa.nome, fora.nome]} aoAplicar={() => { setPartida(fonte.ler()); setIniciado(false); }} />
       ) : aba === 'escalacao' && fonte.escalacao ? (
         <Escalacao esc={fonte.escalacao} aoAplicar={() => { setPartida(fonte.ler()); setIniciado(false); setErro(null); }} />
       ) : (<>
@@ -105,12 +108,19 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
             {v}x
           </button>
         ))}
-        {fonte.trocarPosse && (
+        {fonte.automatico && (
+          <button data-testid="btn-auto" className={partida.automatico ? 'ativo' : ''} title={t('dicaAutomatico')}
+            onClick={() => { fonte.automatico!.definir(!fonte.automatico!.ligado()); setPartida(fonte.ler()); }} disabled={fonte.terminou()}>
+            {partida.automatico ? t('automaticoLigado') : t('automaticoDesligado')}
+          </button>
+        )}
+        {/* botões de teste (Fases 5–6): só com o jogo automático desligado */}
+        {fonte.trocarPosse && !partida.automatico && (
           <button data-testid="btn-posse" onClick={() => { fonte.trocarPosse?.(); setPartida(fonte.ler()); }} disabled={fonte.terminou()}>
             {t('trocarPosse')}
           </button>
         )}
-        {fonte.passeCurto && (
+        {fonte.passeCurto && !partida.automatico && (
           <button data-testid="btn-passe" onClick={() => { fonte.passeCurto?.(); setPartida(fonte.ler()); }} disabled={fonte.terminou()}>
             {t('passeCurto')}
           </button>

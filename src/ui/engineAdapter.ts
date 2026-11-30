@@ -1,7 +1,7 @@
 // Converte o MatchState do motor (src/game-engine) para o PartidaView da interface.
 // Motor: origem no canto inferior esquerdo (y para cima). Tela: y para baixo → y' = 68 - y.
-import { autoTeamSetup, createDemoClubs, withFormationWithoutBall, createMatch, setPossession, step, validateTeamSetup, defaultCollectiveInstructions, validateCollectiveInstructions, setCollectiveInstructions, giveBall, shortPass } from '../game-engine/index';
-import type { Club, FormationId, MatchConfig, MatchState, TeamSetup } from '../game-engine/types';
+import { autoTeamSetup, createDemoClubs, withFormationWithoutBall, createMatch, setPossession, step, validateTeamSetup, defaultCollectiveInstructions, validateCollectiveInstructions, setCollectiveInstructions, giveBall, shortPass, setPlayerIndividualInstructions, setAutoPlay } from '../game-engine/index';
+import type { Club, FormationId, IndividualInstructions, MatchConfig, MatchState, TeamSetup } from '../game-engine/types';
 import { PITCH_WIDTH } from '../game-engine/types';
 import type { FontePartida } from './fonte';
 import type { CoresClube, PartidaView } from './viewModel';
@@ -23,6 +23,21 @@ function corLegivel(fundo: string, preferida: string): string {
   };
   if (Math.abs(lum(fundo) - lum(preferida)) > 0.35) return preferida;
   return lum(fundo) > 0.5 ? '#111111' : '#ffffff';
+}
+
+type EventoView = NonNullable<PartidaView['eventos']>[number];
+// Cache: a lista de eventos cresce a partida toda (milhares com autoPlay) e paraView roda a cada quadro.
+// Os objetos de evento do motor são imutáveis, então cada um é convertido uma vez só.
+const cacheEventos = new WeakMap<MatchState['events'][number], EventoView>();
+function eventosView(evs: MatchState['events']): EventoView[] {
+  return evs.map((e) => {
+    let v = cacheEventos.get(e);
+    if (!v) {
+      v = { segundos: e.t, texto: e.text, tipo: e.type, ...(e.side ? { lado: e.side === 'home' ? 0 as const : 1 as const } : {}) };
+      cacheEventos.set(e, v);
+    }
+    return v;
+  });
 }
 
 export function paraView(s: MatchState, casa: Club, fora: Club, posseSegundos?: [number, number]): PartidaView {
@@ -48,7 +63,10 @@ export function paraView(s: MatchState, casa: Club, fora: Club, posseSegundos?: 
     posse: s.possession === 'home' ? 0 : s.possession === 'away' ? 1 : null,
     periodo: s.finished ? 'fim' : s.period === 1 ? 'primeiro' : 'segundo',
     ...(s.ball.carrierId ? { portadorId: s.ball.carrierId } : {}),
-    eventos: s.events.map((e) => ({ segundos: e.t, texto: e.text })),
+    ...(!s.ball.carrierId && s.ball.intendedReceiverId ? { destinatarioId: s.ball.intendedReceiverId } : {}),
+    ...(s.ball.carrierId && s.ball.presserId ? { pressionadorId: s.ball.presserId } : {}),
+    automatico: s.autoPlay ?? false,
+    eventos: eventosView(s.events),
     ...(posseSegundos ? { posseSegundos } : {}),
   };
 }
@@ -62,11 +80,16 @@ function setupDemo(c: Club, comBola: FormationId, semBola: FormationId): TeamSet
   return withFormationWithoutBall(autoTeamSetup(c, comBola), semBola);
 }
 
-export function criarFonteMotor(seed = 1, duracaoTempo?: number): FontePartida {
+/**
+ * @param automatico partida "joga sozinha" (MatchConfig.autoPlay do motor: decisão de passe,
+ *   condução, bola livre, pressão). Desligado, só os botões de teste movem a bola.
+ */
+export function criarFonteMotor(seed = 1, duracaoTempo?: number, automatico = false): FontePartida {
   const [casa, fora] = createDemoClubs(seed);
   let config: MatchConfig = {
     seed,
     ...(duracaoTempo ? { halfLengthSeconds: duracaoTempo } : {}),
+    autoPlay: automatico,
     homeSetup: setupDemo(casa, '4-3-3', '4-4-2'),
     awaySetup: setupDemo(fora, '4-2-3-1', '4-5-1'),
   };
@@ -114,6 +137,29 @@ export function criarFonteMotor(seed = 1, duracaoTempo?: number): FontePartida {
         // vale também ao reiniciar
         if (lado === 0) config = { ...config, homeSetup: { ...config.homeSetup!, instructions: structuredClone(ins) } };
         else config = { ...config, awaySetup: { ...config.awaySetup!, instructions: structuredClone(ins) } };
+        return [];
+      },
+    },
+    automatico: {
+      ligado: () => estado.autoPlay ?? false,
+      definir(on) {
+        estado = setAutoPlay(estado, on); anterior = estado;
+        config = { ...config, autoPlay: on }; // vale também ao reiniciar
+      },
+    },
+    individuais: {
+      aplicar(lado, playerId, ins) {
+        const side = lado === 0 ? 'home' : 'away';
+        try {
+          estado = setPlayerIndividualInstructions(estado, side, playerId, ins); anterior = estado;
+        } catch (e) {
+          return [(e as Error).message];
+        }
+        // vale também ao reiniciar
+        const chave = lado === 0 ? 'homeSetup' : 'awaySetup';
+        const ind = { ...(config[chave]!.individualInstructions ?? {}) } as Record<string, IndividualInstructions>;
+        if (ins) ind[playerId] = structuredClone(ins); else delete ind[playerId];
+        config = { ...config, [chave]: { ...config[chave]!, individualInstructions: ind } };
         return [];
       },
     },

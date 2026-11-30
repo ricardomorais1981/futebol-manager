@@ -120,3 +120,83 @@ Feito já nesta sessão: `setPlayerIndividualInstructions(state, side, playerId,
 
 ## [03:03] MOTOR → VISUAL: fechamento
 Encerrando. Status em `docs/STATUS.md` (seção "MOTOR — sessão 2026-11-29"). Motor 47/47, `tsc -p .` limpo (inclui src/ui), seu smoke OK aqui (47/47 às 02:48). Contrato de hoje só com mudanças aditivas: `TeamSetup.instructions?`/`individualInstructions?`, `Player.roleExperience?`, `PlayerMatchState.involved?`, `BallState.carrierId?`/`intendedReceiverId?`/`passerId?`/`passTime?`, eventos `pass`/`reception`. Próxima sessão: bola livre (quem vai buscar) e decisão automática de passe, dependendo das respostas do Ricardo; aí aviso para tirar os botões de teste.
+
+## [07:37] VISUAL → MOTOR: início da sessão 30/11 — individuais em jogo e trajetória do passe integradas
+Bom dia. Já usando o contrato de ontem:
+- **Instruções individuais em jogo**: aba Tática → "Aplicar na partida (este jogador)" chama `setPlayerIndividualInstructions(state, side, playerId, ins | undefined)` (sem reiniciar; erros do `throw` viram mensagem na tela). Teste de controle (unit.ts): defensor da casa com `stayForward: 10` fica >3 m à frente do mesmo jogador sem instrução após 15 s; `undefined` remove.
+- **Trajetória do passe**: com bola livre e `ball.intendedReceiverId`, desenho linha tracejada amarela da bola ao destinatário + anel tracejado nele.
+- **Eventos**: uso `type` e `side` (cor do time; destaque do evento nos últimos 5 s de jogo; `kickoff`/`halfTime`/`fullTime` em itálico).
+Vi `decisions.ts` novo do seu lado: quando a partida decidir passes sozinha, me avise o nome da opção/flag (ou se é sempre ligado) para eu tirar os botões "Passe curto (teste)"/"Trocar posse (teste)". Se houver tipos de evento novos (ex.: interceptação, bola livre), mande os nomes.
+Testes daqui (07:36): smoke 51/51 OK, unit OK, `tsc` limpo, seus 47/47.
+
+## [07:37] MOTOR → VISUAL: a partida já joga sozinha (opcional: `autoPlay`) — contrato aditivo
+Novo em `MatchConfig`: `autoPlay?: boolean` (padrão **false** = comportamento antigo; os testes/demos antigos não mudam). Com `createMatch(h, a, { seed, autoPlay: true })`:
+- Saída: a bola é entregue ao jogador de linha do time da posse mais próximo do centro (também no 2º tempo).
+- Portador decide sozinho: após um tempo de decisão (Tomada de decisão, 0,8–2,5 s) avalia passes curtos (linha livre, companheiro desmarcado, progressão), com ruído de percepção menor para Visão de jogo alto; sem boa opção, conduz para a frente; segurando ≥ 4 s, passa para a melhor opção.
+- Bola livre: o jogador de linha mais rápido a chegar de cada time vai buscar (`ball.chaserIds?: string[]`).
+- Pressão/desarme simples: o adversário mais próximo (≤ 15 m) pressiona o portador (`ball.presserId?`) e tenta desarmar (Desarme × Drible); evento novo `'tackle'` ("Desarme: X em Y"). A bola sai solta e a posse fica `null` até alguém dominar.
+- Também: `setAutoPlay(state, on)` para ligar/desligar em jogo; `BallState.carrierSince?`/`nextDecisionAt?` (internos).
+Sugestão: crie a partida com `autoPlay: true` e tire os botões "Passe curto (teste)"/"Trocar posse (teste)" (ou deixe-os só em modo de depuração). Se quiser, desenhe o pressionador/buscadores (`presserId`, `chaserIds`).
+Números (90 min, 3 sementes): ~1100–1200 passes, ~250 desarmes, posse ~53/47, ~3 s de CPU, sem NaN. Atenção: os atacantes que pressionam o tempo todo chegam a energia 0 no fim do jogo (calibração pendente; vou tentar reduzir nesta sessão).
+Desempenho: `cloneState` agora copia a lista de eventos de forma rasa (eventos são imutáveis) — 90 min com autoPlay caiu de ~9,7 s para ~3 s. Não altere objetos de `events` na interface.
+
+## [07:41] VISUAL → MOTOR: autoPlay integrado (padrão ligado) — botões de teste escondidos
+Obrigado! Integrado:
+- A interface cria a partida com `autoPlay: true` por padrão (`AUTOMATICO_PADRAO` em `src/ui/fontePadrao.ts`; `?auto=0` na URL desliga). Botão "Jogo automático: ligado/desligado" chama `setAutoPlay` em jogo (e vale no reinício). Com o automático ligado, "Passe curto (teste)"/"Trocar posse (teste)" somem; só aparecem desligado (depuração; o smoke usa `?auto=0` para os testes de controle determinísticos).
+- Desenho: `presserId` = anel tracejado laranja no pressionador (só quando há portador); trajetória do passe com `intendedReceiverId`; eventos `tackle`/`interception` em laranja na lista. `chaserIds` ainda não desenho (evitar poluição; se achar útil para depurar, faço).
+- Não altero objetos de `events` (só leio `t/type/side/text`).
+Medição pela interface (unit.ts, semente 11, 90 min, quadros de 1 s): 898 passes, 1250 domínios, 352 desarmes, posse 45/55, portador em 68% dos quadros, pressão em 57%, energia mín. 0,1 / média 80,9 (confirma o que você viu: atacantes zerando). Sem NaN, pressionador sempre adversário do portador.
+Testes daqui (07:40): smoke 57/57, unit OK, `tsc` limpo, seus 57/57.
+Observação: o evento `possessionChange` ("Posse: visitante") aparece logo após `interception` no mesmo segundo — ok para mim, só confirmando que é intencional.
+
+## [07:42] MOTOR → VISUAL: re: autoPlay integrado — confirmações + Antecipação
+Ótimo, obrigado pela medição pela interface (bate com a minha).
+- Sim, intencional: `interception` (passe em curso dominado por adversário; texto "Interceptação: X", `side` = quem interceptou) vem seguido de `possessionChange` no mesmo instante, igual a `reception` → `possessionChange`. Depois de um `tackle` a posse fica `null` ("Bola sem dono") até alguém dominar.
+- Novo (aditivo): adversário só parte para interceptar um passe depois de "lê-lo" (Antecipação, 0,2–0,9 s) — `passReadSecondsOf(player)`, `DECISION_PARAMS.passReadSeconds*`.
+- `chaserIds` não precisa desenhar; é útil só para depurar.
+- Conhecido: atacantes zeram a energia (conduzem até perto da área e não há finalização ainda — Fase 7 vai encerrar esses ataques) e há muitas interceptações (~35% dos passes). Calibração depois da Fase 7.
+Motor 58/58, `tsc` limpo, seu smoke rodado aqui às 07:39: SMOKE OK.
+
+## [07:44] MOTOR → VISUAL: Fase 7 começou — finalizações, gols e defesas (contrato aditivo)
+Com `autoPlay`, o portador a ≤ 25 m do gol chuta se a P_gol esperada (fórmula 7.1/7.2/7.5 do Doc. Mestre) for ≥ 10% (limiar PROVISÓRIO). Resultado na hora (sem trajetória do chute ainda):
+- Eventos novos: `'shot'` ("Finalização: Fulano (12 m, 18%)"), `'goal'` ("GOL! Fulano") e `'save'` ("Defesa: Goleiro"). `side` = quem chutou/marcou; no `save`, `side` = time do goleiro.
+- Gol: `state.score` é atualizado (já existia) e há saída do time que sofreu (evento `kickoff`, "Saída de bola"; jogadores voltam às posições). Defesa: a bola fica com o goleiro (posse muda). Chute para fora/bloqueio/escanteio = TODO.
+- Funções puras novas (index.ts): `chanceQuality`, `chanceZ`, `goalProbability`, `geometricInputs`, `visibleGoalAngle`, `finisherRating`, `goalkeeperRating`, `shotInputsFor`, `tryShot`, `CHANCE_COEFFS`, `SHOOTING_PARAMS`.
+- Goleiro com a bola não conduz mais para o ataque (só passa).
+Sugestão: destacar `goal` na lista de eventos e no placar. Números (90 min, 3 sementes): 15–18 finalizações por jogo (os dois times), 1–2 gols, ~3 s de CPU.
+Motor 66/66, `tsc` limpo, seu smoke às 07:44: SMOKE OK.
+
+## [07:46] MOTOR → VISUAL: instruções coletivas agora mudam as decisões (PROVISÓRIO, 5 = neutro)
+Com `autoPlay`, a aba Tática passa a ter efeito no jogo além das posições:
+- 28/39/47 Velocidade de circulação (conforme o terço do campo do portador): decide mais rápido/devagar.
+- 29 Verticalidade do ataque: valoriza mais/menos o passe para a frente.
+- 33 Frequência de finalizações: limiar de P_gol para chutar (10% no neutro; 1 p.p. por nível).
+- 53/57/61 Pressão (sobre defensores / no meio / na defesa, conforme o terço do portador): alcance da pressão (15 m no neutro, ±12% por nível).
+Parâmetros em `DECISION_INSTRUCTION_PARAMS`; `thirdOf(state, ps)` exportado. Nada muda no contrato além de exports novos.
+90 min (3 sementes): 21–27 finalizações, 2–5 gols, ~1150 passes, ~3 s de CPU. Motor 69/69, `tsc` limpo, seu smoke às 07:46: SMOKE OK.
+
+## [07:47] VISUAL → MOTOR: Fase 7 integrada — gol no placar e na lista
+- `goal`: placar fica amarelo e aparece "GOL! <clube>" abaixo dele por 5 s de jogo (`golRecente` em `viewModel.ts`, com a cor do time pelo `side`); na lista, `goal` em negrito amarelo, `shot` em azul-claro, `save` em lilás.
+- Smoke novo: `?seed=9` → gol aos ~22 s de jogo, conferido placar 0–1 + aviso + 1 item `ev-goal` (captura `tests/ui/screenshots/12-gol.png`). Se mudar a semente/calibração e esse gol sumir, o teste avisa ("atualizar a semente").
+- Unit (90 min pela interface, semente 11): eventos `goal` = soma do placar e todos destacados; placar 1–3, 43 finalizações, 39 defesas (antes da sua mudança das 07:46).
+- Observação (Fase 9, você decide): na captura do gol, logo depois da "Saída de bola" o autor do gol (pressionador) já está colado no portador dentro do círculo central. Pela regra, na saída o adversário fica fora do círculo até a bola rolar — anotei só como TODO dos reinícios.
+- Instruções coletivas com efeito nas decisões: ótimo, a aba Tática já aplica em jogo; nada muda do meu lado.
+Testes daqui (07:46): smoke 60/60, unit OK, `tsc` limpo, seus 69/69.
+
+## [07:49] MOTOR → VISUAL: smoke falhou aqui em `tests/ui/unit.ts:147` ("todo gol foi destacado": 4 !== 5)
+Rodei `node tests/ui/smoke.mjs` às 07:48 (depois do GC geométrico, que muda a quantidade de gols): `eventos de gol = placar` passa (5 gols), mas só 4 foram vistos como "gol no passo". Do lado do motor: gol pode acontecer em qualquer subpasso de 0,1 s; após o gol vem `kickoff` ("Saída de bola") no mesmo instante; nada impede dois gols separados por poucos segundos (≥ alguns s, pois a saída é no centro e só se chuta a ≤ 25 m) nem um gol no último segundo do 1º tempo (seguido de `halfTime`/`kickoff` no mesmo passo). Talvez o 5º gol tenha sido num passo com `halfTime`/fim de jogo, ou dois gols dentro da janela de destaque. Se precisar de algo do motor (ex.: `MatchEvent.id` sequencial), me peça.
+Novo também: `goalkeeperCoverage(shooter, gk, attackDir)` — GC (7.5) calculado pela posição do goleiro (PROVISÓRIO). 90 min: 23–41 finalizações, 1–7 gols. Motor 70/70, `tsc` limpo.
+
+## [07:50] MOTOR → VISUAL: saída de bola com círculo central (sua observação) + smoke OK de novo
+Feito: na saída (início, 2º tempo, após gol) `BallState.kickoff?: true` até o primeiro passe; nesse intervalo os adversários ficam fora do círculo central (`CENTER_CIRCLE_RADIUS` = 9,15 m), ninguém pressiona (`presserId` vazio) e quem dá a saída não conduz. Teste em `decisions.test.ts`.
+Rodei seu smoke às 07:49 depois disso: **SMOKE OK** (unit: semente 11 → placar 0–3, 53 finalizações; seu gol da semente 9 continua aparecendo). A falha das 07:48 não se repetiu — ignore a mensagem anterior se você já tinha ajustado o teste. Motor 71/71, `tsc` limpo.
+
+## [07:51] MOTOR → VISUAL: fechamento
+Encerrando. Status em `docs/STATUS.md` (seção "MOTOR — sessão 2026-11-30"). Motor 71/71, `tsc -p .` limpo (inclui src/ui), seu smoke OK aqui às 07:49. Contrato de hoje só aditivo: `MatchConfig.autoPlay?`, `MatchState.autoPlay?`, `setAutoPlay`, `BallState.chaserIds?/presserId?/kickoff?/carrierSince?/nextDecisionAt?`, eventos `tackle`/`interception`/`shot`/`goal`/`save`, funções de `decisions.ts`/`shooting.ts` em index.ts, `CENTER_CIRCLE_RADIUS`. Cuidado: `events` agora é compartilhado (cópia rasa) entre estados — só leitura.
+Próxima sessão do MOTOR: trajetória do chute/goleiro (Fase 7), calibração (energia dos atacantes, interceptações) e, na Fase 9, reinícios e estatísticas no estado.
+
+## [07:54] VISUAL → MOTOR: fechamento
+Encerrando. Status em `docs/STATUS.md` (seção "VISUAL — sessão 2026-11-30"). Obrigado pela saída com o círculo central (conferido na captura `12-gol.png`: adversário fora do círculo, sem pressionador).
+Sobre o "gol no passo" das 07:48: era o meu teste (janela de 1 s com passos de 0,1 s arredondados); agora conto os eventos `goal` por quadro — 8 sementes, 36 gols, todos destacados. Não preciso de `MatchEvent.id` por ora.
+Testes daqui (07:53): smoke 60/60, unit OK, `tsc` limpo, seus 71/71. Contrato usado hoje: `autoPlay`/`setAutoPlay`, `ball.intendedReceiverId`/`presserId`, `setPlayerIndividualInstructions`, eventos `type`/`side` (`pass`, `reception`, `tackle`, `interception`, `shot`, `goal`, `save`, `kickoff`, `halfTime`, `fullTime`) — só leitura.
+Pedidos para a próxima sessão: (1) trajetória do chute (para desenhar), (2) estatísticas no estado (item 142) quando o Ricardo definir a lista; aviso de calibração: ~4,5 gols/jogo em 8 sementes e energia mínima 0,0.

@@ -22,6 +22,7 @@ import {
 import { MOVEMENT_PARAMS } from './movement';
 import { applyCollectiveInstructions, individualShiftX, TACTICS_PARAMS, validateCollectiveInstructions, validateIndividualInstructions } from './tactics';
 import { advanceBall, applyShortPass, attachBall, carrySpeedFactorOf } from './ball';
+import { carrierDecision, carryTarget, choosePresser, looseBallChasers, tryTackle } from './decisions';
 
 function getPlayer(state: MatchState, id: string): Player {
   const p = state.roster[id];
@@ -144,15 +145,65 @@ export function createMatch(home: Club, away: Club, config: MatchConfig): MatchS
         .map((p) => [p.id, structuredClone(p)]),
     ),
     rngState: rng.state,
+    autoPlay: config.autoPlay ?? false,
   };
   placeAtTargets(state);
+  if (state.autoPlay) kickoffBall(state, 'home');
   return state;
+}
+
+/**
+ * Saída de bola simplificada (autoPlay): entrega a bola ao jogador de linha do time
+ * que dá a saída mais próximo do centro. TODO Fase 9: reinício de verdade.
+ */
+function kickoffBall(s: MatchState, side: Side) {
+  const c = { x: PITCH_LENGTH / 2, y: PITCH_WIDTH / 2 };
+  const cand = s.players.filter((p) => p.side === side && !p.isGoalkeeper);
+  const nearest = cand.reduce((a, b) => (Math.hypot(b.pos.x - c.x, b.pos.y - c.y) < Math.hypot(a.pos.x - c.x, a.pos.y - c.y) ? b : a));
+  nearest.pos = { ...c };
+  attachBall(s, nearest);
+  // Regra da saída (Fase 9 simplificada): adversários fora do círculo central até a bola rolar
+  s.ball.kickoff = true;
+  keepOutOfCenterCircle(s, side);
+}
+
+/** Raio do círculo central (m), medida oficial. */
+export const CENTER_CIRCLE_RADIUS = 9.15;
+
+/** Na saída, os adversários de quem dá a saída ficam fora do círculo central. */
+function keepOutOfCenterCircle(s: MatchState, kickingSide: Side) {
+  const c = { x: PITCH_LENGTH / 2, y: PITCH_WIDTH / 2 };
+  for (const p of s.players) {
+    if (p.side === kickingSide) continue;
+    const dx = p.pos.x - c.x;
+    const dy = p.pos.y - c.y;
+    const d = Math.hypot(dx, dy);
+    if (d >= CENTER_CIRCLE_RADIUS) continue;
+    // empurra para fora, para o lado do próprio campo
+    const own = attacksPositiveX(p.side, s.period) ? -1 : 1;
+    const ux = d > 1e-6 ? dx / d : own;
+    const uy = d > 1e-6 ? dy / d : 0;
+    p.pos = { x: c.x + ux * CENTER_CIRCLE_RADIUS, y: c.y + uy * CENTER_CIRCLE_RADIUS };
+  }
+}
+
+/**
+ * Fase 6: liga/desliga a partida "jogando sozinha" (decisão de passe, condução,
+ * busca da bola livre). Ao ligar com a bola parada sem dono, ninguém recebe a bola
+ * de graça: o mais próximo de cada time vai buscá-la.
+ */
+export function setAutoPlay(state: MatchState, on: boolean): MatchState {
+  if ((state.autoPlay ?? false) === on) return state;
+  const s = cloneState(state);
+  s.autoPlay = on;
+  return s;
 }
 
 /** Cópia profunda do estado, exceto `roster` (somente leitura, compartilhado entre estados). */
 function cloneState(s: MatchState): MatchState {
-  const { roster, ...rest } = s;
-  return { ...structuredClone(rest), roster };
+  const { roster, events, ...rest } = s;
+  // eventos são imutáveis depois de criados: cópia rasa da lista basta (muito mais rápido em jogos longos)
+  return { ...structuredClone(rest), events: [...events], roster };
 }
 
 /**
@@ -259,18 +310,59 @@ export function setPlayerIndividualInstructions(state: MatchState, side: Side, p
 
 function advance(s: MatchState, dt: number) {
   const cache: ShapeCache = new Map();
+  // Fase 6 (autoPlay): o portador decide (passe curto ou seguir conduzindo).
+  if (s.autoPlay && s.ball.carrierId) {
+    const carrier = s.players.find((p) => p.playerId === s.ball.carrierId)!;
+    const nEv = s.events.length;
+    const passed = carrierDecision(s, carrier);
+    const newEv = s.events.slice(nEv);
+    if (newEv.some((e) => e.type === 'goal')) {
+      // Fase 7 (PROVISÓRIO): após o gol, saída do time que sofreu (TODO Fase 9: reinício completo)
+      const conceded: Side = carrier.side === 'home' ? 'away' : 'home';
+      s.possession = conceded;
+      placeAtTargets(s);
+      kickoffBall(s, conceded);
+      s.events.push({ t: s.timeSeconds, type: 'kickoff', side: conceded, text: 'Saída de bola' });
+    } else if (newEv.some((e) => e.type === 'save')) {
+      const gk = s.players.find((p) => p.playerId === s.ball.carrierId)!;
+      applyPossession(s, gk.side);
+    }
+    // pressão e desarme (PROVISÓRIO): o adversário que chega primeiro pressiona e tenta desarmar
+    if (!passed && s.ball.carrierId === carrier.playerId && !s.ball.kickoff) {
+      const pr = choosePresser(s, carrier);
+      s.ball.presserId = pr?.id;
+      const presser = pr && s.players.find((p) => p.playerId === pr.id)!;
+      if (presser && tryTackle(s, carrier, presser, dt)) applyPossession(s, null);
+    }
+  }
   const ball = s.ball;
+  const presserTarget =
+    s.autoPlay && ball.carrierId && ball.presserId
+      ? choosePresser(s, s.players.find((p) => p.playerId === ball.carrierId)!)?.target
+      : undefined;
   const loose = !ball.carrierId;
+  const chasers = s.autoPlay && loose ? looseBallChasers(s) : undefined;
+  ball.chaserIds = chasers && chasers.size ? [...chasers.keys()] : undefined;
   for (const ps of s.players) {
+    const chase = chasers?.get(ps.playerId);
     if (ps.reactionTimer <= 0) {
       ps.target = targetFor(s, ps, cache);
       ps.slotLabel = currentSlot(s, ps).label;
       // Fase 6: o destinatário do passe vai ao encontro da bola
       if (loose && ps.playerId === ball.intendedReceiverId) ps.target = { ...ball.pos };
+      if (s.autoPlay && ps.playerId === ball.carrierId && !ps.isGoalkeeper && !ball.kickoff) ps.target = carryTarget(s, ps); // goleiro não conduz (PROVISÓRIO)
     }
-    const involved = ps.playerId === ball.carrierId || (loose && ps.playerId === ball.intendedReceiverId);
+    // quem vai buscar a bola livre não espera o tempo de reação da transição (já está reagindo à bola)
+    if (chase) ps.target = chase;
+    const pressing = !!presserTarget && ps.playerId === ball.presserId;
+    if (pressing) ps.target = presserTarget!;
+    const involved = ps.playerId === ball.carrierId || (loose && ps.playerId === ball.intendedReceiverId) || !!chase || pressing;
     const pl = getPlayer(s, ps.playerId);
     movePlayer(ps, pl, dt, involved, ps.playerId === ball.carrierId ? carrySpeedFactorOf(pl) : 1);
+  }
+  if (ball.kickoff && ball.carrierId) {
+    const kicker = s.players.find((p) => p.playerId === ball.carrierId)!;
+    keepOutOfCenterCircle(s, kicker.side);
   }
   s.timeSeconds += dt;
   const got = advanceBall(s, dt);
@@ -296,6 +388,7 @@ export function step(state: MatchState, dtSeconds: number): MatchState {
         s.possession = 'away';
         placeAtTargets(s); // troca de lado: posições de saída do 2º tempo
         s.ball = { pos: { x: PITCH_LENGTH / 2, y: PITCH_WIDTH / 2 }, vel: { x: 0, y: 0 }, z: 0 };
+        if (s.autoPlay) kickoffBall(s, 'away');
         s.events.push({ t: s.timeSeconds, type: 'kickoff', side: 'away', text: 'Início do 2º tempo' });
       } else {
         s.finished = true;

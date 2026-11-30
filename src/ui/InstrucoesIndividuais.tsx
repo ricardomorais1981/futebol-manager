@@ -1,7 +1,8 @@
 // Fase 4, itens 123–124: instruções individuais com e sem posse (Doc. Mestre 5.5).
 // Chave presente = instrução ativada (intensidade 0–10); ausente = não ativada.
 // Só jogadores de linha dos 11 (instruções do goleiro pendentes no documento).
-// Ainda não há alteração em jogo no motor: aplicar recria a partida (validateTeamSetup).
+// Alteração em jogo (item 145): "Aplicar na partida" muda os jogadores alterados com
+// setPlayerIndividualInstructions (tempo de reação do motor), sem reiniciar.
 import { useState } from 'react';
 import { INDIVIDUAL_INSTRUCTION_LABELS_PT, INDIVIDUAL_WITH_BALL_KEYS, INDIVIDUAL_WITHOUT_BALL_KEYS, FORMATIONS } from '../game-engine/index';
 import type { IndividualInstructions, TeamSetup } from '../game-engine/types';
@@ -23,7 +24,16 @@ export function definirIndividual(s: TeamSetup, playerId: string, grupo: Grupo, 
   return { ...s, individualInstructions: todas };
 }
 
-export function InstrucoesIndividuais({ esc, lado, aoAplicar }: { esc: Esc; lado: 0 | 1; aoAplicar: () => void }) {
+/** sem nenhuma instrução ativada → undefined (o motor remove o jogador do mapa); grupos vazios saem */
+export function normalizarIndividual(ins: IndividualInstructions | undefined): IndividualInstructions | undefined {
+  if (!ins) return undefined;
+  const out: IndividualInstructions = {};
+  if (Object.keys(ins.withBall ?? {}).length) out.withBall = ins.withBall;
+  if (Object.keys(ins.withoutBall ?? {}).length) out.withoutBall = ins.withoutBall;
+  return out.withBall || out.withoutBall ? out : undefined;
+}
+
+export function InstrucoesIndividuais({ esc, ind, lado, aoAplicar, aoAlterarEmJogo }: { esc: Esc; ind?: NonNullable<FontePartida['individuais']>; lado: 0 | 1; aoAplicar: () => void; aoAlterarEmJogo?: () => void }) {
   const clube = esc.clubes()[lado];
   const [setup, setSetup] = useState<TeamSetup>(() => esc.setups()[lado]);
   const linha = FORMATIONS[setup.formationWithBall].slots.filter((sl) => sl.role !== 'GK').map((sl) => ({ id: setup.slotsWithBall[sl.index]!, label: sl.label }));
@@ -36,6 +46,21 @@ export function InstrucoesIndividuais({ esc, lado, aoAplicar }: { esc: Esc; lado
     const erros = esc.aplicar(lado, { ...esc.setups()[lado], individualInstructions: setup.individualInstructions ?? {} });
     setMsg(erros.length ? { ok: false, texto: erros.join('; ') } : { ok: true, texto: t('escalacaoAplicada') });
     if (!erros.length) aoAplicar();
+  };
+  const aplicarEmJogo = () => {
+    if (!ind) return;
+    // aplica todos os jogadores cujo rascunho difere do que está na partida (não só o selecionado)
+    const naPartida = esc.setups()[lado].individualInstructions ?? {};
+    const erros: string[] = [];
+    let n = 0;
+    for (const { id } of linha) {
+      const rasc = normalizarIndividual((setup.individualInstructions ?? {})[id]);
+      if (JSON.stringify(rasc ?? null) === JSON.stringify(normalizarIndividual(naPartida[id]) ?? null)) continue;
+      erros.push(...ind.aplicar(lado, id, rasc));
+      n++;
+    }
+    setMsg(erros.length ? { ok: false, texto: erros.join('; ') } : { ok: true, texto: `${t('individualAplicada')} (${n})` });
+    if (!erros.length) aoAlterarEmJogo?.();
   };
   const nome = (id: string) => clube.squad.find((p) => p.id === id);
   const bloco = (grupo: Grupo, chaves: readonly string[], titulo: string) => {
@@ -64,16 +89,18 @@ export function InstrucoesIndividuais({ esc, lado, aoAplicar }: { esc: Esc; lado
       <div className="esc-topo">
         <span className="rotulo">{t('instrucoesIndividuais')}:</span>
         <select data-testid="ind-jogador" value={jogadorId} onChange={(e: { target: { value: string } }) => setJogadorId(e.target.value)}>
-          {linha.map((l) => <option key={l.id} value={l.id}>{l.label} · {nome(l.id)?.shirtNumber} {nome(l.id)?.name}</option>)}
+          {linha.map((l) => <option key={l.id} value={l.id}>{l.label} · {nome(l.id)?.shirtNumber} {nome(l.id)?.name}{normalizarIndividual((setup.individualInstructions ?? {})[l.id]) ? ' ★' : ''}</option>)}
         </select>
-        <button className="aplicar" data-testid="ind-aplicar" onClick={aplicar}>{t('aplicarEscalacao')}</button>
+        {ind
+          ? <button className="aplicar" data-testid="ind-aplicar-jogo" onClick={aplicarEmJogo}>{t('aplicarIndividualJogo')}</button>
+          : <button className="aplicar" data-testid="ind-aplicar" onClick={aplicar}>{t('aplicarEscalacao')}</button>}
         {msg && <span className={msg.ok ? 'ok' : 'erro'} data-testid={msg.ok ? 'ind-ok' : 'ind-erros'}>{msg.texto}</span>}
       </div>
       <div className="tat-colunas">
         {bloco('withBall', INDIVIDUAL_WITH_BALL_KEYS, t('comPosseInd'))}
         {bloco('withoutBall', INDIVIDUAL_WITHOUT_BALL_KEYS, t('semPosseInd'))}
       </div>
-      <p className="nota">{t('notaIndividuais')}</p>
+      <p className="nota">{t(ind ? 'notaIndividuaisJogo' : 'notaIndividuais')}</p>
     </div>
   );
 }

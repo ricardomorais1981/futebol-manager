@@ -23,11 +23,17 @@ export interface PartidaView {
   posse?: 0 | 1 | null;
   periodo?: 'primeiro' | 'intervalo' | 'segundo' | 'fim';
   /** eventos do motor (texto já em português), do mais antigo ao mais recente */
-  eventos?: { segundos: number; texto: string }[];
+  eventos?: { segundos: number; texto: string; tipo?: string; lado?: 0 | 1 }[];
   /** segundos de jogo com a posse de cada lado (contados pela interface; TODO: vir do motor na Fase 9, item 142) */
   posseSegundos?: [number, number];
   /** id do jogador com a bola dominada (Fase 6), se houver */
   portadorId?: string;
+  /** destinatário do passe em curso (Fase 6; bola livre a caminho dele), se houver */
+  destinatarioId?: string;
+  /** adversário que pressiona o portador (Fase 6, autoPlay), se houver */
+  pressionadorId?: string;
+  /** partida jogando sozinha (autoPlay) */
+  automatico?: boolean;
 }
 
 /** percentual de posse [casa, fora] arredondado; null sem tempo de posse */
@@ -62,4 +68,23 @@ export function luminancia(hex: string): number {
 /** preto ou branco, o que for mais legível sobre o fundo */
 export function corContraste(fundo: string): string {
   return luminancia(fundo) > 0.5 ? '#111111' : '#ffffff';
+}
+
+/** um evento é "recente" (destacado no painel) até 3 s de jogo depois de acontecer — só visual */
+export const DESTAQUE_EVENTO_S = 3;
+export function eventoRecente(evSegundos: number, agora: number): boolean {
+  return agora - evSegundos >= 0 && agora - evSegundos < DESTAQUE_EVENTO_S;
+}
+
+/** destaque do gol no placar: segundos de jogo (só visual) */
+export const DESTAQUE_GOL_S = 5;
+/** lado (0 casa, 1 fora) do gol mais recente se aconteceu há menos de DESTAQUE_GOL_S; senão null */
+export function golRecente(p: PartidaView): 0 | 1 | null {
+  const evs = p.eventos ?? [];
+  for (let i = evs.length - 1; i >= 0; i--) {
+    const e = evs[i]!;
+    if (p.segundos - e.segundos >= DESTAQUE_GOL_S) return null;
+    if (e.tipo === 'goal' && e.lado !== undefined && e.segundos <= p.segundos) return e.lado;
+  }
+  return null;
 }

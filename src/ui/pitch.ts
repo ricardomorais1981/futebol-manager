@@ -92,6 +92,18 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
   const Y = (m: number) => e.oy + m * e.px;
   const raio = Math.max(7, 1.3 * e.px);
 
+  // trajetória do passe em curso (Fase 6): linha tracejada da bola ao destinatário (só visual)
+  const dest = trajetoriaPasse(p);
+  if (dest) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,225,77,0.85)';
+    ctx.lineWidth = Math.max(1.5, raio * 0.2);
+    ctx.setLineDash([raio * 0.6, raio * 0.45]);
+    linha(ctx, X(p.bola.x), Y(p.bola.y), X(dest.x), Y(dest.y));
+    ctx.beginPath(); ctx.arc(X(dest.x), Y(dest.y), raio * 1.45, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
   for (const j of p.jogadores) {
     const clube = p.clubes[j.lado];
     const cor = j.goleiro && clube.goleiro ? clube.goleiro : clube.cores.camisa;
@@ -114,6 +126,15 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
       ctx.save();
       ctx.strokeStyle = '#ffe14d';
       ctx.lineWidth = Math.max(2, raio * 0.3);
+      ctx.beginPath(); ctx.arc(X(j.x), Y(j.y), raio * 1.45, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+    // quem pressiona o portador (Fase 6, autoPlay): anel tracejado laranja
+    if (p.pressionadorId && j.id === p.pressionadorId) {
+      ctx.save();
+      ctx.strokeStyle = '#ff8a3d';
+      ctx.lineWidth = Math.max(1.5, raio * 0.22);
+      ctx.setLineDash([raio * 0.4, raio * 0.3]);
       ctx.beginPath(); ctx.arc(X(j.x), Y(j.y), raio * 1.45, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
@@ -177,4 +198,11 @@ export function posicaoBolaDesenho(p: PartidaView, distMin: number): { x: number
   if (d >= distMin) return p.bola;
   const ux = d > 1e-6 ? dx / d : 1, uy = d > 1e-6 ? dy / d : 0;
   return { x: j.x + ux * distMin, y: j.y + uy * distMin };
+}
+
+/** destino desenhado do passe em curso: posição do destinatário, se houver e a bola estiver livre */
+export function trajetoriaPasse(p: PartidaView): { x: number; y: number } | null {
+  if (!p.destinatarioId || p.portadorId) return null;
+  const j = p.jogadores.find((q) => q.id === p.destinatarioId);
+  return j ? { x: j.x, y: j.y } : null;
 }

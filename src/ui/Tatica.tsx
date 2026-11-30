@@ -41,7 +41,7 @@ function Coluna({ titulo, chaves, grupos, valores, mudar, prefixo }: {
   );
 }
 
-export function Tatica({ tat, nomes, aoAplicar, esc }: { tat: Tat; nomes: [string, string]; aoAplicar: () => void; esc?: NonNullable<FontePartida['escalacao']> }) {
+export function Tatica({ tat, nomes, aoAplicar, esc, ind, aoAlterarEmJogo }: { tat: Tat; nomes: [string, string]; aoAplicar: () => void; esc?: NonNullable<FontePartida['escalacao']>; ind?: NonNullable<FontePartida['individuais']>; aoAlterarEmJogo?: () => void }) {
   const [lado, setLado] = useState<0 | 1>(0);
   const [rascunhos, setRascunhos] = useState<[CollectiveInstructions, CollectiveInstructions]>(() => [tat.ler(0), tat.ler(1)]);
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
@@ -71,7 +71,7 @@ export function Tatica({ tat, nomes, aoAplicar, esc }: { tat: Tat; nomes: [strin
         <Coluna titulo={t('semPosse')} chaves={WITHOUT_BALL_INSTRUCTION_KEYS} grupos={GRUPOS_SEM} valores={ins.withoutBall} mudar={mudar('withoutBall')} prefixo="tat-sem" />
       </div>
       <p className="nota">{t('notaTatica')}</p>
-      {esc && <div key={lado}><InstrucoesIndividuais esc={esc} lado={lado} aoAplicar={aoAplicar} /></div>}
+      {esc && <div key={lado}><InstrucoesIndividuais esc={esc} ind={ind} lado={lado} aoAplicar={aoAplicar} aoAlterarEmJogo={aoAlterarEmJogo} /></div>}
     </div>
   );
 }

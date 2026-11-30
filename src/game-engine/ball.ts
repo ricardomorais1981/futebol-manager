@@ -88,7 +88,7 @@ export function applyShortPass(s: MatchState, fromId: string, toId: string): voi
 
 /** Coloca a bola dominada com um jogador (ex.: saída de bola). Altera `s`. */
 export function attachBall(s: MatchState, ps: PlayerMatchState): void {
-  s.ball = { pos: { ...ps.pos }, vel: { ...ps.vel }, z: 0, carrierId: ps.playerId };
+  s.ball = { pos: { ...ps.pos }, vel: { ...ps.vel }, z: 0, carrierId: ps.playerId, carrierSince: s.timeSeconds };
 }
 
 /**
@@ -135,8 +135,14 @@ export function advanceBall(s: MatchState, dt: number): PlayerMatchState | undef
     }
   }
   if (best) {
+    const passer = b.intendedReceiverId && b.passerId ? s.players.find((p) => p.playerId === b.passerId) : undefined;
     attachBall(s, best);
-    s.events.push({ t: s.timeSeconds, type: 'reception', side: best.side, text: `Domínio: ${s.roster[best.playerId]!.name}` });
+    if (passer && passer.side !== best.side) {
+      // passe em curso dominado por adversário
+      s.events.push({ t: s.timeSeconds, type: 'interception', side: best.side, text: `Interceptação: ${s.roster[best.playerId]!.name}` });
+    } else {
+      s.events.push({ t: s.timeSeconds, type: 'reception', side: best.side, text: `Domínio: ${s.roster[best.playerId]!.name}` });
+    }
   }
   return best;
 }

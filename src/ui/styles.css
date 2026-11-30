@@ -105,3 +105,20 @@ html, body { margin: 0; height: 100%; background: #14181d; color: #e8ecef; font-
 .tat-linha.desativada .rot { color: #6c7883; }
 .individuais h4 { margin: 2px 0 6px; font-size: 13px; color: #c9d3db; }
 .individuais select { background: #0e1216; color: #e8ecef; border: 1px solid #3a4652; border-radius: 4px; padding: 3px 6px; font-size: 13px; }
+/* eventos: cor do time, destaque dos recentes (3 s de jogo) e início/intervalo/fim em itálico (gol: TODO quando o motor tiver o evento) */
+.eventos li { display: flex; align-items: baseline; gap: 4px; padding: 1px 4px; border-radius: 4px; transition: background 0.4s; }
+.eventos li .cor { display: inline-block; width: 8px; height: 8px; border-radius: 2px; border: 1px solid #0006; flex: none; }
+.eventos li.recente { background: #3a4a24; color: #fff; }
+.eventos li.ev-kickoff, .eventos li.ev-halfTime, .eventos li.ev-fullTime { color: #c9d3db; font-style: italic; }
+.eventos li.ev-tackle, .eventos li.ev-interception { color: #ffb27a; }
+/* painel de energia: quem está com a bola (amarelo) e quem pressiona (laranja) */
+.painel-time li.com-bola { background: #3a3a1c; border-radius: 4px; }
+.painel-time li.pressionando { background: #3a2a1c; border-radius: 4px; }
+.painel-time .marca-bola { color: #ffe14d; font-size: 10px; }
+/* Fase 7: finalizações, defesas e gols */
+.eventos li.ev-goal { font-weight: 700; color: #ffe14d; }
+.eventos li.ev-shot { color: #9fd3ff; }
+.eventos li.ev-save { color: #c9b6ff; }
+.placar .gols.gol-recente { color: #ffe14d; }
+.placar .gols { position: relative; }
+.placar .aviso-gol { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 6px); z-index: 2; background: #1f262e; font-weight: 800; color: #ffe14d; border: 2px solid; border-radius: 6px; padding: 2px 8px; font-size: 14px; white-space: nowrap; }
