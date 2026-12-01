@@ -13,3 +13,4 @@ Escreva aqui as respostas às perguntas listadas em docs/STATUS.md. O agente MOT
 1. **Valor padrão das instruções coletivas:** todas em 5 (neutro — o time joga como a formação foi desenhada) quando o treinador não mexe. DEFINIDO.
 2. **Altura do bloco, Altura da linha defensiva e Altura do meio-campo:** calcular em percentual do tamanho do campo. Cada ponto acima ou abaixo de 5 desloca a linha 10% do comprimento do campo (≈ 10,5 m num campo de 105 m) a partir da posição desenhada pela formação; em 0 ou 10 o deslocamento é de 50% (metade do campo). DEFINIDO.
    **Compactação:** igual às alturas, a partir do 5 — cada ponto acima de 5 aproxima as linhas 10% (da distância desenhada pela formação) e cada ponto abaixo de 5 afasta 10%; no 5 fica como a formação. DEFINIDO.
+3. **Adequação à Função — atributos técnicos:** entram, com pesos técnico 20%, físico 40%, mental 40% (mais a experiência na função). DEFINIDO. (A perda de 15% sem experiência continua PROVISÓRIA.)
