@@ -28,3 +28,4 @@ Escreva aqui as respostas às perguntas listadas em docs/STATUS.md. O agente MOT
 10. **Estatísticas da partida na tela:** posse de bola; finalizações (total e no gol); passes (certos/errados e % de acerto); desarmes e interceptações; escanteios, faltas e cartões (quando o motor tiver a Fase 9); e **oportunidades criadas** = lances que geraram a chance de um chute direto, mesmo que o jogador não tenha chutado. DEFINIDO. (MOTOR: contar no estado da partida; VISUAL: exibir.)
 11. **Mudar a tática durante a partida:** só com o jogo pausado (como hoje: abrir a aba Tática pausa). DEFINIDO.
    **Substituições:** sim — até 5 trocas, em no máximo 3 paradas (mais o intervalo), como a regra atual do futebol. DEFINIDO.
+12. **Velocidades de simulação:** 4x, 8x e 16x (tirar 1x e 2x). DEFINIDO.
