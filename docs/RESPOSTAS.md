@@ -18,3 +18,4 @@ Escreva aqui as respostas às perguntas listadas em docs/STATUS.md. O agente MOT
 5. **Quantos pressionam o portador adversário:** depende da instrução de Intensidade da pressão — 0–3: nenhum ou 1; 4–7: até 2; 8–10: até 3. DEFINIDO (limites de faixa podem ser calibrados).
    **Bola livre (nova instrução tática do time):** criar na Tática uma opção "Bola livre" em que o treinador escolhe quantos jogadores vão buscar a bola (1, ou o número que ele definir); os demais defendem/marcam os outros jogadores no campo. Quem vai é sempre o(s) mais perto(s) da bola. DEFINIDO (padrão provisório: 1).
    **Recuperação no intervalo:** sim, conforme o atributo Capacidade de recuperação (faixa provisória: de 10 a 30 pontos de energia). DEFINIDO (faixa PROVISÓRIA).
+6. **Passe curto × passe longo × lançamento:** pela distância — passe curto até 20 m; passe longo acima de 20 m; lançamento = passe longo pelo alto. DEFINIDO.
