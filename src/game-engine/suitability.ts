@@ -10,11 +10,11 @@
  * PROVISÓRIO (fácil de calibrar em SUITABILITY_PARAMS):
  * - "função" = setor da posição estrutural (GK/DF/MF/FW) até haver lista de funções;
  * - quais atributos entram em cada função/contexto e seus pesos;
- * - os atributos técnicos também entram (o Doc. Mestre diz "deriva dos atributos"),
- *   com peso próprio — ver pergunta ao Ricardo em STATUS.md;
+ * - (DEFINIDO 30/11, resp. 3: técnicos entram; pesos técnico 20% / físico 40% / mental 40%);
  * - quanto a experiência pesa.
  */
 import type { MentalKey, PhysicalKey, Player, SlotRole, TechnicalKey } from './types';
+import { positionExperienceOf, type DetailedPosition } from './positions';
 
 interface RoleProfile {
   technical: TechnicalKey[];
@@ -44,9 +44,10 @@ export const ROLE_PROFILES: Record<SlotRole, { withBall: RoleProfile; withoutBal
 
 export const SUITABILITY_PARAMS = {
   /** pesos dos grupos de atributos na parte (b); somam 1 */
-  technicalWeight: 0.4,
-  physicalWeight: 0.3,
-  mentalWeight: 0.3,
+  /** DEFINIDO (Ricardo, 30/11, resp. 3): técnico 20%, físico 40%, mental 40% (+ experiência na função) */
+  technicalWeight: 0.2,
+  physicalWeight: 0.4,
+  mentalWeight: 0.4,
   /** peso do contexto com posse (o restante é sem posse) quando o contexto não é informado */
   withBallShare: 0.5,
   /**
@@ -75,8 +76,10 @@ export function roleExperienceOf(p: Player, role: SlotRole): number {
 /**
  * Adequação à Função, 1–100.
  * `context`: 'withBall' | 'withoutBall' | undefined (média ponderada dos dois).
+ * `position` (opcional, resp. 4): posição detalhada do slot (detailedPositionOfSlot) — a experiência
+ * passa a ser a dessa posição. Os perfis de atributos continuam por setor (TODO: perfil por posição).
  */
-export function computeRoleSuitability(p: Player, role: SlotRole, context?: 'withBall' | 'withoutBall'): number {
+export function computeRoleSuitability(p: Player, role: SlotRole, context?: 'withBall' | 'withoutBall', position?: DetailedPosition): number {
   const P = SUITABILITY_PARAMS;
   const prof = ROLE_PROFILES[role];
   const attrScore =
@@ -85,7 +88,8 @@ export function computeRoleSuitability(p: Player, role: SlotRole, context?: 'wit
       : context === 'withoutBall'
         ? profileScore(p, prof.withoutBall)
         : profileScore(p, prof.withBall) * P.withBallShare + profileScore(p, prof.withoutBall) * (1 - P.withBallShare);
-  const exp = roleExperienceOf(p, role) / 100;
+  // resp. 4 (30/11): com a posição detalhada, a experiência é a da posição (fallback: setor)
+  const exp = (position ? positionExperienceOf(p, position) : roleExperienceOf(p, role)) / 100;
   const factor = 1 - P.noExperiencePenalty * (1 - exp);
   return Math.max(1, Math.min(100, Math.round(attrScore * factor)));
 }

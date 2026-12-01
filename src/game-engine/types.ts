@@ -88,6 +88,24 @@ export type TechnicalKey = (typeof TECHNICAL_KEYS)[number];
 export type PhysicalKey = (typeof PHYSICAL_KEYS)[number];
 export type MentalKey = (typeof MENTAL_KEYS)[number];
 
+/**
+ * Atributos específicos do goleiro (resp. 8, 30/11/2026), 1–100. O goleiro mantém os físicos e
+ * mentais gerais; os técnicos de linha são substituídos por estes. Altura = Player.anthropometrics.heightCm;
+ * Envergadura = Player.wingspanCm.
+ */
+export const GOALKEEPER_KEYS = [
+  'reflexes', // Reflexos
+  'elasticity', // Elasticidade
+  'gkPositioning', // Posicionamento (do goleiro)
+  'oneOnOnes', // Saída do gol (fechar o ângulo / um contra um)
+  'aerialReach', // Jogo aéreo (saída em cruzamentos)
+  'handling', // Segurança (segurar sem dar rebote)
+  'distribution', // Reposição (mãos / tiro de meta)
+  'footwork', // Jogo com os pés
+] as const;
+export type GoalkeeperKey = (typeof GOALKEEPER_KEYS)[number];
+export type GoalkeeperAttributes = Record<GoalkeeperKey, number>;
+
 export type TechnicalAttributes = Record<TechnicalKey, number>;
 export type PhysicalAttributes = Record<PhysicalKey, number>;
 export type MentalAttributes = Record<MentalKey, number>;
@@ -124,6 +142,16 @@ export interface Player {
    * (TODO Fase 9: crescimento). Ausente = nenhuma experiência registrada.
    */
   roleExperience?: Partial<Record<SlotRole, number>>;
+  /** Resp. 8 (30/11): atributos específicos de goleiro (só goleiros; opcional para compatibilidade). */
+  goalkeeping?: GoalkeeperAttributes;
+  /** Resp. 8: Envergadura (cm). Opcional; ausente = anthropometrics.heightCm (PROVISÓRIO). */
+  wingspanCm?: number;
+  /**
+   * Resp. 4 (30/11): experiência (0–100) por posição detalhada da lista enxuta
+   * ('GK','RB','LB','CB','DM','CM','AM','RW','LW','ST' — ver positions.ts). Opcional;
+   * ausente = usa roleExperience do setor.
+   */
+  positionExperience?: Partial<Record<'GK' | 'RB' | 'LB' | 'CB' | 'DM' | 'CM' | 'AM' | 'RW' | 'LW' | 'ST', number>>;
 }
 
 export interface ClubColors {
@@ -190,6 +218,12 @@ export interface TeamSetup {
   formationWithoutBall: FormationId;
   slotsWithBall: string[]; // 11 playerIds
   slotsWithoutBall: string[]; // mesmos 11 playerIds, possivelmente em outra ordem
+  /**
+   * Instrução coletiva "Bola livre" (resp. 5, 30/11): quantos jogadores de linha vão buscar a
+   * bola livre (os mais próximos); os demais mantêm posição/marcação. Inteiro 1–10.
+   * Ausente = LOOSE_BALL_CHASERS_DEFAULT (1, PROVISÓRIO). Rótulo PT: LOOSE_BALL_CHASERS_LABEL_PT.
+   */
+  looseBallChasers?: number;
 }
 
 // ---------------------------------------------------------------- instruções coletivas (5.2–5.4)
@@ -369,11 +403,15 @@ export interface BallState {
   kickoff?: boolean;
   /** Fase 6: adversário (1, PROVISÓRIO) que pressiona o portador com autoPlay. */
   presserId?: string;
+  /** Resp. 5 (30/11): todos os pressionadores do portador (o 1º = presserId). Ausente = nenhum. */
+  presserIds?: string[];
+  /** interno: marca da última "oportunidade criada" contada (estatística). */
+  opportunityKey?: string;
   /** Fase 6: jogadores (1 por time, PROVISÓRIO) que vão buscar a bola livre. Ausente/vazio = ninguém (ou bola dominada). */
   chaserIds?: string[];
 }
 
-export type MatchEventType = 'kickoff' | 'possessionChange' | 'halfTime' | 'fullTime' | 'pass' | 'reception' | 'tackle' | 'interception' | 'shot' | 'goal' | 'save';
+export type MatchEventType = 'kickoff' | 'possessionChange' | 'halfTime' | 'fullTime' | 'pass' | 'reception' | 'tackle' | 'interception' | 'shot' | 'goal' | 'save' | 'substitution';
 
 export interface MatchEvent {
   t: number; // segundos de jogo
@@ -420,6 +458,33 @@ export interface MatchState {
   rngState: number;
   /** Fase 6: cópia de MatchConfig.autoPlay (ausente = false). Pode ser trocado com `setAutoPlay`. */
   autoPlay?: boolean;
+  /** Resp. 10 (30/11): estatísticas da partida por time (criadas por createMatch). */
+  stats?: { home: TeamMatchStats; away: TeamMatchStats };
+  /** Substituições feitas (contador informativo; o limite 5/3 paradas é controlado pela interface). */
+  substitutions?: { home: number; away: number };
+  /** playerIds que saíram por substituição (não podem voltar). */
+  substitutedOut?: string[];
+}
+
+/** Estatísticas de um time na partida (resp. 10, 30/11). */
+export interface TeamMatchStats {
+  /** segundos com a posse (posse null não conta para ninguém) */
+  possessionSeconds: number;
+  /** posse em % (0–100) do tempo com dono; 50/50 no início */
+  possessionPct: number;
+  shots: number;
+  shotsOnTarget: number;
+  passesCompleted: number;
+  passesFailed: number;
+  tackles: number;
+  interceptions: number;
+  /** oportunidades criadas: posses em que o portador tinha chance de chute direto avaliada (mesmo sem chutar) */
+  chancesCreated: number;
+  /** Fase 9 (ainda 0) */
+  corners: number;
+  fouls: number;
+  yellowCards: number;
+  redCards: number;
 }
 
 // ---------------------------------------------------------------- API

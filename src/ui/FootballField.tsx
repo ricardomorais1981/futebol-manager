@@ -4,11 +4,13 @@ import { PROPORCAO, calcularEscala, desenharCampo, desenharPartida } from './pit
 import type { PartidaView } from './viewModel';
 import { t } from './i18n';
 
-export function FootballField({ partida }: { partida: PartidaView | null }) {
+export function FootballField({ partida, analise = true }: { partida: PartidaView | null; analise?: boolean }) {
   const caixaRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const partidaRef = useRef<PartidaView | null>(partida);
   partidaRef.current = partida;
+  const analiseRef = useRef(analise);
+  analiseRef.current = analise;
 
   const desenhar = () => {
     const canvas = canvasRef.current;
@@ -20,7 +22,7 @@ export function FootballField({ partida }: { partida: PartidaView | null }) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const e = calcularEscala(w, h);
     desenharCampo(ctx, w, h, e);
-    if (partidaRef.current) desenharPartida(ctx, partidaRef.current, e);
+    if (partidaRef.current) desenharPartida(ctx, partidaRef.current, e, analiseRef.current);
   };
 
   // redimensionamento mantendo proporção
@@ -46,7 +48,7 @@ export function FootballField({ partida }: { partida: PartidaView | null }) {
     return () => { ro.disconnect(); window.removeEventListener('resize', ajustar); };
   }, []);
 
-  useEffect(() => { desenhar(); }, [partida]);
+  useEffect(() => { desenhar(); }, [partida, analise]);
 
   // dica ao passar o mouse sobre um jogador (nome, posição, energia)
   const [dica, setDica] = useState<{ x: number; y: number; id: string } | null>(null);

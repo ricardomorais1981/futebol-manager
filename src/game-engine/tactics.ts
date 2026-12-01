@@ -50,15 +50,24 @@ export const TACTICS_PARAMS = {
   /** 34 / 43 Apoio ofensivo (meio / defesa): metros que a linha avança por ponto acima de 5 */
   midOffensiveSupportPerPoint: 2,
   defOffensiveSupportPerPoint: 1.5,
-  /** 54 Altura do bloco: metros que todo o bloco (linha) sobe por ponto acima de 5 */
-  blockHeightPerPoint: 2.5,
-  /** 58 / 60 Altura do meio-campo / da linha defensiva: metros por ponto acima de 5 */
-  midfieldHeightPerPoint: 1.5,
-  defensiveLineHeightPerPoint: 1.5,
+  /**
+   * 54 Altura do bloco: metros que todo o bloco sobe por ponto acima de 5 (desce abaixo de 5).
+   * DEFINIDO (Ricardo, 30/11, resp. 2): 10% do comprimento do campo por ponto (≈ 10,5 m);
+   * em 0 ou 10 = 50% (metade do campo). Limitado pelos clamps abaixo.
+   */
+  blockHeightPerPoint: 0.1 * PITCH_LENGTH,
+  /** 58 / 60 Altura do meio-campo / da linha defensiva: DEFINIDO (resp. 2) — 10% do comprimento por ponto */
+  midfieldHeightPerPoint: 0.1 * PITCH_LENGTH,
+  defensiveLineHeightPerPoint: 0.1 * PITCH_LENGTH,
   /** Amplitude (25, 44, 62): fração da largura da linha por ponto acima de 5 */
   widthFactorPerPoint: 0.08,
-  /** 35 / 56 Compactação: fração de redução das distâncias por ponto acima de 5 */
-  compactnessPerPoint: 0.06,
+  /**
+   * 35 / 56 Compactação: fração de redução das distâncias por ponto acima de 5 (abaixo de 5 afasta).
+   * DEFINIDO (Ricardo, 30/11, resp. 2): 10% da distância desenhada pela formação por ponto.
+   * Sem posse (56): aproxima as LINHAS (eixo x) e também a largura (y) — aplicar também em y
+   * é PROVISÓRIO (pergunta aberta). Com posse (35): só a largura dos meio-campistas (PROVISÓRIO).
+   */
+  compactnessPerPoint: 0.1,
   /** limites das posições-alvo dos jogadores de linha (m, referencial de quem ataca para +x) */
   minX: 8,
   maxX: PITCH_LENGTH - 8,

@@ -13,10 +13,10 @@
  * Ainda não usam as instruções coletivas (circulação, verticalidade…) — TODO.
  */
 import { BALL_PARAMS, applyShortPass, attachBall } from './ball';
-import { SHOOTING_PARAMS, chanceQuality, goalkeeperCoverage, finisherRating, geometricInputs, goalProbability, goalkeeperRating } from './shooting';
+import { SHOOTING_PARAMS, goalkeeperReachOf, chanceQuality, goalkeeperCoverage, finisherRating, geometricInputs, goalProbability, goalkeeperRating } from './shooting';
 import { maxSpeedOf } from './movement';
 import { createRng, nextFloat, nextGaussian } from './rng';
-import { PITCH_LENGTH, PITCH_WIDTH, type MatchState, type Player, type PlayerMatchState, type Side, type Vec2, type WithBallInstructionKey, type WithoutBallInstructionKey } from './types';
+import { PITCH_LENGTH, PITCH_WIDTH, type TeamSetup, type MatchState, type Player, type PlayerMatchState, type Side, type Vec2, type WithBallInstructionKey, type WithoutBallInstructionKey } from './types';
 
 export const DECISION_PARAMS = {
   /** tempo (s) com a bola antes de decidir, para Tomada de decisão 1 e 100 */
@@ -46,8 +46,12 @@ export const DECISION_PARAMS = {
   passReadSecondsMin: 0.2,
   /** pressão: só pressiona se o adversário mais rápido estiver a até esta distância (m) do portador */
   pressMaxDistance: 15,
-  /** pressão: abaixo desta energia o jogador deixa de pressionar (PROVISÓRIO; pergunta ao Ricardo) */
-  pressMinEnergy: 35,
+  /**
+   * Cansaço e pressão (resp. 7, 30/11): o corte "energia < 35 não pressiona" foi REMOVIDO.
+   * O pressionador cansado fica mais lento (já pela energia em maxSpeedOf) e tem menos chance
+   * de desarme: chance × (k + (1 − k)·energia/100). k PROVISÓRIO.
+   */
+  tackleFatigueMinFactor: 0.5,
   /** desarme: alcance (m) */
   tackleRange: 1.6,
   /** desarme: tentativas por segundo quando em alcance */
@@ -61,8 +65,21 @@ export const DECISION_PARAMS = {
   tackleLooseSpeed: 3,
   /** finalização (Fase 7, PROVISÓRIO): só considera chutar até esta distância (m) do centro do gol */
   shootMaxDistance: 25,
-  /** finalização: chuta se a P_gol esperada (sem I) for ao menos isto (%) */
-  shootMinProbability: 10,
+  /**
+   * Decisão de chutar (resp. 9 + B + C, 30/11): capacidade técnica = Finalização até esta
+   * distância (m) e Chute de longa distância acima dela. Limite PROVISÓRIO.
+   */
+  longShotDistance: 18,
+  /** limite da decisão no nível 5 de Frequência de finalizações (DEFINIDO: 50%) */
+  shotDecisionThresholdNeutral: 0.5,
+  /**
+   * PROVISÓRIO (pergunta ao Ricardo): "valor máximo possível" da chance de gol usada na decisão.
+   * A P_oportunidade da 7.5 raramente passa de ~20% (pênalti livre ≈ 21%, 6 m livre ≈ 46%), então
+   * média × P_op (0–1) quase nunca passaria de 0,5 e ninguém chutaria (medido: 0 chutes em 90 min).
+   * Por isso a P_op entra normalizada por esta referência (≈ chute livre e central da marca do
+   * pênalti), limitada a 1. Com 100 = fórmula literal.
+   */
+  shotDecisionPopReferencePct: 10,
   /** pressão sobre o finalizador (PR): ≤ isto (m) = pressão direta (2); ≤ shootNearDistance = próximo (1) */
   shootDirectPressure: 2,
   shootNearDistance: 5,
@@ -81,8 +98,14 @@ export const DECISION_INSTRUCTION_PARAMS = {
   circulationPerLevel: 0.06,
   /** Verticalidade do ataque (29): peso da progressão × (1 + k·(nível−5)) */
   verticalityPerLevel: 0.12,
-  /** Frequência de finalizações (33): limiar de P_gol − k p.p.·(nível−5) */
-  shotFrequencyPerLevel: 1,
+  /** Frequência de finalizações (33): limite da decisão − k·(nível−5). DEFINIDO (resp. C): 10% por ponto (0 → 1, 10 → 0) */
+  shotFrequencyPerLevel: 0.1,
+  /**
+   * Intensidade da pressão (53/57/61 conforme o terço) → nº máximo de pressionadores
+   * (resp. 5, 30/11): 0 → 0 (escolha do MOTOR para "nenhum ou 1"), 1–3 → 1, 4–7 → até 2, 8–10 → até 3.
+   * Limites das faixas calibráveis.
+   */
+  pressersByLevel: [0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3] as readonly number[],
   /** Pressão (53 no terço defensivo do portador, 57 no meio, 61 no terço ofensivo dele): alcance × (1 + k·(nível−5)) */
   pressPerLevel: 0.12,
 } as const;
@@ -232,15 +255,24 @@ export function passReadSecondsOf(p: Player): number {
   return lerp(DECISION_PARAMS.passReadSecondsMax, DECISION_PARAMS.passReadSecondsMin, p.attributes.mental.anticipation);
 }
 
+/** Valor padrão da instrução "Bola livre" (resp. 5): 1 jogador. PROVISÓRIO. */
+export const LOOSE_BALL_CHASERS_DEFAULT = 1;
+export const LOOSE_BALL_CHASERS_MAX = 10;
+export const LOOSE_BALL_CHASERS_LABEL_PT = 'Bola livre';
+export function looseBallChasersOf(setup: TeamSetup): number {
+  const v = setup.looseBallChasers;
+  return typeof v === 'number' && Number.isInteger(v) && v >= 1 ? Math.min(LOOSE_BALL_CHASERS_MAX, v) : LOOSE_BALL_CHASERS_DEFAULT;
+}
+
 export function looseBallChasers(s: MatchState): Map<string, Vec2> {
   const res = new Map<string, Vec2>();
   const b = s.ball;
   const passerSide = b.intendedReceiverId && b.passerId ? s.players.find((p) => p.playerId === b.passerId)?.side : undefined;
   const sincePass = s.timeSeconds - (b.passTime ?? -Infinity);
   for (const side of ['home', 'away'] as const) {
-    let bestId: string | undefined;
-    let bestT = Infinity;
-    let bestPt: Vec2 = b.pos;
+    // resp. 5 (30/11): "Bola livre" — os N mais próximos (em tempo) vão buscar; destinatário do passe sempre vai
+    const n = looseBallChasersOf(side === 'home' ? s.homeSetup : s.awaySetup);
+    const cands: { id: string; prio: number; pt: Vec2 }[] = [];
     for (const ps of s.players) {
       if (ps.side !== side || ps.isGoalkeeper) continue;
       if (ps.playerId === b.passerId && s.timeSeconds - (b.passTime ?? -Infinity) < BALL_PARAMS.passerIgnoreSeconds) continue;
@@ -248,13 +280,10 @@ export function looseBallChasers(s: MatchState): Map<string, Vec2> {
       if (passerSide && ps.side !== passerSide && sincePass < passReadSecondsOf(s.roster[ps.playerId]!)) continue;
       const { point, time } = interceptPoint(s, ps);
       const prio = ps.playerId === b.intendedReceiverId ? -1 : time;
-      if (prio < bestT) {
-        bestT = prio;
-        bestId = ps.playerId;
-        bestPt = point;
-      }
+      cands.push({ id: ps.playerId, prio, pt: point });
     }
-    if (bestId) res.set(bestId, bestPt);
+    cands.sort((x, y) => x.prio - y.prio);
+    for (const c of cands.slice(0, n)) res.set(c.id, c.pt);
   }
   return res;
 }
@@ -265,21 +294,47 @@ export function looseBallChasers(s: MatchState): Map<string, Vec2> {
  * de pressão (52–63), cobertura, mais de um pressionador.
  */
 export function choosePresser(s: MatchState, carrier: PlayerMatchState): { id: string; target: Vec2 } | undefined {
-  let best: PlayerMatchState | undefined;
-  let bestT = Infinity;
-  for (const ps of s.players) {
-    if (ps.side === carrier.side || ps.isGoalkeeper || ps.energy < DECISION_PARAMS.pressMinEnergy) continue;
-    const t = dist(ps.pos, carrier.pos) / Math.max(1, maxSpeedOf(s.roster[ps.playerId]!, ps.energy));
-    if (t < bestT) {
-      bestT = t;
-      best = ps;
-    }
-  }
+  const all = choosePressers(s, carrier);
+  return all[0];
+}
+
+/** Nº máximo de pressionadores pela intensidade da pressão (resp. 5): 0 → 0, 1–3 → 1, 4–7 → 2, 8–10 → 3. */
+export function maxPressersForLevel(level: number): number {
+  const t = DECISION_INSTRUCTION_PARAMS.pressersByLevel;
+  return t[Math.max(0, Math.min(10, Math.round(level)))] ?? 1;
+}
+
+/**
+ * Pressionadores do portador (resp. 5 e 7, 30/11): até N adversários de linha, sempre os que
+ * chegam primeiro (mais próximos em tempo), N pela Intensidade da pressão do terço do portador
+ * (53/57/61). Todos dentro do alcance da pressão. Cansados também pressionam (mais lentos).
+ * O primeiro fica entre o portador e o gol; os demais fecham sobre o portador.
+ */
+export function choosePressers(s: MatchState, carrier: PlayerMatchState): { id: string; target: Vec2 }[] {
+  const defSide: Side = carrier.side === 'home' ? 'away' : 'home';
   const pkey = (['pressOnDefenders', 'midPressIntensity', 'defPressIntensity'] as const)[thirdOf(s, carrier)];
-  const reach = DECISION_PARAMS.pressMaxDistance * Math.max(0, 1 + DECISION_INSTRUCTION_PARAMS.pressPerLevel * withoutBallLevel(s, best?.side ?? carrier.side, pkey));
-  if (!best || dist(best.pos, carrier.pos) > reach) return undefined;
+  const delta = withoutBallLevel(s, defSide, pkey); // nível − 5
+  const n = maxPressersForLevel(delta + 5);
+  if (n <= 0) return [];
+  const reach = DECISION_PARAMS.pressMaxDistance * Math.max(0, 1 + DECISION_INSTRUCTION_PARAMS.pressPerLevel * delta);
+  const cands: { ps: PlayerMatchState; t: number }[] = [];
+  for (const ps of s.players) {
+    if (ps.side === carrier.side || ps.isGoalkeeper) continue;
+    if (dist(ps.pos, carrier.pos) > reach) continue;
+    cands.push({ ps, t: dist(ps.pos, carrier.pos) / Math.max(1, maxSpeedOf(s.roster[ps.playerId]!, ps.energy)) });
+  }
+  cands.sort((a, b) => a.t - b.t);
   const dir = attackDirection(carrier.side, s.period);
-  return { id: best.playerId, target: { x: carrier.pos.x + dir * DECISION_PARAMS.pressStandOffMeters, y: carrier.pos.y } };
+  return cands.slice(0, n).map((c, i) => ({
+    id: c.ps.playerId,
+    target: i === 0 ? { x: carrier.pos.x + dir * DECISION_PARAMS.pressStandOffMeters, y: carrier.pos.y } : { ...carrier.pos },
+  }));
+}
+
+/** Fator de cansaço no desarme (resp. 7): k + (1 − k)·energia/100. */
+export function tackleFatigueFactor(energy: number): number {
+  const k = DECISION_PARAMS.tackleFatigueMinFactor;
+  return k + (1 - k) * Math.max(0, Math.min(100, energy)) / 100;
 }
 
 /** Chance de um desarme dar certo: Desarme do defensor × Drible do portador. PROVISÓRIO. */
@@ -299,9 +354,10 @@ export function tryTackle(s: MatchState, carrier: PlayerMatchState, presser: Pla
   const rng = createRng(s.rngState);
   const attempt = nextFloat(rng) < DECISION_PARAMS.tackleAttemptsPerSecond * dt;
   let ok = false;
-  if (attempt) ok = nextFloat(rng) < tackleChance(s.roster[presser.playerId]!, s.roster[carrier.playerId]!);
+  if (attempt) ok = nextFloat(rng) < tackleChance(s.roster[presser.playerId]!, s.roster[carrier.playerId]!) * tackleFatigueFactor(presser.energy);
   s.rngState = rng.state;
   if (!ok) return false;
+  if (s.stats) s.stats[presser.side].tackles++;
   const ang = Math.atan2(presser.pos.y - carrier.pos.y, presser.pos.x - carrier.pos.x);
   const v = DECISION_PARAMS.tackleLooseSpeed;
   s.ball = {
@@ -327,7 +383,7 @@ export function shotInputsFor(s: MatchState, carrier: PlayerMatchState) {
   const defenders = s.players.filter((p) => p.side !== carrier.side && !p.isGoalkeeper).map((p) => p.pos);
   const geo = geometricInputs(carrier.pos, dir, gk?.pos, defenders);
   const pressure: 0 | 1 | 2 = geo.nearestDefender <= DECISION_PARAMS.shootDirectPressure ? 2 : geo.nearestDefender <= DECISION_PARAMS.shootNearDistance ? 1 : 0;
-  const gkCoverage = gk ? goalkeeperCoverage(carrier.pos, gk.pos, dir) : SHOOTING_PARAMS.defaultGkCoverage;
+  const gkCoverage = gk ? goalkeeperCoverage(carrier.pos, gk.pos, dir, goalkeeperReachOf(s.roster[gk.playerId]!)) : SHOOTING_PARAMS.defaultGkCoverage;
   return { ...geo, header: false, gkCoverage, pressure, gk };
 }
 
@@ -337,19 +393,50 @@ export function shotInputsFor(s: MatchState, carrier: PlayerMatchState) {
  * (TODO: chute para fora, bloqueio/desvio 7.4, rebote, escanteio — Fase 7/9). Altera `s`.
  * Devolve 'goal' | 'saved' se chutou.
  */
+/**
+ * Valor da decisão de chutar (resp. 9 + B, 30/11): média normalizada (0–1) de
+ * [Finalização (≤ longShotDistance) ou Chute de longa distância (acima), Compostura,
+ * Disciplina tática, energia/100] × P_oportunidade (7.5, 0–1; normalizada por
+ * shotDecisionPopReferencePct — PROVISÓRIO, ver DECISION_PARAMS).
+ */
+export function shotDecisionValue(shooter: Player, energy: number, distance: number, pOpportunityPct: number): number {
+  const t = shooter.attributes.technical;
+  const m = shooter.attributes.mental;
+  const tech = distance <= DECISION_PARAMS.longShotDistance ? t.finishing : t.longShots;
+  const mean = (tech / 100 + m.composure / 100 + m.tacticalDiscipline / 100 + Math.max(0, Math.min(100, energy)) / 100) / 4;
+  return mean * Math.min(1, pOpportunityPct / DECISION_PARAMS.shotDecisionPopReferencePct);
+}
+
+/** Limite da decisão de chutar (resp. C): 0,5 − 0,1·(Frequência de finalizações − 5), limitado a 0–1. */
+export function shotDecisionThreshold(shotFrequencyLevel: number): number {
+  const v = DECISION_INSTRUCTION_PARAMS.shotFrequencyPerLevel;
+  return Math.max(0, Math.min(1, DECISION_PARAMS.shotDecisionThresholdNeutral - v * (shotFrequencyLevel - 5)));
+}
+
 export function tryShot(s: MatchState, carrier: PlayerMatchState): 'goal' | 'saved' | undefined {
   const inp = shotInputsFor(s, carrier);
   if (inp.distance > DECISION_PARAMS.shootMaxDistance || !inp.gk) return undefined;
   const shooter = s.roster[carrier.playerId]!;
+  const pOp = chanceQuality(inp);
+  // oportunidade criada (resp. 10): o portador tinha chance de chute direto avaliada (1 por posse do portador)
+  const st = s.stats?.[carrier.side];
+  const key = `${carrier.playerId}@${s.ball.carrierSince ?? -1}`;
+  if (st && s.ball.opportunityKey !== key) {
+    s.ball.opportunityKey = key;
+    st.chancesCreated++;
+  }
+  const value = shotDecisionValue(shooter, carrier.energy, inp.distance, pOp);
+  if (!(value > shotDecisionThreshold(withBallLevel(s, carrier.side, 'shotFrequency') + 5))) return undefined;
   const A = finisherRating(shooter, { header: false, distance: inp.distance });
   const G = goalkeeperRating(s.roster[inp.gk.playerId]!);
-  const pOp = chanceQuality(inp);
-  const minP = DECISION_PARAMS.shootMinProbability - DECISION_INSTRUCTION_PARAMS.shotFrequencyPerLevel * withBallLevel(s, carrier.side, 'shotFrequency');
-  if (goalProbability(pOp, A, G, 0.5) < minP) return undefined;
   const rng = createRng(s.rngState);
   const p = goalProbability(pOp, A, G, nextFloat(rng));
   const goal = nextFloat(rng) * 100 < p;
   s.rngState = rng.state;
+  if (st) {
+    st.shots++;
+    st.shotsOnTarget++; // TODO Fase 7: chute para fora/bloqueado; hoje todo chute vai no gol (gol ou defesa)
+  }
   s.events.push({
     t: s.timeSeconds,
     type: 'shot',

@@ -137,6 +137,13 @@ export function advanceBall(s: MatchState, dt: number): PlayerMatchState | undef
   if (best) {
     const passer = b.intendedReceiverId && b.passerId ? s.players.find((p) => p.playerId === b.passerId) : undefined;
     attachBall(s, best);
+    if (passer && s.stats) {
+      if (passer.side === best.side) s.stats[passer.side].passesCompleted++;
+      else {
+        s.stats[passer.side].passesFailed++;
+        s.stats[best.side].interceptions++;
+      }
+    }
     if (passer && passer.side !== best.side) {
       // passe em curso dominado por adversário
       s.events.push({ t: s.timeSeconds, type: 'interception', side: best.side, text: `Interceptação: ${s.roster[best.playerId]!.name}` });

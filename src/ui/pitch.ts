@@ -87,13 +87,14 @@ export function desenharCampo(ctx: CanvasRenderingContext2D, w: number, h: numbe
   arco(ctx, X(0), Y(A), r, 1.5 * Math.PI, 2 * Math.PI);
 }
 
-export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e: Escala): void {
+/** @param analise "Modo análise" (resp. 15 do Ricardo, 30/11): destaques do portador, da trajetória do passe e do pressionador. */
+export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e: Escala, analise = true): void {
   const X = (m: number) => e.ox + m * e.px;
   const Y = (m: number) => e.oy + m * e.px;
   const raio = Math.max(7, 1.3 * e.px);
 
   // trajetória do passe em curso (Fase 6): linha tracejada da bola ao destinatário (só visual)
-  const dest = trajetoriaPasse(p);
+  const dest = analise ? trajetoriaPasse(p) : null;
   if (dest) {
     ctx.save();
     ctx.strokeStyle = 'rgba(255,225,77,0.85)';
@@ -122,7 +123,7 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
     ctx.strokeStyle = pertoDaGrama ? 'rgba(255,255,255,0.95)' : 'rgba(0,0,0,0.55)';
     ctx.stroke();
     // portador da bola (Fase 6): anel amarelo
-    if (p.portadorId && j.id === p.portadorId) {
+    if (analise && p.portadorId && j.id === p.portadorId) {
       ctx.save();
       ctx.strokeStyle = '#ffe14d';
       ctx.lineWidth = Math.max(2, raio * 0.3);
@@ -130,7 +131,7 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
       ctx.restore();
     }
     // quem pressiona o portador (Fase 6, autoPlay): anel tracejado laranja
-    if (p.pressionadorId && j.id === p.pressionadorId) {
+    if (analise && (j.id === p.pressionadorId || (p.pressionadoresIds?.includes(j.id) ?? false))) {
       ctx.save();
       ctx.strokeStyle = '#ff8a3d';
       ctx.lineWidth = Math.max(1.5, raio * 0.22);

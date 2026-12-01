@@ -1,10 +1,77 @@
 // Converte o MatchState do motor (src/game-engine) para o PartidaView da interface.
 // Motor: origem no canto inferior esquerdo (y para cima). Tela: y para baixo → y' = 68 - y.
-import { autoTeamSetup, createDemoClubs, withFormationWithoutBall, createMatch, setPossession, step, validateTeamSetup, defaultCollectiveInstructions, validateCollectiveInstructions, setCollectiveInstructions, giveBall, shortPass, setPlayerIndividualInstructions, setAutoPlay } from '../game-engine/index';
+import { autoTeamSetup, createDemoClubs, withFormationWithoutBall, createMatch, setPossession, step, validateTeamSetup, defaultCollectiveInstructions, validateCollectiveInstructions, setCollectiveInstructions, giveBall, shortPass, setPlayerIndividualInstructions, setAutoPlay, substitute, looseBallChasersOf, LOOSE_BALL_CHASERS_MAX, setLooseBallChasers } from '../game-engine/index';
 import type { Club, FormationId, IndividualInstructions, MatchConfig, MatchState, TeamSetup } from '../game-engine/types';
 import { PITCH_WIDTH } from '../game-engine/types';
-import type { FontePartida } from './fonte';
-import type { CoresClube, PartidaView } from './viewModel';
+import type { FontePartida, SituacaoSubstituicoes } from './fonte';
+import type { CoresClube, EstatisticasView, PartidaView } from './viewModel';
+import { CHAVES_ESTATISTICAS } from './viewModel';
+
+/** Regra de substituições (resp. 11 do Ricardo, 30/11): até 5 trocas em no máximo 3 paradas (+ intervalo). */
+export const LIMITE_TROCAS = 5;
+export const LIMITE_PARADAS = 3;
+/** segundos de jogo após o evento halfTime em que uma parada ainda conta como "intervalo" (PROVISÓRIO) */
+export const JANELA_INTERVALO = 1;
+
+/** substitute(state, side, outId, inPlayer) do motor (30/11 noite). A interface controla o limite de trocas/paradas. */
+export function funcaoSubstituir(): typeof substitute | undefined {
+  return typeof substitute === 'function' ? substitute : undefined;
+}
+
+/** escanteios/faltas/cartões só existem com a Fase 9 do motor (hoje sempre 0 em stats) → "—" até lá */
+export const FASE9_PRONTA = false;
+
+type Par = [number | null, number | null];
+const vazio = (): Par => [null, null];
+
+/**
+ * Estatísticas (resp. 10). Preferência: MatchState.stats do motor (formato sugerido em COMUNICACAO.md;
+ * TODO confirmar nomes quando o MOTOR publicar). Sem stats: contagem provisória pelos eventos
+ * (finalizações, no gol = gol + defesa, desarmes, interceptações); o resto fica "—".
+ */
+export function estatisticasView(s: MatchState): EstatisticasView {
+  const r = Object.fromEntries(CHAVES_ESTATISTICAS.map((k) => [k, vazio()])) as unknown as EstatisticasView;
+  const st = (s as unknown as { stats?: { home?: Record<string, unknown>; away?: Record<string, unknown> } }).stats;
+  if (st && st.home && st.away) {
+    const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+    const par = (k: string): Par => [n(st.home![k]), n(st.away![k])];
+    r.finalizacoes = par('shots');
+    r.finalizacoesNoGol = par('shotsOnTarget');
+    r.passesCertos = par('passesCompleted');
+    r.passesErrados = par('passesFailed');
+    r.desarmes = par('tackles');
+    r.interceptacoes = par('interceptions');
+    r.oportunidadesCriadas = par('chancesCreated');
+    if (FASE9_PRONTA) {
+      r.escanteios = par('corners');
+      r.faltas = par('fouls');
+      r.cartoesAmarelos = par('yellowCards');
+      r.cartoesVermelhos = par('redCards');
+    }
+    r.acertoPasses = [0, 1].map((i) => {
+      const c = r.passesCertos[i], e = r.passesErrados[i];
+      return c !== null && e !== null && c + e > 0 ? Math.round((100 * c) / (c + e)) : null;
+    }) as Par;
+    r.origem = 'motor';
+    return r;
+  }
+  const c = { shot: [0, 0], noGol: [0, 0], tackle: [0, 0], interception: [0, 0] };
+  for (const e of s.events) {
+    if (!e.side) continue;
+    const i = e.side === 'home' ? 0 : 1;
+    if (e.type === 'shot') c.shot[i]++;
+    else if (e.type === 'goal') c.noGol[i]++;
+    else if (e.type === 'save') c.noGol[1 - i]++; // side do save = time do goleiro
+    else if (e.type === 'tackle') c.tackle[i]++;
+    else if (e.type === 'interception') c.interception[i]++;
+  }
+  r.finalizacoes = c.shot as Par;
+  r.finalizacoesNoGol = c.noGol as Par;
+  r.desarmes = c.tackle as Par;
+  r.interceptacoes = c.interception as Par;
+  r.origem = 'eventos';
+  return r;
+}
 
 /** passo fixo da simulação (segundos de jogo) */
 export const PASSO_SIM = 0.1;
@@ -65,9 +132,12 @@ export function paraView(s: MatchState, casa: Club, fora: Club, posseSegundos?: 
     ...(s.ball.carrierId ? { portadorId: s.ball.carrierId } : {}),
     ...(!s.ball.carrierId && s.ball.intendedReceiverId ? { destinatarioId: s.ball.intendedReceiverId } : {}),
     ...(s.ball.carrierId && s.ball.presserId ? { pressionadorId: s.ball.presserId } : {}),
+    ...(s.ball.carrierId && s.ball.presserIds?.length ? { pressionadoresIds: s.ball.presserIds } : {}),
     automatico: s.autoPlay ?? false,
     eventos: eventosView(s.events),
-    ...(posseSegundos ? { posseSegundos } : {}),
+    estatisticas: estatisticasView(s),
+    // posse: do motor (stats.possessionSeconds) quando existir; senão a contada pela interface
+    ...(s.stats ? { posseSegundos: [s.stats.home.possessionSeconds, s.stats.away.possessionSeconds] as [number, number] } : posseSegundos ? { posseSegundos } : {}),
   };
 }
 
@@ -97,15 +167,29 @@ export function criarFonteMotor(seed = 1, duracaoTempo?: number, automatico = fa
   let anterior: MatchState = estado; // para interpolar entre passos fixos (movimento suave a 60 fps)
   let acumulado = 0;
   let posse: [number, number] = [0, 0]; // segundos de posse contados pela interface
+  // substituições: "marcha" muda sempre que o jogo anda; trocas na mesma marcha = mesma parada
+  let marcha = 0;
+  const novaSub = () => ({ trocas: 0, paradas: 0, marcha: -1, sairam: [] as string[], entraram: [] as string[] });
+  let subs = [novaSub(), novaSub()];
+  const noIntervalo = () => {
+    if (estado.period !== 2) return false;
+    const ht = [...estado.events].reverse().find((e) => e.type === 'halfTime');
+    return !!ht && estado.timeSeconds - ht.t <= JANELA_INTERVALO;
+  };
+  const situacao = (lado: 0 | 1): SituacaoSubstituicoes => ({
+    trocas: subs[lado].trocas, paradas: subs[lado].paradas, sairam: [...subs[lado].sairam], entraram: [...subs[lado].entraram],
+    paradaAtualContada: subs[lado].marcha === marcha, noIntervalo: noIntervalo(),
+  });
   const contarPosse = (s: MatchState, dt: number) => {
     if (s.possession === 'home') posse = [posse[0] + dt, posse[1]];
     else if (s.possession === 'away') posse = [posse[0], posse[1] + dt];
   };
   return {
     nome: 'motor',
-    reiniciar() { estado = createMatch(casa, fora, config); anterior = estado; acumulado = 0; posse = [0, 0]; },
+    reiniciar() { estado = createMatch(casa, fora, config); anterior = estado; acumulado = 0; posse = [0, 0]; subs = [novaSub(), novaSub()]; marcha++; },
     avancar(dt) {
       acumulado += dt;
+      if (acumulado >= PASSO_SIM && !estado.finished) marcha++;
       // passo fixo: resultado não depende da taxa de quadros
       while (acumulado >= PASSO_SIM && !estado.finished) {
         anterior = estado;
@@ -119,11 +203,12 @@ export function criarFonteMotor(seed = 1, duracaoTempo?: number, automatico = fa
     escalacao: {
       clubes: () => [casa, fora],
       setups: () => [config.homeSetup!, config.awaySetup!],
+      setupsPartida: () => [estado.homeSetup, estado.awaySetup],
       aplicar(lado, setup) {
         const erros = validateTeamSetup(lado === 0 ? casa : fora, setup);
         if (erros.length) return erros;
         config = lado === 0 ? { ...config, homeSetup: setup } : { ...config, awaySetup: setup };
-        estado = createMatch(casa, fora, config); anterior = estado; acumulado = 0; posse = [0, 0];
+        estado = createMatch(casa, fora, config); anterior = estado; acumulado = 0; posse = [0, 0]; subs = [novaSub(), novaSub()]; marcha++;
         return [];
       },
     },
@@ -137,6 +222,48 @@ export function criarFonteMotor(seed = 1, duracaoTempo?: number, automatico = fa
         // vale também ao reiniciar
         if (lado === 0) config = { ...config, homeSetup: { ...config.homeSetup!, instructions: structuredClone(ins) } };
         else config = { ...config, awaySetup: { ...config.awaySetup!, instructions: structuredClone(ins) } };
+        return [];
+      },
+      bolaLivre: {
+        ler: (lado) => looseBallChasersOf(lado === 0 ? estado.homeSetup : estado.awaySetup),
+        aplicar(lado, n) {
+          if (!Number.isInteger(n) || n < 1 || n > LOOSE_BALL_CHASERS_MAX) return [`Bola livre: inteiro de 1 a ${LOOSE_BALL_CHASERS_MAX}`];
+          const chave = lado === 0 ? 'homeSetup' : 'awaySetup';
+          try {
+            estado = setLooseBallChasers(estado, lado === 0 ? 'home' : 'away', n); anterior = estado;
+          } catch (e) {
+            return [(e as Error).message];
+          }
+          config = { ...config, [chave]: { ...config[chave]!, looseBallChasers: n } };
+          return [];
+        },
+      },
+    },
+    substituicoes: {
+      disponivel: () => funcaoSubstituir() !== undefined,
+      situacao,
+      substituir(lado, outId, inId) {
+        const fn = funcaoSubstituir();
+        if (!fn) return ['O motor ainda não tem substitute() (pedido em COMUNICACAO.md).'];
+        const jogador = (lado === 0 ? casa : fora).squad.find((p) => p.id === inId);
+        if (!jogador) return [`Jogador ${inId} não está no elenco.`];
+        if (estado.finished) return ['A partida terminou.'];
+        if (estado.timeSeconds <= 0) return ['Antes do início use a Escalação.'];
+        const sb = subs[lado];
+        if (sb.trocas >= LIMITE_TROCAS) return [`Limite de ${LIMITE_TROCAS} substituições atingido.`];
+        if (sb.sairam.includes(inId)) return ['Jogador substituído não pode voltar.'];
+        const novaParada = sb.marcha !== marcha && !noIntervalo();
+        if (novaParada && sb.paradas >= LIMITE_PARADAS) return [`Limite de ${LIMITE_PARADAS} paradas para substituição atingido (o intervalo não conta).`];
+        try {
+          estado = fn(estado, lado === 0 ? 'home' : 'away', outId, jogador); anterior = estado;
+        } catch (e) {
+          return [(e as Error).message];
+        }
+        if (novaParada) sb.paradas++;
+        sb.marcha = marcha;
+        sb.trocas++;
+        sb.sairam.push(outId);
+        sb.entraram.push(inId);
         return [];
       },
     },

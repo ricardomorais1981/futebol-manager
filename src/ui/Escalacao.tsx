@@ -8,6 +8,7 @@ import type { Club, FormationId, Player, SlotRole, TeamSetup } from '../game-eng
 import type { FontePartida } from './fonte';
 import { t } from './i18n';
 import { FichaJogador } from './FichaJogador';
+import { Substituicoes } from './Substituicoes';
 
 type Esc = NonNullable<FontePartida['escalacao']>;
 
@@ -70,13 +71,25 @@ function Adequacao({ jogador, papel, contexto }: { jogador?: Player; papel: Slot
   return <span className={`adeq ${v >= 70 ? 'alta' : v >= 50 ? 'media' : 'baixa'}`} title={t('adequacao')} data-testid="esc-adequacao">{v}</span>;
 }
 
-export function Escalacao({ esc, aoAplicar }: { esc: Esc; aoAplicar: () => void }) {
+export function Escalacao({ esc, aoAplicar, subs, emCampo, emAndamento = false, bloqueado, aoSubstituir }: {
+  esc: Esc; aoAplicar: () => void;
+  /** substituições em jogo (resp. 11) e ids em campo de cada lado */
+  subs?: NonNullable<FontePartida['substituicoes']>; emCampo?: (lado: 0 | 1) => string[];
+  /** partida já começou (relógio > 0 e não terminou): mostra as substituições */
+  emAndamento?: boolean;
+  /** lado só leitura (resp. 14: adversário bloqueado quando a IA da Fase 8 existir) */
+  bloqueado?: (lado: 0 | 1) => boolean;
+  aoSubstituir?: () => void;
+}) {
   const [lado, setLado] = useState<0 | 1>(0);
-  const [rascunhos, setRascunhos] = useState<[TeamSetup, TeamSetup]>(() => esc.setups());
+  // com a partida em andamento mostra a escalação atual da partida (com as substituições feitas)
+  const atuais = (): [TeamSetup, TeamSetup] => (emAndamento && esc.setupsPartida ? esc.setupsPartida() : esc.setups());
+  const [rascunhos, setRascunhos] = useState<[TeamSetup, TeamSetup]>(atuais);
   const [erros, setErros] = useState<string[]>([]);
   const [aplicado, setAplicado] = useState(false);
   const [fichaId, setFichaId] = useState<string | null>(null);
   const clube = esc.clubes()[lado];
+  const soLeitura = bloqueado?.(lado) ?? false;
   const s = rascunhos[lado];
   const atualizar = (n: TeamSetup) => {
     const r: [TeamSetup, TeamSetup] = [...rascunhos] as [TeamSetup, TeamSetup];
@@ -102,11 +115,16 @@ export function Escalacao({ esc, aoAplicar }: { esc: Esc; aoAplicar: () => void 
             {esc.clubes()[l].name}
           </button>
         ))}
-        <button className="aplicar" data-testid="esc-aplicar" onClick={aplicar}>{t('aplicarEscalacao')}</button>
+        <span className="aviso-pausa" data-testid="aviso-pausa">{t('avisoPausado')}</span>
+        {soLeitura && <span className="aviso-bloqueado" data-testid="esc-bloqueado">{t('somenteLeitura')}</span>}
+        <button className="aplicar" data-testid="esc-aplicar" onClick={aplicar} disabled={soLeitura}>{t('aplicarEscalacao')}</button>
         {aplicado && <span className="ok" data-testid="esc-ok">{t('escalacaoAplicada')}</span>}
         {erros.length > 0 && <span className="erro" data-testid="esc-erros">{erros.join('; ')}</span>}
       </div>
-      <div className="esc-colunas">
+      {emAndamento && subs && emCampo && !soLeitura && (
+        <div key={lado}><Substituicoes subs={subs} clube={clube} lado={lado} emCampo={emCampo(lado)} aoSubstituir={() => { setRascunhos(atuais()); aoSubstituir?.(); }} /></div>
+      )}
+      <fieldset className="esc-colunas" disabled={soLeitura}>
         <section>
           <h3>{t('formacaoComPosse')}
             <select data-testid="esc-form-com" value={s.formationWithBall}
@@ -155,13 +173,14 @@ export function Escalacao({ esc, aoAplicar }: { esc: Esc; aoAplicar: () => void 
           <h3>{t('reservas')} ({reservas.length})</h3>
           <ul className="esc-reservas" data-testid="esc-reservas">
             {reservas.map((p) => (
-              <li key={p.id} className="clicavel" title={t('verFicha')} onClick={() => setFichaId(p.id)}><span className="num">{p.shirtNumber}</span> {p.name} <span className="idade">{p.age} {t('anos')}</span></li>
+              <li key={p.id} className="clicavel" title={t('verFicha')} onClick={() => setFichaId(p.id)}><span className="num">{p.shirtNumber}</span> {p.name} <span className="idade">{p.age} {t('anos')}</span>
+                {emAndamento && subs?.situacao(lado).sairam.includes(p.id) && <span className="saiu" data-testid="esc-saiu"> ({t('substituido')})</span>}</li>
             ))}
           </ul>
           <p className="nota">{t('notaEscalacao')}</p>
           {fichaId && jogador(fichaId) && <FichaJogador jogador={jogador(fichaId)!} aoFechar={() => setFichaId(null)} />}
         </section>
-      </div>
+      </fieldset>
     </div>
   );
 }

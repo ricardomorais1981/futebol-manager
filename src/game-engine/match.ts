@@ -16,13 +16,14 @@ import {
   type Player,
   type PlayerMatchState,
   type Side,
+  type TeamMatchStats,
   type TeamSetup,
   type Vec2,
 } from './types';
 import { MOVEMENT_PARAMS } from './movement';
 import { applyCollectiveInstructions, individualShiftX, TACTICS_PARAMS, validateCollectiveInstructions, validateIndividualInstructions } from './tactics';
 import { advanceBall, applyShortPass, attachBall, carrySpeedFactorOf } from './ball';
-import { carrierDecision, carryTarget, choosePresser, looseBallChasers, tryTackle } from './decisions';
+import { carrierDecision, carryTarget, choosePressers, looseBallChasers, tryTackle } from './decisions';
 
 function getPlayer(state: MatchState, id: string): Player {
   const p = state.roster[id];
@@ -139,6 +140,7 @@ export function createMatch(home: Club, away: Club, config: MatchConfig): MatchS
     players: [...buildPlayers(home, 'home', homeSetup), ...buildPlayers(away, 'away', awaySetup)],
     ball: { pos: { x: PITCH_LENGTH / 2, y: PITCH_WIDTH / 2 }, vel: { x: 0, y: 0 }, z: 0 },
     events: [{ t: 0, type: 'kickoff', side: 'home', text: 'Início de jogo' }],
+    stats: { home: emptyTeamStats(), away: emptyTeamStats() },
     roster: Object.fromEntries(
       [...home.squad, ...away.squad]
         .filter((p) => homeSetup.slotsWithBall.includes(p.id) || awaySetup.slotsWithBall.includes(p.id))
@@ -327,19 +329,25 @@ function advance(s: MatchState, dt: number) {
       const gk = s.players.find((p) => p.playerId === s.ball.carrierId)!;
       applyPossession(s, gk.side);
     }
-    // pressão e desarme (PROVISÓRIO): o adversário que chega primeiro pressiona e tenta desarmar
+    // pressão e desarme (resp. 5/7): até N adversários (Intensidade da pressão) pressionam e tentam desarmar
     if (!passed && s.ball.carrierId === carrier.playerId && !s.ball.kickoff) {
-      const pr = choosePresser(s, carrier);
-      s.ball.presserId = pr?.id;
-      const presser = pr && s.players.find((p) => p.playerId === pr.id)!;
-      if (presser && tryTackle(s, carrier, presser, dt)) applyPossession(s, null);
+      const prs = choosePressers(s, carrier);
+      s.ball.presserId = prs[0]?.id;
+      s.ball.presserIds = prs.length ? prs.map((p) => p.id) : undefined;
+      for (const pr of prs) {
+        const presser = s.players.find((p) => p.playerId === pr.id)!;
+        if (tryTackle(s, carrier, presser, dt)) {
+          applyPossession(s, null);
+          break;
+        }
+      }
     }
   }
   const ball = s.ball;
-  const presserTarget =
-    s.autoPlay && ball.carrierId && ball.presserId
-      ? choosePresser(s, s.players.find((p) => p.playerId === ball.carrierId)!)?.target
-      : undefined;
+  const presserTargets = new Map<string, Vec2>();
+  if (s.autoPlay && ball.carrierId && ball.presserId) {
+    for (const pr of choosePressers(s, s.players.find((p) => p.playerId === ball.carrierId)!)) presserTargets.set(pr.id, pr.target);
+  }
   const loose = !ball.carrierId;
   const chasers = s.autoPlay && loose ? looseBallChasers(s) : undefined;
   ball.chaserIds = chasers && chasers.size ? [...chasers.keys()] : undefined;
@@ -354,8 +362,9 @@ function advance(s: MatchState, dt: number) {
     }
     // quem vai buscar a bola livre não espera o tempo de reação da transição (já está reagindo à bola)
     if (chase) ps.target = chase;
-    const pressing = !!presserTarget && ps.playerId === ball.presserId;
-    if (pressing) ps.target = presserTarget!;
+    const pt = presserTargets.get(ps.playerId);
+    const pressing = !!pt;
+    if (pt) ps.target = pt;
     const involved = ps.playerId === ball.carrierId || (loose && ps.playerId === ball.intendedReceiverId) || !!chase || pressing;
     const pl = getPlayer(s, ps.playerId);
     movePlayer(ps, pl, dt, involved, ps.playerId === ball.carrierId ? carrySpeedFactorOf(pl) : 1);
@@ -365,6 +374,12 @@ function advance(s: MatchState, dt: number) {
     keepOutOfCenterCircle(s, kicker.side);
   }
   s.timeSeconds += dt;
+  if (s.stats && s.possession) {
+    s.stats[s.possession].possessionSeconds += dt;
+    const tot = s.stats.home.possessionSeconds + s.stats.away.possessionSeconds;
+    s.stats.home.possessionPct = (100 * s.stats.home.possessionSeconds) / tot;
+    s.stats.away.possessionPct = 100 - s.stats.home.possessionPct;
+  }
   const got = advanceBall(s, dt);
   if (got) applyPossession(s, got.side);
 }
@@ -384,6 +399,7 @@ export function step(state: MatchState, dtSeconds: number): MatchState {
       // TODO Fase 9: acréscimos, intervalo, recuperação de energia no intervalo.
       if (s.period === 1) {
         s.events.push({ t: s.timeSeconds, type: 'halfTime', text: 'Fim do 1º tempo' });
+        applyHalfTimeRecovery(s);
         s.period = 2;
         s.possession = 'away';
         placeAtTargets(s); // troca de lado: posições de saída do 2º tempo
@@ -399,3 +415,85 @@ export function step(state: MatchState, dtSeconds: number): MatchState {
   return s;
 }
 
+
+/** Estatísticas zeradas de um time (resp. 10). */
+export function emptyTeamStats(): TeamMatchStats {
+  return {
+    possessionSeconds: 0,
+    possessionPct: 50,
+    shots: 0,
+    shotsOnTarget: 0,
+    passesCompleted: 0,
+    passesFailed: 0,
+    tackles: 0,
+    interceptions: 0,
+    chancesCreated: 0,
+    corners: 0,
+    fouls: 0,
+    yellowCards: 0,
+    redCards: 0,
+  };
+}
+
+/** Recuperação no intervalo (resp. 5, 30/11): de min a max pontos conforme Capacidade de recuperação (1–100). Faixa PROVISÓRIA. */
+export const HALF_TIME_RECOVERY = { min: 10, max: 30 } as const;
+export function halfTimeRecoveryOf(p: Player): number {
+  const a = p.attributes.physical.recoveryCapacity;
+  return HALF_TIME_RECOVERY.min + (HALF_TIME_RECOVERY.max - HALF_TIME_RECOVERY.min) * ((a - 1) / 99);
+}
+/** Aplica a recuperação do intervalo a todos os jogadores em campo (altera `s`). TODO Fase 9: intervalo com tela/substituições. */
+export function applyHalfTimeRecovery(s: MatchState): void {
+  for (const ps of s.players) ps.energy = Math.min(100, ps.energy + halfTimeRecoveryOf(s.roster[ps.playerId]!));
+}
+
+/**
+ * Substituição em jogo (resp. 11, 30/11; pedido do VISUAL). Puro: devolve novo estado sem reiniciar.
+ * O reserva `inPlayer` (ficha do elenco, passada pela interface) entra no lugar de `outId` na mesma
+ * posição nas duas formações (com e sem posse), na posição atual dele em campo, com energia 100
+ * (PROVISÓRIO — Doc. Mestre não define), herda instruções individuais? NÃO: as do titular são removidas.
+ * Quem sai não volta (`state.substitutedOut`). O limite de 5 trocas / 3 paradas fica na interface (contador
+ * informativo em `state.substitutions`). Evento 'substitution'. Lança Error em casos inválidos.
+ */
+export function substitute(state: MatchState, side: Side, outId: string, inPlayer: Player): MatchState {
+  const inId = inPlayer.id;
+  const out = state.players.find((p) => p.playerId === outId);
+  if (!out) throw new Error(`Substituição inválida: ${outId} não está em campo`);
+  if (out.side !== side) throw new Error(`Substituição inválida: ${outId} não é do time ${side}`);
+  if (state.players.some((p) => p.playerId === inId)) throw new Error(`Substituição inválida: ${inId} já está em campo`);
+  if (state.substitutedOut?.includes(inId)) throw new Error(`Substituição inválida: ${inId} já saiu e não pode voltar`);
+  if (state.finished) throw new Error('Substituição inválida: partida encerrada');
+  const s = cloneState(state);
+  const key = side === 'home' ? 'homeSetup' : 'awaySetup';
+  const setup = s[key];
+  const ind = { ...(setup.individualInstructions ?? {}) };
+  delete ind[outId];
+  s[key] = {
+    ...setup,
+    slotsWithBall: setup.slotsWithBall.map((id) => (id === outId ? inId : id)),
+    slotsWithoutBall: setup.slotsWithoutBall.map((id) => (id === outId ? inId : id)),
+    individualInstructions: Object.keys(ind).length ? ind : undefined,
+  };
+  s.roster = { ...state.roster, [inId]: structuredClone(inPlayer) };
+  const ps = s.players.find((p) => p.playerId === outId)!;
+  ps.playerId = inId;
+  ps.shirtNumber = inPlayer.shirtNumber;
+  ps.energy = 100;
+  ps.reactionTimer = 0;
+  if (s.ball.carrierId === outId) s.ball.carrierId = inId;
+  for (const k of ['presserId', 'intendedReceiverId', 'passerId'] as const) if (s.ball[k] === outId) s.ball[k] = inId;
+  if (s.ball.presserIds) s.ball.presserIds = s.ball.presserIds.map((id) => (id === outId ? inId : id));
+  s.substitutedOut = [...(state.substitutedOut ?? []), outId];
+  const cnt = s.substitutions ?? { home: 0, away: 0 };
+  s.substitutions = { ...cnt, [side]: cnt[side] + 1 };
+  s.events.push({ t: s.timeSeconds, type: 'substitution', side, text: `Substituição: ${state.roster[outId]?.name ?? outId} → ${inPlayer.name}` });
+  return s;
+}
+
+/** Troca a instrução "Bola livre" (resp. 5) de um time durante a partida (puro). Lança Error fora de 1–10. */
+export function setLooseBallChasers(state: MatchState, side: Side, n: number): MatchState {
+  if (!Number.isInteger(n) || n < 1 || n > 10) throw new Error('Bola livre: número de jogadores deve ser inteiro de 1 a 10');
+  const s = cloneState(state);
+  const key = side === 'home' ? 'homeSetup' : 'awaySetup';
+  s[key] = { ...s[key], looseBallChasers: n };
+  return s;
+}

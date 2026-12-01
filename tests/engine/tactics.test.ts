@@ -212,3 +212,26 @@ test('setPlayerIndividualInstructions: altera um jogador e preserva os demais; u
   s = setPlayerIndividualInstructions(s, 'home', a, undefined);
   assert.deepEqual(Object.keys(s.homeSetup.individualInstructions!), [b]);
 });
+
+test('resp. 2 (30/11): alturas deslocam 10% do comprimento (≈10,5 m) por ponto; compactação 10% da distância por ponto', () => {
+  const f = FORMATIONS['4-4-2'];
+  const df = roleIdx('4-4-2', 'DF');
+  const mf = roleIdx('4-4-2', 'MF');
+  const base = applyCollectiveInstructions(f, defaultCollectiveInstructions(), false);
+  const up1 = applyCollectiveInstructions(f, ins({ withoutBall: { defensiveLineHeight: 6 } }), false);
+  assert.ok(Math.abs(meanX(up1, df) - meanX(base, df) - 10.5) < 1e-6, 'linha defensiva +1 ponto = +10,5 m');
+  const mid1 = applyCollectiveInstructions(f, ins({ withoutBall: { midfieldHeight: 4 } }), false);
+  assert.ok(Math.abs(meanX(mid1, mf) - meanX(base, mf) + 10.5) < 1e-6, 'meio-campo −1 ponto = −10,5 m');
+  // compactação 6: distância entre linhas (DF→MF) cai 10%
+  const c6 = applyCollectiveInstructions(f, ins({ withoutBall: { compactness: 6 } }), false);
+  const gap = (p: Vec2[]) => meanX(p, mf) - meanX(p, df);
+  assert.ok(Math.abs(gap(c6) / gap(base) - 0.9) < 1e-6, `compactação 6 = 90% da distância (${gap(c6) / gap(base)})`);
+  const c4 = applyCollectiveInstructions(f, ins({ withoutBall: { compactness: 4 } }), false);
+  assert.ok(Math.abs(gap(c4) / gap(base) - 1.1) < 1e-6, 'compactação 4 = 110% da distância');
+  // extremos: dentro do campo e linhas em ordem
+  for (const v of [0, 10]) {
+    const p = applyCollectiveInstructions(f, ins({ withoutBall: { blockHeight: v, defensiveLineHeight: v, midfieldHeight: v, compactness: 10 - v } }), false);
+    for (const q of p) assert.ok(q.x >= 0 && q.x <= 105 && q.y >= 0 && q.y <= 68);
+    assert.ok(Math.max(...df.map((i) => p[i]!.x)) < Math.min(...mf.map((i) => p[i]!.x)));
+  }
+});

@@ -119,6 +119,16 @@ export function generateClub(seed: number, spec: ClubSpec, squadSize = 23): Club
     const profile = SQUAD_PROFILES[i % SQUAD_PROFILES.length]!;
     pl.roleExperience = { [profile]: Math.min(100, nextInt(expRng, 20, 60) + (pl.age - 18) * 2) };
   });
+  // Resp. 8 (30/11): goleiros ganham atributos específicos e envergadura (gerador separado:
+  // não altera os atributos já gerados). Base = nível do clube; envergadura = altura + 0–8 cm. PROVISÓRIO.
+  const gkRng = createRng(seed * 53 + 11);
+  squad.forEach((pl, i) => {
+    if (SQUAD_PROFILES[i % SQUAD_PROFILES.length] !== 'GK') return;
+    const base = spec.level - 8;
+    const v = () => Math.max(1, Math.min(100, Math.round(base + nextGaussian(gkRng) * 10)));
+    pl.goalkeeping = { reflexes: v(), elasticity: v(), gkPositioning: v(), oneOnOnes: v(), aerialReach: v(), handling: v(), distribution: v(), footwork: v() };
+    pl.wingspanCm = pl.anthropometrics.heightCm + nextInt(gkRng, 0, 8);
+  });
   return { id: spec.id, name: spec.name, shortName: spec.shortName, colors: spec.colors, squad };
 }
 

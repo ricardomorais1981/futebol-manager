@@ -1,8 +1,8 @@
 export * from './types';
-export { ATTRIBUTE_LABELS_PT, computeProfessionalism } from './attributes';
+export { ATTRIBUTE_LABELS_PT, GOALKEEPER_ATTRIBUTE_LABELS_PT, computeProfessionalism } from './attributes';
 export { createDemoClubs, generateClub } from './clubs';
 export { FORMATIONS, FORMATION_IDS, autoSelectLineup, autoTeamSetup, validateTeamSetup, withFormationWithoutBall } from './formations';
-export { createMatch, step, setPossession, setCollectiveInstructions, setIndividualInstructions, setPlayerIndividualInstructions, targetFor, giveBall, shortPass, setAutoPlay, CENTER_CIRCLE_RADIUS } from './match';
+export { createMatch, step, setPossession, setCollectiveInstructions, setIndividualInstructions, setPlayerIndividualInstructions, targetFor, giveBall, shortPass, setAutoPlay, substitute, setLooseBallChasers, CENTER_CIRCLE_RADIUS, emptyTeamStats, applyHalfTimeRecovery, halfTimeRecoveryOf, HALF_TIME_RECOVERY } from './match';
 export {
   DECISION_PARAMS,
   decisionHoldSecondsOf,
@@ -14,6 +14,15 @@ export {
   attackDirection,
   carrierDecision,
   choosePresser,
+  choosePressers,
+  maxPressersForLevel,
+  tackleFatigueFactor,
+  shotDecisionValue,
+  shotDecisionThreshold,
+  looseBallChasersOf,
+  LOOSE_BALL_CHASERS_DEFAULT,
+  LOOSE_BALL_CHASERS_MAX,
+  LOOSE_BALL_CHASERS_LABEL_PT,
   tackleChance,
   passReadSecondsOf,
   tryShot,
@@ -51,5 +60,7 @@ export {
   finisherRating,
   goalkeeperRating,
   goalkeeperCoverage,
+  goalkeeperReachOf,
   type ChanceInputs,
 } from './shooting';
+export { DETAILED_POSITIONS, DETAILED_POSITION_LABELS_PT, SECTOR_OF_POSITION, detailedPositionsOf, detailedPositionOfSlot, positionExperienceOf, type DetailedPosition } from './positions';

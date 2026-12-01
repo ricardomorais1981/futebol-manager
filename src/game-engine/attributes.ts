@@ -87,3 +87,15 @@ export function computeProfessionalism(attrs: PlayerAttributes): number {
     (m.determination + m.tacticalDiscipline + m.consistency + m.adaptability + m.decisionMaking) / 5;
   return clampAttr(avg);
 }
+
+/** Rótulos PT dos atributos de goleiro (resp. 8, 30/11). */
+export const GOALKEEPER_ATTRIBUTE_LABELS_PT: Record<import('./types').GoalkeeperKey, string> = {
+  reflexes: 'Reflexos',
+  elasticity: 'Elasticidade',
+  gkPositioning: 'Posicionamento',
+  oneOnOnes: 'Saída do gol',
+  aerialReach: 'Jogo aéreo',
+  handling: 'Segurança',
+  distribution: 'Reposição',
+  footwork: 'Jogo com os pés',
+};

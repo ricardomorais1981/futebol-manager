@@ -97,6 +97,9 @@ export function validateTeamSetup(club: Club, setup: TeamSetup): string[] {
   for (const id of a) if (!ids.has(id)) errors.push(`jogador ${id} não pertence ao elenco`);
   if (setup.instructions) errors.push(...validateCollectiveInstructions(setup.instructions));
   errors.push(...validateIndividualInstructions(setup));
+  // resp. 5 (30/11): instrução "Bola livre" — inteiro de 1 a 10 (jogadores de linha)
+  const lb = setup.looseBallChasers;
+  if (lb !== undefined && (typeof lb !== 'number' || !Number.isInteger(lb) || lb < 1 || lb > 10)) errors.push('Bola livre: número de jogadores deve ser inteiro de 1 a 10');
   return errors;
 }
 

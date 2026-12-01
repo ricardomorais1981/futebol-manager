@@ -1,9 +1,11 @@
 // Fase 10, item 144: indicadores de energia e estatísticas básicas.
 // Só exibe dados que o motor já fornece (energia, posse, eventos).
-// TODO (Pergunta para o Ricardo): quais estatísticas exibir além da posse (Doc. Mestre item 142 não lista).
+// Resp. 10 do Ricardo (30/11): posse, finalizações (total/no gol), passes (certos/errados/%), desarmes,
+// interceptações, oportunidades criadas, escanteios/faltas/cartões. Números do MatchState.stats do motor
+// quando existir; senão contagem provisória pelos eventos e "—" no que o motor ainda não fornece.
 import { t } from './i18n';
 import type { JogadorView, PartidaView } from './viewModel';
-import { eventoRecente, faixaEnergia, formatarRelogio, percentualPosse } from './viewModel';
+import { CHAVES_ESTATISTICAS, eventoRecente, faixaEnergia, formatarRelogio, percentualPosse } from './viewModel';
 
 function ListaEnergia({ partida, lado }: { partida: PartidaView; lado: 0 | 1 }) {
   const clube = partida.clubes[lado];
@@ -16,7 +18,7 @@ function ListaEnergia({ partida, lado }: { partida: PartidaView; lado: 0 | 1 }) 
           const e = Math.max(0, Math.min(100, j.energia ?? 100));
           return (
             <li key={j.id} data-testid="linha-energia" title={`${j.nome ?? ''} ${e.toFixed(1)}`}
-              className={j.id === partida.portadorId ? 'com-bola' : j.id === partida.pressionadorId ? 'pressionando' : undefined}>
+              className={j.id === partida.portadorId ? 'com-bola' : j.id === partida.pressionadorId || partida.pressionadoresIds?.includes(j.id) ? 'pressionando' : undefined}>
               <span className="num">{j.numero}</span>
               <span className="nome">{j.nome ?? '—'}{j.id === partida.portadorId && <b className="marca-bola" title={t('comABola')}> ●</b>}</span>
               <span className="pos">{j.rotulo ?? ''}</span>
@@ -49,9 +51,15 @@ export function PainelPartida({ partida }: { partida: PartidaView }) {
         <table className="estat" data-testid="estatisticas">
           <tbody>
             <tr><td>{pp ? `${pp[0]}%` : t('semDados')}</td><th>{t('posseDeBola')}</th><td>{pp ? `${pp[1]}%` : t('semDados')}</td></tr>
+            {partida.estatisticas && CHAVES_ESTATISTICAS.map((k) => {
+              const [a, b] = partida.estatisticas![k];
+              const suf = k === 'acertoPasses' ? '%' : '';
+              return <tr key={k} data-testid={`estat-${k}`}><td>{fmt(a, suf)}</td><th>{t(k)}</th><td>{fmt(b, suf)}</td></tr>;
+            })}
             <tr><td>{fmt(mCasa)}</td><th>{t('energiaMedia')}</th><td>{fmt(mFora)}</td></tr>
           </tbody>
         </table>
+        {partida.estatisticas?.origem === 'eventos' && <p className="nota-estat" data-testid="estat-origem">{t('origemEventos')}</p>}
         <h3>{t('eventos')}</h3>
         <ol className="eventos" data-testid="eventos">
           {eventos.length === 0 && <li className="vazio">{t('semEventos')}</li>}

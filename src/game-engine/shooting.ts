@@ -54,6 +54,15 @@ export const SHOOTING_PARAMS = {
   longShotFromMeters: 20,
   /** Atributos do goleiro para G — o documento diz que dependem da situação; PROVISÓRIO */
   goalkeeperWeights: { reactionSpeed: 0.35, positioning: 0.25, agility: 0.2, concentration: 0.2 },
+  /**
+   * Resp. 8 (30/11): G com atributos de goleiro (quando o jogador tem `goalkeeping`). Pesos PROVISÓRIOS.
+   * TODO: pesos conforme a situação do chute (cabeceio/cruzamento → Jogo aéreo; 1×1 → Saída do gol).
+   */
+  gkSpecificWeights: { reflexes: 0.3, elasticity: 0.2, gkPositioning: 0.25, oneOnOnes: 0.1, handling: 0.1, concentration: 0.05 },
+  /** Resp. 8: alcance do goleiro (GC) = gkReachMeters × (k0 + k1·Elasticidade/100) × (Envergadura/ref). PROVISÓRIO */
+  gkReachElasticityBase: 0.85,
+  gkReachElasticityPerPoint: 0.3,
+  gkReachWingspanRefCm: 192,
   /** GC (cobertura do gol pelo goleiro, 0–1) quando não há goleiro/posição. PROVISÓRIO (cálculo não definido) */
   defaultGkCoverage: 0.5,
   /** alcance lateral do goleiro (m) usado no cálculo geométrico de GC. PROVISÓRIO */
@@ -177,8 +186,13 @@ export function finisherRating(p: Player, ctx: { header: boolean; distance: numb
   return w.main * main + w.composure * m.composure + w.decisionMaking * m.decisionMaking + w.balance * p.attributes.physical.balance;
 }
 
-/** G: avaliação contextual do goleiro (0–100) — atributos PROVISÓRIOS (pergunta ao Ricardo). */
+/** G: avaliação do goleiro (0–100). Com `goalkeeping` (resp. 8) usa os atributos de goleiro; sem, a fórmula antiga. Pesos PROVISÓRIOS. */
 export function goalkeeperRating(p: Player): number {
+  if (p.goalkeeping) {
+    const g = p.goalkeeping;
+    const k = SHOOTING_PARAMS.gkSpecificWeights;
+    return k.reflexes * g.reflexes + k.elasticity * g.elasticity + k.gkPositioning * g.gkPositioning + k.oneOnOnes * g.oneOnOnes + k.handling * g.handling + k.concentration * p.attributes.mental.concentration;
+  }
   const w = SHOOTING_PARAMS.goalkeeperWeights;
   const ph = p.attributes.physical;
   const m = p.attributes.mental;
@@ -213,4 +227,12 @@ export function goalkeeperCoverage(shooter: Vec2, gk: Vec2, attackDir: 1 | -1, r
   const w = Math.asin(Math.min(1, reach / dGk));
   const covered = Math.max(0, Math.min(hi, c + w) - Math.max(lo, c - w));
   return hi > lo ? Math.min(1, covered / (hi - lo)) : 0;
+}
+
+/** Alcance do goleiro (m) para o GC (resp. 8): cresce com Elasticidade, Altura/Envergadura. PROVISÓRIO. */
+export function goalkeeperReachOf(p: Player): number {
+  const P = SHOOTING_PARAMS;
+  const el = p.goalkeeping?.elasticity ?? 50;
+  const span = p.wingspanCm ?? p.anthropometrics?.heightCm ?? P.gkReachWingspanRefCm;
+  return P.gkReachMeters * (P.gkReachElasticityBase + (P.gkReachElasticityPerPoint * el) / 100) * (span / P.gkReachWingspanRefCm);
 }

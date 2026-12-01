@@ -7,8 +7,11 @@ import type { FontePartida } from './fonte';
 import { t } from './i18n';
 import type { PartidaView } from './viewModel';
 import { formatarRelogio, golRecente } from './viewModel';
+import { adversarioBloqueadoAtivo } from './fontePadrao';
 
-const VELOCIDADES = [1, 2, 4] as const;
+// Resp. 12 do Ricardo (30/11): só 4x, 8x e 16x (1x = tempo real). Padrão 4x.
+// 16x: ~16 s de jogo por segundo = ~160 passos de 0,1 s/s (vários passos por quadro em fonte.avancar).
+export const VELOCIDADES = [4, 8, 16] as const;
 type Velocidade = (typeof VELOCIDADES)[number];
 
 declare global {
@@ -19,10 +22,13 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
   const [partida, setPartida] = useState<PartidaView>(() => fonte.ler());
   const [rodando, setRodando] = useState(false);
   const [iniciado, setIniciado] = useState(false);
-  const [velocidade, setVelocidade] = useState<Velocidade>(1);
+  const [velocidade, setVelocidade] = useState<Velocidade>(4);
   const [erro, setErro] = useState<string | null>(null);
+  // Resp. 15: "Modo análise" liga/desliga os destaques (portador, passe, pressionador); começa ligado
+  const [analise, setAnalise] = useState(true);
+  const bloqueado = (lado: 0 | 1) => lado === 1 && adversarioBloqueadoAtivo();
   const [aba, setAba] = useState<'partida' | 'escalacao' | 'tatica'>('partida');
-  const velRef = useRef<Velocidade>(1);
+  const velRef = useRef<Velocidade>(4);
   velRef.current = velocidade;
   const rodandoRef = useRef(false);
   rodandoRef.current = rodando;
@@ -91,11 +97,14 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
       )}
 
       {aba === 'tatica' && fonte.taticas ? (
-        <Tatica tat={fonte.taticas} esc={fonte.escalacao} ind={fonte.individuais} aoAlterarEmJogo={() => setPartida(fonte.ler())} nomes={[casa.nome, fora.nome]} aoAplicar={() => { setPartida(fonte.ler()); setIniciado(false); }} />
+        <Tatica bloqueado={bloqueado} tat={fonte.taticas} esc={fonte.escalacao} ind={fonte.individuais} aoAlterarEmJogo={() => setPartida(fonte.ler())} nomes={[casa.nome, fora.nome]} aoAplicar={() => { setPartida(fonte.ler()); setIniciado(false); }} />
       ) : aba === 'escalacao' && fonte.escalacao ? (
-        <Escalacao esc={fonte.escalacao} aoAplicar={() => { setPartida(fonte.ler()); setIniciado(false); setErro(null); }} />
+        <Escalacao esc={fonte.escalacao} aoAplicar={() => { setPartida(fonte.ler()); setIniciado(false); setErro(null); }}
+          subs={fonte.substituicoes} emAndamento={partida.segundos > 0 && !fonte.terminou()} bloqueado={bloqueado}
+          emCampo={(l) => fonte.ler().jogadores.filter((j) => j.lado === l).map((j) => j.id)}
+          aoSubstituir={() => setPartida(fonte.ler())} />
       ) : (<>
-      <FootballField partida={partida} />
+      <FootballField partida={partida} analise={analise} />
 
       <footer className="controles">
         <button data-testid="btn-iniciar" onClick={() => { setRodando(!rodando); setIniciado(true); }} disabled={fonte.terminou()}>
@@ -108,6 +117,8 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
             {v}x
           </button>
         ))}
+        <button data-testid="btn-analise" className={analise ? 'ativo' : ''} title={t('dicaAnalise')} aria-pressed={analise}
+          onClick={() => setAnalise(!analise)}>{t('modoAnalise')}</button>
         {fonte.automatico && (
           <button data-testid="btn-auto" className={partida.automatico ? 'ativo' : ''} title={t('dicaAutomatico')}
             onClick={() => { fonte.automatico!.definir(!fonte.automatico!.ligado()); setPartida(fonte.ler()); }} disabled={fonte.terminou()}>

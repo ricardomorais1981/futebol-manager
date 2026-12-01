@@ -122,3 +122,21 @@ html, body { margin: 0; height: 100%; background: #14181d; color: #e8ecef; font-
 .placar .gols.gol-recente { color: #ffe14d; }
 .placar .gols { position: relative; }
 .placar .aviso-gol { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 6px); z-index: 2; background: #1f262e; font-weight: 800; color: #ffe14d; border: 2px solid; border-radius: 6px; padding: 2px 8px; font-size: 14px; white-space: nowrap; }
+/* sessão 30/11 noite: substituições, aviso de pausa, somente leitura, estatísticas */
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset:disabled { opacity: 0.6; }
+.aviso-pausa { color: #9aa7b2; font-size: 12px; }
+.aviso-bloqueado { color: #ffb74d; font-size: 13px; }
+.substituicoes { background: #1c242c; border: 1px solid #3a4652; border-radius: 8px; padding: 8px 12px; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.substituicoes h3 { margin: 0; font-size: 15px; }
+.substituicoes .contador { margin: 0; font-size: 13px; }
+.substituicoes .contador .intervalo { color: #7bd17f; }
+.substituicoes label { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+.substituicoes button { background: #1f5fbf; color: #fff; border: 1px solid #3a78d6; border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+.substituicoes button:disabled { background: #2a333d; border-color: #3a4652; color: #9aa7b2; cursor: not-allowed; }
+.substituicoes .nota, .substituicoes .ok, .substituicoes .erro { flex-basis: 100%; margin: 0; font-size: 12px; }
+.substituicoes .ok { color: #7bd17f; } .substituicoes .erro { color: #ff8a80; } .substituicoes .nota { color: #ffb74d; }
+.substituicoes .sub-feitas { flex-basis: 100%; margin: 0; padding-left: 18px; font-size: 12px; }
+.nota-estat { color: #9aa7b2; font-size: 11px; margin: 4px 0 8px; }
+.bola-livre { max-width: 560px; margin: 8px 0; }
+.esc-reservas .saiu { color: #ff8a80; font-size: 11px; }

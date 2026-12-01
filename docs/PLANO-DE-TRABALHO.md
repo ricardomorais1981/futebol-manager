@@ -28,3 +28,6 @@ Era outro conceito (carreira de treinador). Aproveita-se só a ideia de textos e
 
 ## Ao fim de cada sessão diária
 Cada agente atualiza sua seção em `docs/STATUS.md` (o que foi feito, o que foi testado e como, o que falta, próximo passo).
+
+## Revisões planejadas para a próxima versão (decisões do Ricardo)
+- **Lista de posições detalhadas (30/11):** na fase de teste usa-se a lista ENXUTA de 10 posições (Goleiro, Lateral D, Lateral E, Zagueiro, Volante, Meia, Meia ofensivo, Ponta D, Ponta E, Centroavante). Ao fim do protótipo, verificar se funcionou bem e refazer a pergunta ao Ricardo (alternativas: média com 13 ou completa com 15 posições, com zagueiro/meia por lado).

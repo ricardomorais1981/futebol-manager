@@ -173,4 +173,36 @@ assert.deepEqual(normalizarIndividual({ withBall: {}, withoutBall: { dropBack: 3
   assert.equal(golRecente({ ...comGol, segundos: 105 }), null);
   assert.equal(golRecente({ ...comGol, eventos: [] }), null);
 }
+// sessão 30/11 noite: Bola livre, substituições (5 trocas / 3 paradas + intervalo), estatísticas
+{
+  const f = criarFonteMotor(11, 30, true);
+  assert.equal(f.taticas!.bolaLivre!.ler(0), 1, 'Bola livre padrão 1');
+  assert.deepEqual(f.taticas!.bolaLivre!.aplicar(0, 3), []);
+  assert.equal(f.taticas!.bolaLivre!.ler(0), 3);
+  assert.ok(f.taticas!.bolaLivre!.aplicar(0, 0).length > 0, 'Bola livre 0 inválido');
+  f.avancar(5);
+  assert.ok(f.ler().jogadores.every((j) => Number.isFinite(j.x)));
+  const sub = f.substituicoes!;
+  assert.ok(sub.disponivel());
+  const [casa] = f.escalacao!.clubes();
+  const emCampo = () => f.ler().jogadores.filter((j) => j.lado === 0).map((j) => j.id);
+  const reservas = () => casa.squad.filter((p) => !emCampo().includes(p.id) && !sub.situacao(0).sairam.includes(p.id)).map((p) => p.id);
+  const trocar = () => sub.substituir(0, emCampo()[5]!, reservas()[0]!);
+  assert.deepEqual(trocar(), []); assert.deepEqual(trocar(), []); // parada 1 (2 trocas)
+  f.avancar(1); assert.deepEqual(trocar(), []);                    // parada 2
+  f.avancar(1); assert.deepEqual(trocar(), []);                    // parada 3
+  f.avancar(1); assert.ok(trocar().length > 0, '4ª parada recusada');
+  assert.deepEqual([sub.situacao(0).trocas, sub.situacao(0).paradas], [4, 3]);
+  // intervalo não conta como parada (tempo de 30 s: halfTime em 30 s)
+  while (f.ler().periodo !== 'segundo') f.avancar(0.1);
+  assert.ok(sub.situacao(0).noIntervalo, 'logo após o halfTime = intervalo');
+  assert.deepEqual(trocar(), [], '5ª troca no intervalo');
+  assert.deepEqual([sub.situacao(0).trocas, sub.situacao(0).paradas], [5, 3]);
+  f.avancar(2); assert.ok(trocar().length > 0, '6ª troca recusada');
+  const est = f.ler().estatisticas!;
+  assert.equal(est.origem, 'motor');
+  assert.equal(est.escanteios[0], null, 'Fase 9 ainda não: "—"');
+  f.reiniciar();
+  assert.equal(sub.situacao(0).trocas, 0, 'reiniciar zera as trocas');
+}
 console.log('unit UI OK');

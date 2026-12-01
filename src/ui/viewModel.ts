@@ -32,9 +32,24 @@ export interface PartidaView {
   destinatarioId?: string;
   /** adversário que pressiona o portador (Fase 6, autoPlay), se houver */
   pressionadorId?: string;
+  /** todos os que pressionam o portador (resp. 5: até 3 conforme a Intensidade da pressão); o 1º = pressionadorId */
+  pressionadoresIds?: string[];
   /** partida jogando sozinha (autoPlay) */
   automatico?: boolean;
+  /** estatísticas por time [casa, fora] (resp. 10 do Ricardo, 30/11); null = sem dado ("—") */
+  estatisticas?: EstatisticasView;
 }
+
+/** chaves das estatísticas exibidas, na ordem da tela (resp. 10 do Ricardo, 30/11) */
+export const CHAVES_ESTATISTICAS = [
+  'finalizacoes', 'finalizacoesNoGol', 'passesCertos', 'passesErrados', 'acertoPasses',
+  'desarmes', 'interceptacoes', 'oportunidadesCriadas', 'escanteios', 'faltas', 'cartoesAmarelos', 'cartoesVermelhos',
+] as const;
+export type ChaveEstatistica = (typeof CHAVES_ESTATISTICAS)[number];
+export type EstatisticasView = Record<ChaveEstatistica, [number | null, number | null]> & {
+  /** de onde vieram os números: 'motor' (MatchState.stats) ou 'eventos' (contagem provisória da interface) */
+  origem: 'motor' | 'eventos';
+};
 
 /** percentual de posse [casa, fora] arredondado; null sem tempo de posse */
 export function percentualPosse(ps?: [number, number]): [number, number] | null {
