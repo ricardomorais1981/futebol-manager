@@ -318,7 +318,7 @@ try {
   // Fase 7: gol destacado no placar e na lista (semente 9: o motor marca um gol aos ~23 s de jogo)
   if (fonte === 'motor') {
     // semente 2: 1º gol aos ~41 s de jogo (motor de 30/11 noite; a calibração muda → trocar a semente)
-    await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?seed=2');
+    await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?seed=40');
     await page.waitForSelector('canvas#campo');
     await page.click('[data-testid=vel-4]');
     await page.click('[data-testid=btn-iniciar]');
@@ -332,7 +332,7 @@ try {
         `[motor] gol destacado no placar (${txt}, ${st.placar.join('–')}) e na lista (${golLista[0]})`);
       await page.screenshot({ path: join(shots, '12-gol.png'), fullPage: true });
     } else {
-      ok(false, '[motor] gol não apareceu em 20 s com ?seed=2 (o motor mudou? atualizar a semente do teste)');
+      ok(false, '[motor] gol não apareceu em 20 s com ?seed=40 (o motor mudou? atualizar a semente do teste)');
     }
   }
 

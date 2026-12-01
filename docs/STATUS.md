@@ -1,6 +1,14 @@
 
 ## MOTOR — sessão 2026-12-01 (madrugada) — calibração do chute pelo xG real (resp. do Ricardo de 01/12)
 
+### ATUALIZAÇÃO 00:50 — conversão ajustada para o real (resp. do Ricardo: passo 10% mantido; ~10% de conversão, ~2,5–3 gols, ~20–25 chutes)
+- **Mexi em 2 parâmetros PROVISÓRIOS** (estrutura das fórmulas intacta; xG da 7.5 e P_gol 7.1/7.2 iguais):
+  1. `DECISION_PARAMS.shootMaxDistance` 25 → **30 m** (âncora de chute longo do Ricardo). Por quê: medindo os chutes, a conversão (~15%) = xG médio dos chutes escolhidos; não havia chutes de 25–30 m (xG 0,03–0,08), que no real puxam a conversão para ~10%. Mexer no goleiro (G, 0,08 p.p./ponto) muda só ±1–2 p.p. e mexer na forma do xG típico (marcação N2/PR3) não alterou a conversão (14–17%).
+  2. `TYPICAL_XG_PARAMS.typicalScale` 4,35 → **4,5** (para manter ~25 chutes com o alcance maior).
+- **Medido (90 min, `createDemoClubs(2026)`, sementes 1–10, Frequência 5)**: **25,0 finalizações, 2,7 gols, conversão 10,8%**. Sensibilidade (10 sementes, 30 m): escala 4,3 → 26,1/2,9 (11,1%); 4,35 → 25,3/2,2 (8,7%); 4,4 → 24,5/3,1 (12,7%); 4,5 → 25,0/2,7 (10,8%) — ruído entre sementes ≈ ±0,5 gol. Frequência 0 → 0 chutes; 10 → ~80 chutes/5,7 gols (escala 4,3).
+- **Semente 11 dos clubes da interface (0–10)**: desequilíbrio dos clubes demo de `createDemoClubs(11)` + formações da interface: o visitante cria 69–73 oportunidades contra 25–47 do mandante e chuta 29–41 vezes contra 2–15 (sementes de partida 11/1/2: 2x2, 0x2, 1x4). Com os mesmos parâmetros, `createDemoClubs(2026)` fica equilibrado. Só relato (calibração de clubes/formações, não do chute). Na smoke das 00:48 a unit da interface deu 4–4 com 62 finalizações.
+- **Testes (00:48)**: motor 89/89; `tsc -p .` limpo; smoke: **1 falha** — "gol não apareceu em 20 s com ?seed=2" (com o motor novo a semente 2 não marca cedo). Semente que marca: **`?seed=40` (1º gol aos ~21 s de jogo, passo 0,1 s)**; nenhuma das sementes 1–39 marca antes de 60 s. Avisado o VISUAL em COMUNICACAO.md (não editei tests/ui/).
+
 ### ATUALIZAÇÃO 00:40 — alternativa (b) do Ricardo aplicada (substitui os itens 2–3 e a pergunta 1 abaixo)
 - **Decisão de chutar** (`shotDecisionValue`): resultado = média dos 4 atributos/100 × **min(1, xG da jogada ÷ xG típico da distância)**; chuta se > 0,5 − 0,1·(Frequência − 5). Máximo = 1.
 - **xG típico da distância** (`typicalXg(d)` + `TYPICAL_XG_PARAMS` em shooting.ts, PROVISÓRIO): xG da 7.5 de um chute central à distância d, goleiro médio na linha, situação "marcado" (1 defensor na trajetória, pressão direta, defensor a 2 m — a coluna "marcado", que bate com o xG real médio) × `typicalScale` = **4,35** (calibrado para a frequência de chutes). Na prática a referência fica perto da coluna "livre" (16 m: 0,10 × 4,35 ≈ 0,44); ou seja, no padrão só chuta quem tem uma chance perto da de um chute livre daquela distância (ajustada pelos atributos).

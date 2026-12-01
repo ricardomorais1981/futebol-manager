@@ -147,8 +147,8 @@ export const TYPICAL_XG_PARAMS = {
   typicalDefendersInPath: 1,
   typicalPressure: 2 as 0 | 1 | 2 | 3,
   typicalNearestDefender: 2,
-  /** PROVISÓRIO: calibrado para ~20–30 finalizações/jogo com Frequência 5 */
-  typicalScale: 4.35,
+  /** PROVISÓRIO: calibrado (01/12) para ~25 finalizações, ~2,7 gols (~11%) por jogo com Frequência 5 e chute até 30 m */
+  typicalScale: 4.5,
 };
 
 export function typicalXg(distance: number): number {

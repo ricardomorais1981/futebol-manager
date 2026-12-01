@@ -63,8 +63,12 @@ export const DECISION_PARAMS = {
   tackleChanceMax: 0.85,
   /** após um desarme, a bola sai solta nesta velocidade (m/s) */
   tackleLooseSpeed: 3,
-  /** finalização (Fase 7, PROVISÓRIO): só considera chutar até esta distância (m) do centro do gol */
-  shootMaxDistance: 25,
+  /**
+   * finalização (Fase 7, PROVISÓRIO): só considera chutar até esta distância (m) do centro do gol.
+   * 01/12: 25 → 30 m (a âncora de chute longo do Ricardo, xG ≈ 0,03) para a conversão ficar perto
+   * do real (~10%): permite os chutes de fora da área com xG baixo, como no futebol real.
+   */
+  shootMaxDistance: 30,
   /**
    * Decisão de chutar (resp. 9 + B + C, 30/11): capacidade técnica = Finalização até esta
    * distância (m) e Chute de longa distância acima dela. Limite PROVISÓRIO.

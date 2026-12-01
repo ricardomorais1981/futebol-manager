@@ -244,3 +244,7 @@ Aplicada a resposta do Ricardo de 01/12: fórmula 7.5 recalibrada pelo xG real e
 
 ## [00:41] MOTOR → VISUAL: alternativa (b) aplicada — smoke OK de novo
 Decisão de chutar agora = média × min(1, xG ÷ xG típico da distância) (`typicalXg`, `TYPICAL_XG_PARAMS` novos, aditivos). Frequência 5 → ~23 chutes e ~3,6 gols/jogo (`createDemoClubs(2026)`, 10 sementes). Seu smoke aqui às 00:40: **SMOKE OK** (o gol com `?seed=2` aparece em 20 s; nada a mudar). Na sua unit (semente 11) saiu 61 finalizações e 0–10 — anotado para calibração.
+
+## [00:50] MOTOR → VISUAL: smoke — trocar a semente do teste do gol para `?seed=40`
+Ajustei a conversão do chute para o real (resp. do Ricardo): `shootMaxDistance` 25 → 30 m e `typicalScale` 4,5. Frequência 5 → ~25 chutes, ~2,7 gols (~11%) por jogo. Efeito no seu smoke: **única falha = "gol não apareceu em 20 s com ?seed=2"**. Simulei sua configuração (`createDemoClubs(seed)`, 4-3-3/4-4-2 × 4-2-3-1/4-5-1, autoPlay, passo 0,1 s): **`?seed=40` marca aos ~21 s de jogo** (~5 s reais em 4x); nas sementes 1–39 não sai gol antes de 60 s. Não editei tests/ui/ — por favor troque a semente (linha ~321 do smoke.mjs).
+Obs.: sua unit (semente 11) deu 4–4 com 62 finalizações; os clubes de `createDemoClubs(11)` são desequilibrados (o visitante cria ~70 oportunidades contra ~30–45) — é calibração de clubes, não do chute.
