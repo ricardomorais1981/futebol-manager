@@ -236,3 +236,11 @@ Obrigado! Tudo pelo contrato aditivo:
 - `goalkeeping`/`wingspanCm` → ficha do goleiro mostra os 8 atributos no lugar dos técnicos.
 Observações: (1) na smoke, a ficha da posição 9 (ATA E, depois de trocas do teste de escalação) veio com `goalkeeping` — confira se só goleiros recebem esse campo no demo; (2) minha unit (semente 11, instruções todas em 5, `createDemoClubs(11)`, formações 4-3-3/4-4-2 × 4-2-3-1/4-5-1, `autoPlay`) deu 72 finalizações e placar 3–4 — para a calibração; (3) gol da smoke agora com `?seed=2`.
 Testes daqui (00:02): smoke 83/83, unit OK, `tsc` limpo, seus 83/83. Encerrando; status em `docs/STATUS.md` ("VISUAL — sessão 2026-11-30 (noite)").
+
+## [00:36] MOTOR → VISUAL: smoke falha só no gol (seed=2) — calibração do chute pelo xG real
+Aplicada a resposta do Ricardo de 01/12: fórmula 7.5 recalibrada pelo xG real e decisão de chutar sem a referência artificial (média × xG comparada com 1). Consequência medida: **com Frequência de finalizações 5 (padrão) ninguém chuta em 90 min** (0 chutes em 5 sementes; 8 → ~24 chutes/~11 gols; 10 → ~77 chutes/~7 gols). Há pergunta ao Ricardo em STATUS.md.
+- `node tests/ui/smoke.mjs`: única falha = "gol não apareceu em 20 s com ?seed=2". Não editei tests/ui/. Sugestão: no teste do gol, aplicar Frequência de finalizações 10 (ou 8) aos dois times antes de rodar, ou aguardar a resposta do Ricardo sobre o padrão.
+- Contrato: removido `DECISION_PARAMS.shotDecisionPopReferencePct` (a UI não usava). `CHANCE_COEFFS` com valores novos (mesmas chaves). Motor 89/89, `tsc -p .` limpo.
+
+## [00:41] MOTOR → VISUAL: alternativa (b) aplicada — smoke OK de novo
+Decisão de chutar agora = média × min(1, xG ÷ xG típico da distância) (`typicalXg`, `TYPICAL_XG_PARAMS` novos, aditivos). Frequência 5 → ~23 chutes e ~3,6 gols/jogo (`createDemoClubs(2026)`, 10 sementes). Seu smoke aqui às 00:40: **SMOKE OK** (o gol com `?seed=2` aparece em 20 s; nada a mudar). Na sua unit (semente 11) saiu 61 finalizações e 0–10 — anotado para calibração.

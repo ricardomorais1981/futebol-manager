@@ -13,7 +13,7 @@
  * Ainda não usam as instruções coletivas (circulação, verticalidade…) — TODO.
  */
 import { BALL_PARAMS, applyShortPass, attachBall } from './ball';
-import { SHOOTING_PARAMS, goalkeeperReachOf, chanceQuality, goalkeeperCoverage, finisherRating, geometricInputs, goalProbability, goalkeeperRating } from './shooting';
+import { SHOOTING_PARAMS, typicalXg, goalkeeperReachOf, chanceQuality, goalkeeperCoverage, finisherRating, geometricInputs, goalProbability, goalkeeperRating } from './shooting';
 import { maxSpeedOf } from './movement';
 import { createRng, nextFloat, nextGaussian } from './rng';
 import { PITCH_LENGTH, PITCH_WIDTH, type TeamSetup, type MatchState, type Player, type PlayerMatchState, type Side, type Vec2, type WithBallInstructionKey, type WithoutBallInstructionKey } from './types';
@@ -72,14 +72,6 @@ export const DECISION_PARAMS = {
   longShotDistance: 18,
   /** limite da decisão no nível 5 de Frequência de finalizações (DEFINIDO: 50%) */
   shotDecisionThresholdNeutral: 0.5,
-  /**
-   * PROVISÓRIO (pergunta ao Ricardo): "valor máximo possível" da chance de gol usada na decisão.
-   * A P_oportunidade da 7.5 raramente passa de ~20% (pênalti livre ≈ 21%, 6 m livre ≈ 46%), então
-   * média × P_op (0–1) quase nunca passaria de 0,5 e ninguém chutaria (medido: 0 chutes em 90 min).
-   * Por isso a P_op entra normalizada por esta referência (≈ chute livre e central da marca do
-   * pênalti), limitada a 1. Com 100 = fórmula literal.
-   */
-  shotDecisionPopReferencePct: 10,
   /** pressão sobre o finalizador (PR): ≤ isto (m) = pressão direta (2); ≤ shootNearDistance = próximo (1) */
   shootDirectPressure: 2,
   shootNearDistance: 5,
@@ -396,15 +388,20 @@ export function shotInputsFor(s: MatchState, carrier: PlayerMatchState) {
 /**
  * Valor da decisão de chutar (resp. 9 + B, 30/11): média normalizada (0–1) de
  * [Finalização (≤ longShotDistance) ou Chute de longa distância (acima), Compostura,
- * Disciplina tática, energia/100] × P_oportunidade (7.5, 0–1; normalizada por
- * shotDecisionPopReferencePct — PROVISÓRIO, ver DECISION_PARAMS).
+ * Disciplina tática, energia/100] × min(1, xG da jogada ÷ xG típico da distância) — resp. do
+ * Ricardo de 01/12 (alternativa b). O valor máximo é 1. xG típico: `typicalXg` (shooting.ts, PROVISÓRIO).
+ * A chance de gol usada é a P_oportunidade da 7.5 (calibrada como xG real), e não a P_gol da 7.1:
+ * o xG real descreve a situação (posição, ângulo, goleiro, marcação), não quem chuta nem quem
+ * defende; a P_gol soma M_finalizador − M_goleiro + I (sorteio) — usá-la contaria o finalizador
+ * duas vezes (ele já está na média) e poria o goleiro/sorteio dentro de uma decisão do atacante.
  */
 export function shotDecisionValue(shooter: Player, energy: number, distance: number, pOpportunityPct: number): number {
   const t = shooter.attributes.technical;
   const m = shooter.attributes.mental;
   const tech = distance <= DECISION_PARAMS.longShotDistance ? t.finishing : t.longShots;
   const mean = (tech / 100 + m.composure / 100 + m.tacticalDiscipline / 100 + Math.max(0, Math.min(100, energy)) / 100) / 4;
-  return mean * Math.min(1, pOpportunityPct / DECISION_PARAMS.shotDecisionPopReferencePct);
+  const typical = typicalXg(distance);
+  return mean * (typical > 0 ? Math.max(0, Math.min(1, pOpportunityPct / 100 / typical)) : 0);
 }
 
 /** Limite da decisão de chutar (resp. C): 0,5 − 0,1·(Frequência de finalizações − 5), limitado a 0–1. */

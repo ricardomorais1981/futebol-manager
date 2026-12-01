@@ -6,29 +6,53 @@
  *   P_gol = P_oportunidade + M_finalizador − M_goleiro + I        (7.1, limitado a 0–100%)
  *   M_finalizador = (A − 50) × 0,08 p.p.;  M_goleiro = (G − 50) × 0,08 p.p.;  I ~ U(−2, +2) p.p.  (7.2)
  *   P_oportunidade = 100 / (1 + e^(−Z))                                  (7.5, PROVISÓRIA)
- *   Z = −0,50 − 0,13·D + 1,80·A − 0,65·H − 0,04·max(0,10−GD) − 1,20·GC − 0,40·N
- *       − 0,04·max(0,5−DF) − 0,25·PR + DIR + ALT
- *
- * Os coeficientes são os do Documento Mestre (estimativas iniciais). O que o documento NÃO
+ *   Z = c0 + cD·D + cA·A + cH·H + cGD·max(0,10−GD) + cGC·GC + cN·N + cDF·max(0,5−DF) + cPR·PR + DIR + ALT
+ *   (estrutura do Doc. Mestre; os coeficientes −0,50/−0,13/1,80… do documento foram RECALIBRADOS
+ *   pelo xG real em 01/12 — ver CHANCE_COEFFS). O que o documento NÃO
  * define (como calcular GC, DIR, ALT; pesos de A e G; atributos do goleiro) está em
  * SHOOTING_PARAMS como PROVISÓRIO.
  */
 import { PITCH_LENGTH, PITCH_WIDTH, type Player, type Vec2 } from './types';
 
-/** Coeficientes de Z (Doc. Mestre 7.5 — estrutura aceita, valores provisórios do próprio documento). */
+/**
+ * Coeficientes de Z (Doc. Mestre 7.5 — ESTRUTURA logística aprovada; só os NÚMEROS mudaram).
+ * PROVISÓRIOS, CALIBRADOS PELO xG REAL (resp. do Ricardo, 01/12): "se em 5.000 finalizações
+ * parecidas 1.000 viraram gol, o xG é 0,20". Âncoras: pênalti ≈ 0,76–0,79; chute de 30 m ≈ 0,03.
+ * Intercepto e distância foram resolvidos para bater exatamente essas duas âncoras (com ângulo 3,0,
+ * GD −0,20 e GC −1,50 fixados); os demais pesos foram escolhidos para que as situações "típicas"
+ * (com marcação) fiquem na faixa do xG real. Goleiro médio (alcance 1,5 m), GC geométrico.
+ *
+ *   Tabela de calibração (P_oportunidade, 0–1) — conferida em tests/engine/xg-calibration.test.ts
+ *   situação                                                     livre   N=1, PR=2, DF=2 m   cabeceio livre
+ *   pênalti (11 m, central, goleiro na linha)                    0,775   0,33               0,56
+ *   6 m central, goleiro na linha                                0,93    0,67               0,84
+ *   6 m central, goleiro saiu 2 m (GD 4, GC 0,70)                0,87    0,49               0,71
+ *   8 m central                                                  0,88    0,52               0,73
+ *   13 m central                                                 0,64    0,21               0,40
+ *   16 m central (meia-lua da área)                              0,44    0,10               0,22
+ *   20 m central                                                 0,22    0,04               0,09
+ *   25 m central                                                 0,08    0,013              0,03
+ *   30 m central                                                 0,030   0,004              0,011
+ *   ângulo fechado (x=100, y=20: 14 m do gol, 5 m da linha de fundo) 0,15 0,02              0,06
+ *   ângulo fechado (x=103, y=26: 2 m da linha de fundo)         0,21    0,04               0,09
+ *
+ * OBS. (pergunta ao Ricardo em STATUS.md): com a estrutura 7.5 (monótona na distância), "pênalti 0,78"
+ * obriga um chute LIVRE de mais perto a valer mais que 0,78. O xG real médio de 6 m (~0,4) e de 16 m
+ * (~0,1) inclui marcação/pressão — na tabela isso corresponde às colunas com N/PR/DF.
+ */
 export const CHANCE_COEFFS = {
-  intercept: -0.5,
-  distance: -0.13,
-  angle: 1.8,
-  header: -0.65,
-  gkDistance: -0.04,
+  intercept: 1.995,
+  distance: -0.186,
+  angle: 3.0,
+  header: -1.0,
+  gkDistance: -0.2,
   gkDistanceRef: 10,
-  gkCoverage: -1.2,
-  defendersInPath: -0.4,
+  gkCoverage: -1.5,
+  defendersInPath: -0.8,
   defendersInPathMax: 3,
-  nearestDefender: -0.04,
+  nearestDefender: -0.08,
   nearestDefenderRef: 5,
-  pressure: -0.25,
+  pressure: -0.45,
   dirMin: -0.15,
   dirMax: 0.15,
   altMin: -0.08,
@@ -110,6 +134,38 @@ export function chanceZ(i: ChanceInputs): number {
     clamp(i.dir ?? 0, c.dirMin, c.dirMax) +
     clamp(i.alt ?? 0, c.altMin, c.altMax)
   );
+}
+
+/**
+ * xG TÍPICO da distância (0–1) — resp. do Ricardo de 01/12 (alternativa b). PROVISÓRIO:
+ * xG da 7.5 de um chute CENTRAL àquela distância, goleiro médio na linha, na situação "marcado"
+ * (1 defensor na trajetória, pressão direta, defensor a `typicalNearestDefender` m) — a coluna
+ * "marcado" da tabela de calibração, que bate com o xG real médio (16 m ≈ 0,10; 30 m ≈ 0,004)
+ * — multiplicado por `typicalScale` (parâmetro de calibração da frequência de chutes).
+ */
+export const TYPICAL_XG_PARAMS = {
+  typicalDefendersInPath: 1,
+  typicalPressure: 2 as 0 | 1 | 2 | 3,
+  typicalNearestDefender: 2,
+  /** PROVISÓRIO: calibrado para ~20–30 finalizações/jogo com Frequência 5 */
+  typicalScale: 4.35,
+};
+
+export function typicalXg(distance: number): number {
+  const T = TYPICAL_XG_PARAMS;
+  const d = Math.max(1, distance);
+  const shooter = { x: PITCH_LENGTH - d, y: PITCH_WIDTH / 2 };
+  const gk = { x: PITCH_LENGTH, y: PITCH_WIDTH / 2 };
+  const g = geometricInputs(shooter, 1, gk, []);
+  const p = chanceQuality({
+    ...g,
+    header: false,
+    defendersInPath: T.typicalDefendersInPath,
+    pressure: T.typicalPressure,
+    nearestDefender: T.typicalNearestDefender,
+    gkCoverage: goalkeeperCoverage(shooter, gk, 1, SHOOTING_PARAMS.gkReachMeters),
+  });
+  return Math.min(1, (p / 100) * T.typicalScale);
 }
 
 /** P_oportunidade (%), 0–100. */

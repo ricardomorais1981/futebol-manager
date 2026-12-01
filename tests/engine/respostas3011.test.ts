@@ -9,6 +9,7 @@ import {
   validateTeamSetup,
   withInstructions,
   shotDecisionValue,
+  typicalXg,
   shotDecisionThreshold,
   maxPressersForLevel,
   choosePressers,
@@ -35,16 +36,16 @@ test('resp. 9/B/C: valor da decisão = média(Finalização|Longa distância, Co
   const p = club.squad[5]!;
   const mk = (fin: number, ls: number): Player =>
     ({ ...p, attributes: { ...p.attributes, technical: { ...p.attributes.technical, finishing: fin, longShots: ls }, mental: { ...p.attributes.mental, composure: 60, tacticalDiscipline: 40 } } }) as Player;
-  const ref = DECISION_PARAMS.shotDecisionPopReferencePct;
-  const pop = ref / 2; // metade da referência → fator 0,5
+  // resp. 01/12 (b): fator = min(1, xG ÷ xG típico da distância) → xG = metade do típico dá 0,5
+  const half = (d: number) => 50 * typicalXg(d);
   // perto (≤ longShotDistance): usa Finalização
-  const near = shotDecisionValue(mk(80, 20), 100, DECISION_PARAMS.longShotDistance - 1, pop);
+  const near = shotDecisionValue(mk(80, 20), 100, DECISION_PARAMS.longShotDistance - 1, half(DECISION_PARAMS.longShotDistance - 1));
   assert.ok(Math.abs(near - ((0.8 + 0.6 + 0.4 + 1) / 4) * 0.5) < 1e-9);
   // longe: usa Chute de longa distância
-  const far = shotDecisionValue(mk(80, 20), 50, DECISION_PARAMS.longShotDistance + 1, pop);
+  const far = shotDecisionValue(mk(80, 20), 50, DECISION_PARAMS.longShotDistance + 1, half(DECISION_PARAMS.longShotDistance + 1));
   assert.ok(Math.abs(far - ((0.2 + 0.6 + 0.4 + 0.5) / 4) * 0.5) < 1e-9);
   // fôlego: menos energia → menor valor
-  assert.ok(shotDecisionValue(mk(80, 20), 20, 10, pop) < near);
+  assert.ok(shotDecisionValue(mk(80, 20), 20, DECISION_PARAMS.longShotDistance - 1, half(DECISION_PARAMS.longShotDistance - 1)) < near);
   // limite: 5 → 0,5; 10 → 0; 0 → 1; 7 → 0,3
   assert.equal(shotDecisionThreshold(5), 0.5);
   assert.equal(shotDecisionThreshold(10), 0);

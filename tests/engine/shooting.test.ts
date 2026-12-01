@@ -16,9 +16,10 @@ import {
 
 const base: ChanceInputs = { distance: 11, angle: 0.65, header: false, gkDistance: 8, gkCoverage: 0.5, defendersInPath: 0, nearestDefender: 6, pressure: 0 };
 
-test('Z segue a fórmula 7.5 do Documento Mestre termo a termo', () => {
+test('Z segue a ESTRUTURA da fórmula 7.5 termo a termo (coeficientes calibrados pelo xG)', () => {
   const i: ChanceInputs = { distance: 16, angle: 0.4, header: true, gkDistance: 6, gkCoverage: 0.7, defendersInPath: 2, nearestDefender: 2, pressure: 2, dir: 0.1, alt: -0.05 };
-  const z = -0.5 - 0.13 * 16 + 1.8 * 0.4 - 0.65 * 1 - 0.04 * 4 - 1.2 * 0.7 - 0.4 * 2 - 0.04 * 3 - 0.25 * 2 + 0.1 - 0.05;
+  const c = CHANCE_COEFFS;
+  const z = c.intercept + c.distance * 16 + c.angle * 0.4 + c.header * 1 + c.gkDistance * 4 + c.gkCoverage * 0.7 + c.defendersInPath * 2 + c.nearestDefender * 3 + c.pressure * 2 + 0.1 - 0.05;
   assert.ok(Math.abs(chanceZ(i) - z) < 1e-12);
   // P_op = 100/(1+e^-Z), sempre entre 0 e 100
   assert.ok(Math.abs(chanceQuality(i) - 100 / (1 + Math.exp(-z))) < 1e-9);

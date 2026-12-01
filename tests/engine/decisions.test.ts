@@ -221,6 +221,8 @@ test('Fase 7 (início): finalização perto do gol — gol muda o placar e há n
     let s = setup(seed, false);
     s = structuredClone({ ...s, roster: {} }) as MatchState;
     s.roster = setup(seed, false).roster;
+    // Frequência 10 (limite 0): chuta sempre que tiver chance (garante o chute neste teste)
+    s.homeSetup = withInstructions(s.homeSetup, { withBall: { shotFrequency: 10 } });
     const fw = out(s, 'home')[9]!;
     fw.pos = { x: 95, y: 34 }; // casa ataca para x = 105 no 1º tempo
     for (const p of s.players) if (p.side === 'away' && !p.isGoalkeeper) p.pos = { x: 60, y: p.pos.y };
@@ -251,6 +253,9 @@ test('Fase 7 (início): finalização perto do gol — gol muda o placar e há n
 
 test('Fase 7 em jogo (autoPlay): 90 min com finalizações e placar coerente com os gols', () => {
   let s = setup(3);
+  // Frequência 8 (mais chutes) — o padrão 5 é medido em xg-calibration/STATUS
+  s.homeSetup = withInstructions(s.homeSetup, { withBall: { shotFrequency: 8 } });
+  s.awaySetup = withInstructions(s.awaySetup, { withBall: { shotFrequency: 8 } });
   while (!s.finished) s = step(s, 1);
   const shots = s.events.filter((e) => e.type === 'shot').length;
   const goals = s.events.filter((e) => e.type === 'goal');
@@ -262,6 +267,15 @@ test('Fase 7 em jogo (autoPlay): 90 min com finalizações e placar coerente com
   for (const p of s.players) if (p.isGoalkeeper) assert.ok(p.side === 'away' ? p.pos.x < 105 / 2 : p.pos.x > 105 / 2, `${p.side} x=${p.pos.x}`);
 });
 
+test('resp. 01/12: Frequência 0 — mesmo sem nenhum chute o jogo não trava (o portador continua passando)', () => {
+  let s = setup(1);
+  s.homeSetup = withInstructions(s.homeSetup, { withBall: { shotFrequency: 0 } });
+  s.awaySetup = withInstructions(s.awaySetup, { withBall: { shotFrequency: 0 } });
+  while (!s.finished) s = step(s, 1);
+  assert.equal(s.events.filter((e) => e.type === 'shot').length, 0);
+  assert.ok(s.events.filter((e) => e.type === 'pass').length > 500);
+  assert.ok((s.stats?.home.chancesCreated ?? 0) + (s.stats?.away.chancesCreated ?? 0) > 0);
+});
 
 /** estado de teste editável (roster compartilhado, resto copiado) */
 function editable(s: MatchState): MatchState {

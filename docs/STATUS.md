@@ -1,5 +1,67 @@
 
-## MOTOR — sessão 2026-11-30 (noite)
+## MOTOR — sessão 2026-12-01 (madrugada) — calibração do chute pelo xG real (resp. do Ricardo de 01/12)
+
+### ATUALIZAÇÃO 00:40 — alternativa (b) do Ricardo aplicada (substitui os itens 2–3 e a pergunta 1 abaixo)
+- **Decisão de chutar** (`shotDecisionValue`): resultado = média dos 4 atributos/100 × **min(1, xG da jogada ÷ xG típico da distância)**; chuta se > 0,5 − 0,1·(Frequência − 5). Máximo = 1.
+- **xG típico da distância** (`typicalXg(d)` + `TYPICAL_XG_PARAMS` em shooting.ts, PROVISÓRIO): xG da 7.5 de um chute central à distância d, goleiro médio na linha, situação "marcado" (1 defensor na trajetória, pressão direta, defensor a 2 m — a coluna "marcado", que bate com o xG real médio) × `typicalScale` = **4,35** (calibrado para a frequência de chutes). Na prática a referência fica perto da coluna "livre" (16 m: 0,10 × 4,35 ≈ 0,44); ou seja, no padrão só chuta quem tem uma chance perto da de um chute livre daquela distância (ajustada pelos atributos).
+- **Medido em 90 min** (`createDemoClubs(2026)`, autoPlay, os dois times com a mesma Frequência):
+  | Frequência | sementes | finalizações/jogo | gols/jogo |
+  |---|---|---|---|
+  | 0 | 1–3 | 0 | 0 |
+  | 3 | 1–3 | 0,3 | 0 |
+  | **5 (padrão)** | 1–10 | **23,0** (18–30) | **3,6** (1–7) |
+  | 7 | 1–3 | 56,7 | 6,7 |
+  | 10 | 1–3 | 75,3 | 6,3 |
+  Sensibilidade da escala no nível 5 (10 sementes): 4,25 → 25,4 chutes/4,7 gols; 4,35 → 23,0/3,6; 4,4 → 21,4/3,1; 4,5 → 18,7/2,3; 5 → ~17/2,3 (3 sem.); 8 → ~0,7. Oportunidades criadas ~90–100/jogo.
+- O jogo não trava sem chutes (Frequência 0 → 0 chutes, ~1.300 passes; teste).
+- **Testes (00:40)**: motor **89/89**; `npx tsc -p .` limpo; `node tests/ui/smoke.mjs` → **SMOKE OK** (gol com `?seed=2` voltou a aparecer). Na unit da interface (semente 11, clubes do VISUAL) saiu 61 finalizações e placar 0–10 — diferença de força entre os clubes daquela semente; calibrar junto.
+- **Perguntas novas ao Ricardo**: (1) A instrução ficou muito "degrau": 3 → quase nenhum chute, 5 → ~23, 7 → ~57. Quer um passo menor que 10% por ponto (ex.: 5%)? (2) Conversão no padrão ≈ 15% (real ≈ 10–11%) — aceitável por ora? (3) Confirma o "xG típico" = situação marcada × 4,35 (≈ chute livre da distância) como referência?
+
+
+### O que foi feito
+1. **Fórmula 7.5 calibrada pelo xG real** (`CHANCE_COEFFS` em `src/game-engine/shooting.ts`): a ESTRUTURA logística continua a mesma, só os números mudaram (PROVISÓRIOS, calibrados pelo xG real). Intercepto 1,995; distância −0,186/m; ângulo 3,0; cabeceio −1,0; GD −0,20·max(0,10−GD); GC −1,50; defensor na trajetória −0,80 (cada); DF −0,08·max(0,5−DF); pressão −0,45 por nível. Intercepto e distância resolvidos para bater exatamente as âncoras do Ricardo (pênalti 0,775; 30 m 0,030).
+   Tabela de calibração (goleiro médio, xG 0–1; "marcado" = 1 defensor na trajetória + pressão direta, defensor a 2 m):
+   | situação | livre | marcado | cabeceio livre |
+   |---|---|---|---|
+   | pênalti (11 m central, goleiro na linha) | **0,775** | 0,33 | 0,56 |
+   | 6 m central, goleiro na linha | 0,93 | 0,67 | 0,84 |
+   | 6 m central, goleiro saiu 2 m | 0,87 | 0,49 | 0,71 |
+   | 13 m central | 0,64 | 0,21 | 0,40 |
+   | 16 m central | 0,44 | **0,10** | 0,22 |
+   | 20 m central | 0,22 | 0,04 | 0,09 |
+   | 25 m central | 0,08 | 0,013 | 0,03 |
+   | 30 m central | **0,030** | 0,004 | 0,011 |
+   | ângulo fechado, 2 m da linha de fundo (x=103, y=26) | 0,21 | 0,04 | 0,09 |
+   | ângulo fechado, 14 m (x=100, y=20) | 0,15 | 0,02 | 0,06 |
+   Limite da estrutura: como a fórmula é monótona na distância, "pênalti 0,78" faz um chute LIVRE de mais perto valer mais (6 m livre ≈ 0,9). O xG real médio de 6 m (~0,4) e de 16 m (~0,1) bate com a coluna "marcado" (o xG real mistura situações com marcação). Ver pergunta 1.
+2. **Decisão de chutar exatamente como definido em 01/12** (`shotDecisionValue`): média simples (Finalização até 18 m / Chute de longa distância acima, Compostura, Disciplina tática, energia) ÷ 100 × xG (0–1); chuta se > 0,5 − 0,1·(Frequência − 5). **Removida** a referência artificial `shotDecisionPopReferencePct` (o máximo é 1).
+   Chance de gol usada = **P_oportunidade da 7.5** (não a P_gol da 7.1/7.2): o xG real mede a situação, não quem chuta/defende; a P_gol soma M_finalizador (o finalizador já está na média — contaria duas vezes), M_goleiro e um sorteio I. A P_gol continua sendo usada para resolver o chute (gol ou defesa).
+3. **Medido em 90 min** (`createDemoClubs(2026)`, autoPlay, as duas equipes com a mesma Frequência; média por jogo):
+   | Frequência | sementes | finalizações | gols | oportunidades criadas |
+   |---|---|---|---|---|
+   | 5 (padrão) | 1–5 | **0** (0 em todas) | 0 | 103 |
+   | 6 | 1–3 | 0,3 | 0 | 110 |
+   | 7 | 1–3 | 3,7 | 1,7 | 111 |
+   | 8 | 1–5 | 24,2 (14–31) | 11,2 (7–16) | 121 |
+   | 10 | 1–5 | 76,8 (69–87) | 6,6 (4–9) | 77 |
+   Por quê: a média dos 4 atributos dos jogadores de linha do demo (energia 100) vai de 0,55 a 0,79 (mediana 0,67); no nível 5 o jogador mediano só chuta com xG > 0,75 (≈ livre a ≤ 11 m), o que quase não acontece. No nível 8 só chuta com xG alto → conversão ~46% (real: ~10%). Futebol real: ~25 finalizações e ~2,7 gols por jogo.
+   **O jogo não trava** sem chutes: o portador segue passando (~1.280 passes/jogo); teste novo garante isso. NÃO inventei outra regra (ver pergunta 1).
+
+### Testes (01/12, ~00:35)
+- `node --import tsx --test tests/engine/*.test.ts` → **89/89**. Novo `tests/engine/xg-calibration.test.ts` (âncoras do Ricardo, tabela livre e marcada, monotonia, exemplos da decisão "100% × 0,01 = 1% não chuta" e "100% × 0,5"). Ajustados: `shooting.test.ts` (termo a termo com `CHANCE_COEFFS`), `respostas3011.test.ts` (sem referência), `decisions.test.ts` (chute a 10 m com Frequência 10; 90 min com Frequência 8; novo: nível 5 sem chutes não trava).
+- `npx tsc -p .` limpo.
+- `node tests/ui/smoke.mjs` → **1 falha**: "gol não apareceu em 20 s com ?seed=2" — só porque no nível 5 ninguém chuta mais. Avisado o VISUAL em COMUNICACAO.md (não editei tests/ui/).
+
+### Perguntas para o Ricardo
+1. **Decisão de chutar no padrão (Frequência 5) = nenhum chute em 90 min.** Com a regra de 01/12 (média × xG > 0,5) e o xG real, um jogador médio (média 0,67) só chuta quando o xG passa de 0,75 — praticamente só livre, de frente, a menos de 11 m. No real são ~12 chutes por time, a maioria com xG abaixo de 0,10. Qual destas prefere?
+   - (a) **Manter a regra e mudar o padrão** da Frequência de finalizações (ex.: 8 → ~24 chutes, mas ~11 gols por jogo — conversão alta demais, porque só chuta quando a chance é ótima);
+   - (b) **Comparar o xG com o xG típico** daquela distância (ex.: "chance melhor que a média de um chute dali" → o resultado vira uma razão, e 0,5 passa a significar "metade da chance típica");
+   - (c) **Limite mais baixo e passo menor**: ex.: limite no 5 = 0,05 (5%) e cada ponto muda pouco (ex.: ×1,5 por ponto), de modo que no 5 saiam ~12 chutes por time com xG médio ~0,1;
+   - (d) **Média × xG decide a vontade, mas também chuta quando não há passe melhor** (perto da área sem opção de passe, chuta mesmo com xG baixo — como no futebol real);
+   - (e) outra regra que o Ricardo definir.
+2. **Calibração do xG "livre" × "marcado"**: com a estrutura 7.5, pênalti 0,78 obriga um chute livre a 6 m a valer ~0,9 e a 16 m ~0,44 (o xG real médio dessas distâncias — 0,4 e 0,1 — aparece quando há marcação/pressão). Aceita, ou quer acrescentar à fórmula um termo de "pênalti/bola parada" (aí o chute livre de jogo corrido de 11 m cairia para ~0,3)?
+
+## MOTOR — sessão 2026-11-30 (noite) (anterior; perguntas 1, 3, 4, 5 ainda abertas)
 
 ### O que foi feito (src/game-engine/) — respostas do Ricardo de 30/11; contrato só com mudanças ADITIVAS
 1. **Resp. 2 — alturas e compactação** (`TACTICS_PARAMS`): Altura do bloco, da linha defensiva e do meio-campo = 10% do comprimento do campo por ponto a partir de 5 (10,5 m; em 0/10 = 52,5 m); Compactação = 10% da distância desenhada por ponto (acima de 5 aproxima, abaixo afasta). Clamps mantidos: linhas dentro do campo (8–97 m) e em ordem (defesa < meio < ataque, folga mínima 4 m). Na Compactação sem posse (56) a aproximação vale nas linhas (x) **e também na largura (y)** — o "y" é PROVISÓRIO (ver pergunta 1).
@@ -30,7 +92,7 @@
 
 ### Perguntas para o Ricardo
 1. **Compactação sem posse**: além de aproximar as linhas (frente–trás), deve também fechar a largura (lados)? Hoje faz os dois, 10% por ponto.
-2. **Decisão de chutar — "valor máximo possível"**: pela fórmula 7.5 a chance de gol de um chute quase nunca passa de 50% (pênalti livre ≈ 21%), então "média × chance > 50%" não acontece e ninguém chuta. Usei como "máximo possível" a chance de um chute livre e central a ~16 m (10%) — ou seja, a chance é comparada com essa referência. Aceita? Ou prefere outra referência (ex.: pênalti, 21%)?
+2. ~~Decisão de chutar — "valor máximo possível"~~ respondida em 01/12 (sem referência; ver sessão 01/12).
 3. **Posições das formações** (proposta): 4 ou 5 defensores → os dos lados são Laterais, o resto Zagueiros; 3 defensores → 3 Zagueiros. Meio com 3 → Meia, Volante, Meia; com 4 → Ponta D, Meia, Meia, Ponta E; com 5 → Ponta D, Meia, Volante, Meia, Ponta E. Formações com dois meios (4-2-3-1, 4-1-4-1, 4-3-1-2): o de trás é Volante; o da frente com 1 = Meia ofensivo, com 3 = Ponta D, Meia ofensivo, Ponta E. Ataque com 3 → Ponta D, Centroavante, Ponta E; com 1 ou 2 → Centroavante(s). Está bom? (Ex.: os alas do 3-5-2 ficaram como Pontas.)
 4. **Substituição**: o reserva entra com energia 100? (usei 100.)
 5. **Pressão no nível 0**: "nenhum ou 1" — escolhi nenhum. Confirma?

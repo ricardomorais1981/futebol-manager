@@ -53,6 +53,8 @@ export {
   SHOOTING_PARAMS,
   chanceZ,
   chanceQuality,
+  typicalXg,
+  TYPICAL_XG_PARAMS,
   goalProbability,
   goalCenter,
   visibleGoalAngle,
