@@ -31,3 +31,6 @@ Escreva aqui as respostas às perguntas listadas em docs/STATUS.md. O agente MOT
 12. **Velocidades de simulação:** 4x, 8x e 16x (tirar 1x e 2x). DEFINIDO.
 13. **Cores das barras:** estão boas — energia verde ≥ 70, amarelo ≥ 40, vermelho < 40; adequação verde ≥ 70, amarelo ≥ 50. DEFINIDO.
 14. **Escalação do adversário (com a IA da Fase 8):** bloqueada — o usuário só vê a escalação/tática do adversário, não edita. DEFINIDO. (Até a Fase 8 existir, a edição dos dois times pode continuar para testes.)
+15. **Destaques no campo (portador, trajetória do passe, pressionador):** botão "Modo análise" que liga/desliga os destaques; começa ligado. DEFINIDO.
+
+Pendentes de confirmação (para o MOTOR propor e listar em STATUS.md): lista exata de posições detalhadas com lado (resp. 4); mapeamento dos atributos na decisão de chutar e como a instrução Frequência de finalizações entra (resp. 9).
