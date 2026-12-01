@@ -140,3 +140,11 @@ fieldset:disabled { opacity: 0.6; }
 .nota-estat { color: #9aa7b2; font-size: 11px; margin: 4px 0 8px; }
 .bola-livre { max-width: 560px; margin: 8px 0; }
 .esc-reservas .saiu { color: #ff8a80; font-size: 11px; }
+/* posição detalhada (lista enxuta de 10) abaixo da sigla do slot */
+.esc-slots .pos { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.esc-slots .pos b { font-weight: 600; color: #c9d3db; font-size: 11.5px; }
+.esc-slots .pos small { color: #8a97a3; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.esc-slots li { grid-template-columns: 86px 28px 1fr; }
+.esc-colunas section:first-child .esc-slots li { grid-template-columns: 86px 20px 28px 1fr; }
+.eventos li.ev-shotOffTarget { color: #b8c2cb; }
+.eventos li.ev-shotBlocked { color: #ffb27a; }

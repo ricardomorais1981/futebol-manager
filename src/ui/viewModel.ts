@@ -34,6 +34,8 @@ export interface PartidaView {
   pressionadorId?: string;
   /** todos os que pressionam o portador (resp. 5: até 3 conforme a Intensidade da pressão); o 1º = pressionadorId */
   pressionadoresIds?: string[];
+  /** Fase 7: última finalização (trajetória em linha reta do motor, `MatchState.lastShot`), se houver */
+  ultimoChute?: ChuteView;
   /** partida jogando sozinha (autoPlay) */
   automatico?: boolean;
   /** estatísticas por time [casa, fora] (resp. 10 do Ricardo, 30/11); null = sem dado ("—") */
@@ -103,3 +105,29 @@ export function golRecente(p: PartidaView): 0 | 1 | null {
   }
   return null;
 }
+
+/** Fase 7: resultado e trajetória de uma finalização (coordenadas da tela, metros) */
+export type ResultadoChute = 'goal' | 'saved' | 'wide' | 'blocked';
+export interface ChuteView {
+  segundos: number;
+  lado: 0 | 1;
+  de: { x: number; y: number };
+  para: { x: number; y: number };
+  resultado: ResultadoChute;
+}
+
+/** a trajetória do chute fica na tela por DESTAQUE_CHUTE_S segundos de jogo (só visual) */
+export const DESTAQUE_CHUTE_S = 3;
+/** opacidade (1 → 0) da trajetória do último chute; 0 = não desenhar */
+export function opacidadeChute(p: PartidaView): number {
+  const c = p.ultimoChute;
+  if (!c) return 0;
+  const dt = p.segundos - c.segundos;
+  if (dt < 0 || dt >= DESTAQUE_CHUTE_S) return 0;
+  return 1 - 0.7 * (dt / DESTAQUE_CHUTE_S);
+}
+
+/** cor da trajetória pelo resultado (mesmas cores da lista de eventos) */
+export const COR_CHUTE: Record<ResultadoChute, string> = {
+  goal: '#ffe14d', saved: '#c9b6ff', wide: '#e8ecef', blocked: '#ff8a3d',
+};

@@ -23,6 +23,7 @@ import {
 import { MOVEMENT_PARAMS } from './movement';
 import { applyCollectiveInstructions, individualShiftX, TACTICS_PARAMS, validateCollectiveInstructions, validateIndividualInstructions } from './tactics';
 import { advanceBall, applyShortPass, attachBall, carrySpeedFactorOf } from './ball';
+import { GK_POSITIONING_PARAMS, goalkeeperPositioningOf, goalkeeperPositioningTarget } from './shooting';
 import { carrierDecision, carryTarget, choosePressers, looseBallChasers, tryTackle } from './decisions';
 
 function getPlayer(state: MatchState, id: string): Player {
@@ -325,9 +326,11 @@ function advance(s: MatchState, dt: number) {
       placeAtTargets(s);
       kickoffBall(s, conceded);
       s.events.push({ t: s.timeSeconds, type: 'kickoff', side: conceded, text: 'Saída de bola' });
-    } else if (newEv.some((e) => e.type === 'save')) {
-      const gk = s.players.find((p) => p.playerId === s.ball.carrierId)!;
-      applyPossession(s, gk.side);
+    } else if (newEv.some((e) => e.type === 'shotBlocked')) {
+      applyPossession(s, null); // 7.4: rebote do bloqueio = bola livre
+    } else if (newEv.some((e) => e.type === 'save' || e.type === 'shotOffTarget')) {
+      const gk = s.players.find((p) => p.playerId === s.ball.carrierId);
+      applyPossession(s, gk ? gk.side : null); // sem portador = rebote do goleiro (bola livre)
     }
     // pressão e desarme (resp. 5/7): até N adversários (Intensidade da pressão) pressionam e tentam desarmar
     if (!passed && s.ball.carrierId === carrier.playerId && !s.ball.kickoff) {
@@ -359,6 +362,12 @@ function advance(s: MatchState, dt: number) {
       // Fase 6: o destinatário do passe vai ao encontro da bola
       if (loose && ps.playerId === ball.intendedReceiverId) ps.target = { ...ball.pos };
       if (s.autoPlay && ps.playerId === ball.carrierId && !ps.isGoalkeeper && !ball.kickoff) ps.target = carryTarget(s, ps); // goleiro não conduz (PROVISÓRIO)
+      // Fase 7 (PROVISÓRIO): goleiro se posiciona conforme a bola perto do gol (Posicionamento)
+      if (s.autoPlay && GK_POSITIONING_PARAMS.enabled && ps.isGoalkeeper && ps.playerId !== ball.carrierId) {
+        const goalX = attacksPositiveX(ps.side, s.period) ? 0 : PITCH_LENGTH;
+        const gkT = goalkeeperPositioningTarget(ps.target, ball.pos, goalX, goalkeeperPositioningOf(getPlayer(s, ps.playerId)));
+        if (gkT) ps.target = gkT;
+      }
     }
     // quem vai buscar a bola livre não espera o tempo de reação da transição (já está reagindo à bola)
     if (chase) ps.target = chase;
@@ -423,6 +432,8 @@ export function emptyTeamStats(): TeamMatchStats {
     possessionPct: 50,
     shots: 0,
     shotsOnTarget: 0,
+    shotsBlocked: 0,
+    shotsOffTarget: 0,
     passesCompleted: 0,
     passesFailed: 0,
     tackles: 0,

@@ -230,14 +230,16 @@ test('Fase 7 (início): finalização perto do gol — gol muda o placar e há n
     const inp = shotInputsFor(s, fw);
     assert.ok(Math.abs(inp.distance - 10) < 1e-9 && inp.pressure === 0);
     const r = tryShot(s, fw);
-    assert.ok(r === 'goal' || r === 'saved');
+    assert.ok(r === 'goal' || r === 'saved' || r === 'wide' || r === 'blocked');
     assert.ok(s.events.some((e) => e.type === 'shot' && e.text.startsWith('Finalização: ')));
     if (r === 'goal') {
       goals++;
       assert.equal(s.score.home, 1);
     } else {
       saves++;
-      assert.ok(s.players.find((p) => p.playerId === s.ball.carrierId)!.isGoalkeeper);
+      // goleiro segura (ou, na defesa com rebote — Segurança, Fase 7 — a bola fica livre); bloqueio = bola livre
+      if (s.ball.carrierId) assert.ok(s.players.find((p) => p.playerId === s.ball.carrierId)!.isGoalkeeper);
+      else assert.ok(r === 'blocked' || s.events.some((e) => e.type === 'save' && e.text.endsWith('(rebote)')));
     }
   }
   assert.ok(goals > 0 && saves > 0, `gols ${goals}, defesas ${saves}`);

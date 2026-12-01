@@ -411,7 +411,26 @@ export interface BallState {
   chaserIds?: string[];
 }
 
-export type MatchEventType = 'kickoff' | 'possessionChange' | 'halfTime' | 'fullTime' | 'pass' | 'reception' | 'tackle' | 'interception' | 'shot' | 'goal' | 'save' | 'substitution';
+export type MatchEventType = 'kickoff' | 'possessionChange' | 'halfTime' | 'fullTime' | 'pass' | 'reception' | 'tackle' | 'interception' | 'shot' | 'goal' | 'save' | 'substitution' | 'shotOffTarget' | 'shotBlocked';
+
+/** Fase 7: resultado de uma finalização. */
+export type ShotOutcome = 'goal' | 'saved' | 'wide' | 'blocked';
+
+/**
+ * Fase 7: trajetória da última finalização (para a interface desenhar). Linha reta (chute
+ * rasteiro/sem altura — TODO altura/curva). `to` = ponto visado na linha de fundo (dentro do
+ * gol em gol/defesa; fora das traves no chute para fora); no bloqueio, `to` = ponto onde o
+ * defensor bloqueou (`blockerId`).
+ */
+export interface ShotTrajectory {
+  t: number;
+  side: Side;
+  shooterId: string;
+  from: Vec2;
+  to: Vec2;
+  outcome: ShotOutcome;
+  blockerId?: string;
+}
 
 export interface MatchEvent {
   t: number; // segundos de jogo
@@ -436,6 +455,8 @@ export interface MatchConfig {
 }
 
 export interface MatchState {
+  /** Fase 7: trajetória da última finalização (ausente até o 1º chute). */
+  lastShot?: ShotTrajectory;
   timeSeconds: number; // tempo de jogo decorrido
   period: 1 | 2;
   finished: boolean;
@@ -474,6 +495,9 @@ export interface TeamMatchStats {
   possessionPct: number;
   shots: number;
   shotsOnTarget: number;
+  /** Fase 7: finalizações bloqueadas por defensor (7.4) e para fora. Opcionais (aditivo); shots = noGol + bloqueadas + fora. */
+  shotsBlocked?: number;
+  shotsOffTarget?: number;
   passesCompleted: number;
   passesFailed: number;
   tackles: number;

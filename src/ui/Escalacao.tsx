@@ -3,7 +3,8 @@
 // os MESMOS 11 nas duas formações; o treinador pode trocar jogadores entre posições.
 // A validação é sempre a do motor (validateTeamSetup); a interface não cria regras.
 import { useState } from 'react';
-import { FORMATIONS, FORMATION_IDS, computeRoleSuitability, withFormationWithoutBall } from '../game-engine/index';
+import { DETAILED_POSITION_LABELS_PT, FORMATIONS, FORMATION_IDS, computeRoleSuitability, detailedPositionsOf, withFormationWithoutBall } from '../game-engine/index';
+import type { DetailedPosition } from '../game-engine/index';
 import type { Club, FormationId, Player, SlotRole, TeamSetup } from '../game-engine/types';
 import type { FontePartida } from './fonte';
 import { t } from './i18n';
@@ -44,6 +45,8 @@ export function trocarSemPosse(s: TeamSetup, slot: number, novoId: string): Team
 
 function MiniCampo({ formacao, slots, clube }: { formacao: FormationId; slots: string[]; clube: Club }) {
   const num = (id: string) => clube.squad.find((p) => p.id === id)?.shirtNumber ?? '?';
+  const nomeDe = (id: string) => clube.squad.find((p) => p.id === id)?.name ?? '';
+  const pos = posicoesDetalhadas(formacao);
   return (
     <svg className="mini-campo" viewBox="-2 -2 109 72" role="img" aria-label={formacao}>
       <rect x="-2" y="-2" width="109" height="72" fill="#2e7d32" />
@@ -56,6 +59,7 @@ function MiniCampo({ formacao, slots, clube }: { formacao: FormationId; slots: s
       </g>
       {FORMATIONS[formacao].slots.map((sl) => (
         <g key={sl.index} transform={`translate(${sl.x} ${68 - sl.y})`}>
+          <title>{`${pos[sl.index] ? DETAILED_POSITION_LABELS_PT[pos[sl.index]!] : sl.label} — ${num(slots[sl.index]!)} ${nomeDe(slots[sl.index]!)}`}</title>
           <circle r="3.2" fill={sl.role === 'GK' ? '#f2c230' : clube.colors.primary} stroke="#fff" strokeWidth="0.5" />
           <text y="1.3" textAnchor="middle" fontSize="3.6" fontWeight="700" fill={sl.role === 'GK' ? '#111' : '#fff'}>{num(slots[sl.index])}</text>
         </g>
@@ -64,10 +68,25 @@ function MiniCampo({ formacao, slots, clube }: { formacao: FormationId; slots: s
   );
 }
 
-/** Adequação à Função (Doc. Mestre 2.5; cálculo do motor, pesos provisórios), 1–100 */
-function Adequacao({ jogador, papel, contexto }: { jogador?: Player; papel: SlotRole; contexto: 'withBall' | 'withoutBall' }) {
+/** Posições detalhadas (lista enxuta de 10, resp. 4/A) de cada slot; mapeamento slot→posição é PROPOSTA do MOTOR. */
+export function posicoesDetalhadas(formacao: FormationId): (DetailedPosition | undefined)[] {
+  try { return detailedPositionsOf(formacao); } catch { return []; }
+}
+
+/** Rótulo da posição detalhada (ex.: "Lateral direito") + sigla do slot da formação. */
+function Posicao({ sigla, pos }: { sigla: string; pos?: DetailedPosition }) {
+  return (
+    <span className="pos" data-testid="esc-posicao" title={pos ? DETAILED_POSITION_LABELS_PT[pos] : sigla}>
+      <b>{sigla}</b>{pos && <small data-testid="esc-pos-detalhada">{DETAILED_POSITION_LABELS_PT[pos]}</small>}
+    </span>
+  );
+}
+
+/** Adequação à Função (Doc. Mestre 2.5; cálculo do motor, pesos provisórios), 1–100.
+ *  Com a posição detalhada, a experiência usada é a da posição (resp. 4 do Ricardo). */
+function Adequacao({ jogador, papel, contexto, pos }: { jogador?: Player; papel: SlotRole; contexto: 'withBall' | 'withoutBall'; pos?: DetailedPosition }) {
   if (!jogador) return <span className="adeq" />;
-  const v = Math.round(computeRoleSuitability(jogador, papel, contexto));
+  const v = Math.round(computeRoleSuitability(jogador, papel, contexto, pos));
   return <span className={`adeq ${v >= 70 ? 'alta' : v >= 50 ? 'media' : 'baixa'}`} title={t('adequacao')} data-testid="esc-adequacao">{v}</span>;
 }
 
@@ -100,6 +119,8 @@ export function Escalacao({ esc, aoAplicar, subs, emCampo, emAndamento = false, 
   };
   const jogador = (id: string) => clube.squad.find((p) => p.id === id);
   const titulares = new Set(s.slotsWithBall);
+  const posCom = posicoesDetalhadas(s.formationWithBall);
+  const posSem = posicoesDetalhadas(s.formationWithoutBall);
   const reservas = clube.squad.filter((p) => !titulares.has(p.id));
   const aplicar = () => {
     const e = esc.aplicar(lado, s);
@@ -122,7 +143,9 @@ export function Escalacao({ esc, aoAplicar, subs, emCampo, emAndamento = false, 
         {erros.length > 0 && <span className="erro" data-testid="esc-erros">{erros.join('; ')}</span>}
       </div>
       {emAndamento && subs && emCampo && !soLeitura && (
-        <div key={lado}><Substituicoes subs={subs} clube={clube} lado={lado} emCampo={emCampo(lado)} aoSubstituir={() => { setRascunhos(atuais()); aoSubstituir?.(); }} /></div>
+        <div key={lado}><Substituicoes subs={subs} clube={clube} lado={lado} emCampo={emCampo(lado)}
+          posicaoDe={(id) => { const i = s.slotsWithBall.indexOf(id); const pos = i >= 0 ? posCom[i] : undefined; return pos ? DETAILED_POSITION_LABELS_PT[pos] : undefined; }}
+          aoSubstituir={() => { setRascunhos(atuais()); aoSubstituir?.(); }} /></div>
       )}
       <fieldset className="esc-colunas" disabled={soLeitura}>
         <section>
@@ -136,9 +159,9 @@ export function Escalacao({ esc, aoAplicar, subs, emCampo, emAndamento = false, 
           <ol className="esc-slots">
             {FORMATIONS[s.formationWithBall].slots.map((sl) => (
               <li key={sl.index}>
-                <span className="pos">{sl.label}</span>
+                <Posicao sigla={sl.label} pos={posCom[sl.index]} />
                 <button className="info" title={t('verFicha')} data-testid={`esc-ficha-${sl.index}`} onClick={() => setFichaId(s.slotsWithBall[sl.index]!)}>i</button>
-                <Adequacao jogador={jogador(s.slotsWithBall[sl.index]!)} papel={sl.role} contexto="withBall" />
+                <Adequacao jogador={jogador(s.slotsWithBall[sl.index]!)} papel={sl.role} contexto="withBall" pos={posCom[sl.index]} />
                 <select data-testid={`esc-com-${sl.index}`} value={s.slotsWithBall[sl.index]} onChange={(e: { target: { value: string } }) => atualizar(escolherTitular(s, sl.index, e.target.value))}>
                   {clube.squad.map((p) => (
                     <option key={p.id} value={p.id}>{p.shirtNumber} · {p.name}{titulares.has(p.id) ? '' : ` (${t('reserva')})`}</option>
@@ -158,8 +181,8 @@ export function Escalacao({ esc, aoAplicar, subs, emCampo, emAndamento = false, 
           <ol className="esc-slots">
             {FORMATIONS[s.formationWithoutBall].slots.map((sl) => (
               <li key={sl.index}>
-                <span className="pos">{sl.label}</span>
-                <Adequacao jogador={jogador(s.slotsWithoutBall[sl.index]!)} papel={sl.role} contexto="withoutBall" />
+                <Posicao sigla={sl.label} pos={posSem[sl.index]} />
+                <Adequacao jogador={jogador(s.slotsWithoutBall[sl.index]!)} papel={sl.role} contexto="withoutBall" pos={posSem[sl.index]} />
                 <select data-testid={`esc-sem-${sl.index}`} value={s.slotsWithoutBall[sl.index]} onChange={(e: { target: { value: string } }) => atualizar(trocarSemPosse(s, sl.index, e.target.value))}>
                   {s.slotsWithBall.map((id) => (
                     <option key={id} value={id}>{jogador(id)?.shirtNumber} · {jogador(id)?.name}</option>

@@ -1,6 +1,6 @@
 // Desenho do campo em Canvas 2D. Medidas oficiais em metros (campo 105 x 68).
 import type { PartidaView } from './viewModel';
-import { corContraste } from './viewModel';
+import { COR_CHUTE, corContraste, opacidadeChute } from './viewModel';
 
 export const CAMPO = { comprimento: 105, largura: 68 } as const;
 export const MARGEM = 4; // metros de grama em volta das linhas
@@ -105,6 +105,10 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
     ctx.restore();
   }
 
+  // Fase 7: trajetória da última finalização (linha reta do motor; some em DESTAQUE_CHUTE_S s de jogo)
+  const alfa = opacidadeChute(p);
+  if (alfa > 0 && p.ultimoChute) desenharChute(ctx, p.ultimoChute, X, Y, raio, alfa);
+
   for (const j of p.jogadores) {
     const clube = p.clubes[j.lado];
     const cor = j.goleiro && clube.goleiro ? clube.goleiro : clube.cores.camisa;
@@ -161,6 +165,31 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
   ctx.arc(X(pb.x), Y(pb.y), rb, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+}
+
+/** linha cheia do chute com marca no fim: gol/defesa = círculo; para fora = X; bloqueio = traço perpendicular */
+function desenharChute(ctx: CanvasRenderingContext2D, c: NonNullable<PartidaView['ultimoChute']>,
+  X: (m: number) => number, Y: (m: number) => number, raio: number, alfa: number) {
+  const x1 = X(c.de.x), y1 = Y(c.de.y), x2 = X(c.para.x), y2 = Y(c.para.y);
+  ctx.save();
+  ctx.globalAlpha = alfa;
+  ctx.strokeStyle = COR_CHUTE[c.resultado];
+  ctx.lineWidth = Math.max(2, raio * 0.28);
+  ctx.lineCap = 'round';
+  linha(ctx, x1, y1, x2, y2);
+  const m = raio * 0.6;
+  if (c.resultado === 'wide') {
+    linha(ctx, x2 - m, y2 - m, x2 + m, y2 + m);
+    linha(ctx, x2 - m, y2 + m, x2 + m, y2 - m);
+  } else if (c.resultado === 'blocked') {
+    const d = Math.hypot(x2 - x1, y2 - y1) || 1;
+    const nx = -(y2 - y1) / d, ny = (x2 - x1) / d;
+    linha(ctx, x2 - nx * m * 1.6, y2 - ny * m * 1.6, x2 + nx * m * 1.6, y2 + ny * m * 1.6);
+  } else {
+    ctx.fillStyle = COR_CHUTE[c.resultado];
+    ctx.beginPath(); ctx.arc(x2, y2, m * 0.7, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
 }
 
 function linha(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number) {

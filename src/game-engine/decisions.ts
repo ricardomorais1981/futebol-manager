@@ -13,10 +13,10 @@
  * Ainda não usam as instruções coletivas (circulação, verticalidade…) — TODO.
  */
 import { BALL_PARAMS, applyShortPass, attachBall } from './ball';
-import { SHOOTING_PARAMS, typicalXg, goalkeeperReachOf, chanceQuality, goalkeeperCoverage, finisherRating, geometricInputs, goalProbability, goalkeeperRating } from './shooting';
+import { SHOOTING_PARAMS, SHOT_TRAJECTORY_PARAMS, shotTargetPoint, shotBlocker, reboundVelocity, goalkeeperParryChance, typicalXg, goalkeeperReachOf, chanceQuality, goalkeeperCoverage, finisherRating, geometricInputs, goalProbability, goalkeeperRating } from './shooting';
 import { maxSpeedOf } from './movement';
 import { createRng, nextFloat, nextGaussian } from './rng';
-import { PITCH_LENGTH, PITCH_WIDTH, type TeamSetup, type MatchState, type Player, type PlayerMatchState, type Side, type Vec2, type WithBallInstructionKey, type WithoutBallInstructionKey } from './types';
+import { PITCH_LENGTH, PITCH_WIDTH, type TeamSetup, type MatchState, type Player, type PlayerMatchState, type ShotOutcome, type Side, type Vec2, type WithBallInstructionKey, type WithoutBallInstructionKey } from './types';
 
 export const DECISION_PARAMS = {
   /** tempo (s) com a bola antes de decidir, para Tomada de decisão 1 e 100 */
@@ -414,7 +414,7 @@ export function shotDecisionThreshold(shotFrequencyLevel: number): number {
   return Math.max(0, Math.min(1, DECISION_PARAMS.shotDecisionThresholdNeutral - v * (shotFrequencyLevel - 5)));
 }
 
-export function tryShot(s: MatchState, carrier: PlayerMatchState): 'goal' | 'saved' | undefined {
+export function tryShot(s: MatchState, carrier: PlayerMatchState): ShotOutcome | undefined {
   const inp = shotInputsFor(s, carrier);
   if (inp.distance > DECISION_PARAMS.shootMaxDistance || !inp.gk) return undefined;
   const shooter = s.roster[carrier.playerId]!;
@@ -433,23 +433,66 @@ export function tryShot(s: MatchState, carrier: PlayerMatchState): 'goal' | 'sav
   const rng = createRng(s.rngState);
   const p = goalProbability(pOp, A, G, nextFloat(rng));
   const goal = nextFloat(rng) * 100 < p;
+  // Fase 7 (trajetória, PROVISÓRIO): gol → ponto dentro do gol; senão: para fora ou no gol (defesa),
+  // e um defensor que fecha a linha do chute bloqueia (7.4) — ver SHOT_TRAJECTORY_PARAMS.
+  const dir = attackDirection(carrier.side, s.period);
+  const onTarget = goal || nextFloat(rng) >= SHOT_TRAJECTORY_PARAMS.wideShareOfMisses;
+  const from = { ...carrier.pos };
+  const target = shotTargetPoint(dir, onTarget, nextFloat(rng), nextFloat(rng));
+  const blocker = goal
+    ? undefined
+    : shotBlocker(from, target, s.players.filter((q) => q.side !== carrier.side && !q.isGoalkeeper));
+  const outcome: ShotOutcome = goal ? 'goal' : blocker ? 'blocked' : onTarget ? 'saved' : 'wide';
+  const rb1 = nextFloat(rng);
+  const rb2 = nextFloat(rng);
   s.rngState = rng.state;
   if (st) {
     st.shots++;
-    st.shotsOnTarget++; // TODO Fase 7: chute para fora/bloqueado; hoje todo chute vai no gol (gol ou defesa)
+    if (outcome === 'goal' || outcome === 'saved') st.shotsOnTarget++;
+    if (outcome === 'blocked') st.shotsBlocked = (st.shotsBlocked ?? 0) + 1;
+    if (outcome === 'wide') st.shotsOffTarget = (st.shotsOffTarget ?? 0) + 1;
   }
+  s.lastShot = {
+    t: s.timeSeconds,
+    side: carrier.side,
+    shooterId: carrier.playerId,
+    from,
+    to: blocker ? { ...blocker.pos } : target,
+    outcome,
+    ...(blocker ? { blockerId: blocker.playerId } : {}),
+  };
   s.events.push({
     t: s.timeSeconds,
     type: 'shot',
     side: carrier.side,
     text: `Finalização: ${shooter.name} (${inp.distance.toFixed(0)} m, ${p.toFixed(0)}%)`,
   });
-  if (goal) {
+  if (outcome === 'goal') {
     s.score[carrier.side]++;
     s.events.push({ t: s.timeSeconds, type: 'goal', side: carrier.side, text: `GOL! ${shooter.name}` });
     return 'goal';
   }
+  if (blocker) {
+    // 7.4: bloqueio — a bola rebate no defensor e segue em jogo (bola livre).
+    // TODO Fase 9: se sair pela linha de fundo depois de tocar no defensor → escanteio.
+    s.ball = { pos: { ...blocker.pos }, vel: reboundVelocity(from, blocker.pos, rb1, rb2), z: 0 };
+    s.events.push({ t: s.timeSeconds, type: 'shotBlocked', side: blocker.side, text: `Bloqueio: ${s.roster[blocker.playerId]!.name}` });
+    return 'blocked';
+  }
+  const gkPlayer = s.roster[inp.gk.playerId]!;
+  if (outcome === 'saved' && rb1 < goalkeeperParryChance(gkPlayer)) {
+    // Fase 7 (PROVISÓRIO): o goleiro defende mas solta a bola (rebote, Segurança) — bola livre à frente do gol.
+    const u = (rb1 / goalkeeperParryChance(gkPlayer)); // reaproveita o sorteio (0–1)
+    s.ball = { pos: { ...inp.gk.pos }, vel: reboundVelocity(from, inp.gk.pos, u, rb2), z: 0 };
+    s.events.push({ t: s.timeSeconds, type: 'save', side: inp.gk.side, text: `Defesa: ${gkPlayer.name} (rebote)` });
+    return 'saved';
+  }
   attachBall(s, inp.gk);
+  if (outcome === 'wide') {
+    // TODO Fase 9: tiro de meta. PROVISÓRIO: a bola vai direto para o goleiro.
+    s.events.push({ t: s.timeSeconds, type: 'shotOffTarget', side: carrier.side, text: `Para fora: ${shooter.name}` });
+    return 'wide';
+  }
   s.events.push({ t: s.timeSeconds, type: 'save', side: inp.gk.side, text: `Defesa: ${s.roster[inp.gk.playerId]!.name}` });
   return 'saved';
 }

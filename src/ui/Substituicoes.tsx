@@ -9,8 +9,10 @@ import { t } from './i18n';
 
 type Subs = NonNullable<FontePartida['substituicoes']>;
 
-export function Substituicoes({ subs, clube, lado, emCampo, aoSubstituir }: {
+export function Substituicoes({ subs, clube, lado, emCampo, aoSubstituir, posicaoDe }: {
   subs: Subs; clube: Club; lado: 0 | 1; emCampo: string[]; aoSubstituir: () => void;
+  /** nome da posição detalhada atual do jogador em campo (formação com posse), se houver */
+  posicaoDe?: (id: string) => string | undefined;
 }) {
   const sit = subs.situacao(lado);
   const disponivel = subs.disponivel();
@@ -39,7 +41,7 @@ export function Substituicoes({ subs, clube, lado, emCampo, aoSubstituir }: {
       </p>
       <label>{t('sai')}
         <select data-testid="sub-sai" value={saiId} onChange={(e: { target: { value: string } }) => setSai(e.target.value)}>
-          {saem.map((id) => <option key={id} value={id}>{nome(id)}</option>)}
+          {saem.map((id) => <option key={id} value={id}>{nome(id)}{posicaoDe?.(id) ? ` (${posicaoDe(id)})` : ''}</option>)}
         </select>
       </label>
       <label>{t('entra')}

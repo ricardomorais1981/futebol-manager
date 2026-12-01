@@ -7,7 +7,7 @@ import { criarPartidaDemo } from '../../src/ui/demoState';
 import { createDemoClubs, createMatch, autoTeamSetup, validateTeamSetup, withFormationWithoutBall } from '../../src/game-engine/index';
 import { escolherTitular, trocarSemPosse } from '../../src/ui/Escalacao';
 import { definirIndividual, normalizarIndividual } from '../../src/ui/InstrucoesIndividuais';
-import { percentualPosse, faixaEnergia, eventoRecente, golRecente } from '../../src/ui/viewModel';
+import { percentualPosse, faixaEnergia, eventoRecente, golRecente, opacidadeChute, DESTAQUE_CHUTE_S } from '../../src/ui/viewModel';
 
 assert.equal(formatarRelogio(0), '00:00');
 assert.equal(formatarRelogio(61.9), '01:01');
@@ -120,6 +120,8 @@ assert.ok(!eventoRecente(10, 13) && !eventoRecente(10, 9));
   const f = criarFonteMotor(11, undefined, true);
   assert.equal(f.ler().automatico, true);
   let passos = 0, comPortador = 0, comPressao = 0, comTrajetoria = 0, gols = 0;
+  const resultadosChute = new Map<string, number>();
+  let chuteAnterior: number | undefined;
   const t0 = Date.now();
   while (!f.terminou()) {
     f.avancar(1);
@@ -134,6 +136,14 @@ assert.ok(!eventoRecente(10, 13) && !eventoRecente(10, 9));
       assert.equal(golRecente(v), golsAgora[golsAgora.length - 1]!.lado, `gol recente destacado no placar (${v.segundos.toFixed(1)} s)`);
       gols = golsAgora.length;
     }
+    // Fase 7: trajetória do chute coerente com o último evento 'shot' (quando o motor publica lastShot)
+    if (v.ultimoChute && v.ultimoChute.segundos !== chuteAnterior) {
+      chuteAnterior = v.ultimoChute.segundos;
+      const c = v.ultimoChute;
+      resultadosChute.set(c.resultado, (resultadosChute.get(c.resultado) ?? 0) + 1);
+      assert.ok([c.de.x, c.de.y, c.para.x, c.para.y].every(Number.isFinite), 'trajetória sem NaN');
+      assert.ok(v.eventos!.some((e) => e.tipo === 'shot' && e.segundos === c.segundos), 'trajetória tem evento shot no mesmo instante');
+    }
     if (passos % 60 === 0) for (const j of v.jogadores) {
       assert.ok(Number.isFinite(j.x) && Number.isFinite(j.y) && j.energia! >= 0 && j.energia! <= 100, `jogador válido aos ${v.segundos}s`);
     }
@@ -146,6 +156,7 @@ assert.ok(!eventoRecente(10, 13) && !eventoRecente(10, 9));
   const en = v.jogadores.map((j) => j.energia!);
   console.log(`  90 min automático (semente 11, ${((Date.now() - t0) / 1000).toFixed(1)} s): ${n('pass')} passes, ${n('reception')} domínios, ${n('tackle')} desarmes, posse ${pp[0]}/${pp[1]}%, ` +
     `quadros com portador ${Math.round(100 * comPortador / passos)}%, com pressão ${Math.round(100 * comPressao / passos)}%, com trajetória ${Math.round(100 * comTrajetoria / passos)}%, energia mín ${Math.min(...en).toFixed(1)} média ${(en.reduce((a, b) => a + b, 0) / en.length).toFixed(1)}`);
+  if (resultadosChute.size) console.log(`  trajetórias de chute vistas (1 por quadro de 1 s): ${[...resultadosChute].map(([k, q]) => `${k} ${q}`).join(', ')}; eventos: ${n('shot')} chutes, ${n('shotOffTarget')} fora, ${n('shotBlocked')} bloqueados`);
   assert.equal(v.periodo, 'fim');
   assert.equal(n('goal'), v.placar[0] + v.placar[1], 'eventos de gol = placar');
   assert.equal(gols, n('goal'), 'todo gol foi destacado');
@@ -204,5 +215,20 @@ assert.deepEqual(normalizarIndividual({ withBall: {}, withoutBall: { dropBack: 3
   assert.equal(est.escanteios[0], null, 'Fase 9 ainda não: "—"');
   f.reiniciar();
   assert.equal(sub.situacao(0).trocas, 0, 'reiniciar zera as trocas');
+}
+
+// Fase 7: trajetória do último chute (opacidade some em DESTAQUE_CHUTE_S; posições na tela com y invertido)
+{
+  const base = criarPartidaDemo();
+  assert.equal(opacidadeChute(base), 0, 'sem chute: nada a desenhar');
+  const comChute = { ...base, segundos: 10, ultimoChute: { segundos: 9, lado: 0 as const, de: { x: 90, y: 30 }, para: { x: 105, y: 34 }, resultado: 'goal' as const } };
+  assert.ok(opacidadeChute(comChute) > 0.3 && opacidadeChute(comChute) <= 1);
+  assert.equal(opacidadeChute({ ...comChute, segundos: 9 + DESTAQUE_CHUTE_S }), 0);
+  // adaptador: lastShot do motor → ultimoChute (y da tela = 68 − y do motor)
+  const [c1, c2] = createDemoClubs(3);
+  const st = createMatch(c1, c2, { seed: 3, homeSetup: autoTeamSetup(c1, '4-4-2'), awaySetup: autoTeamSetup(c2, '4-4-2') });
+  (st as { lastShot?: unknown }).lastShot = { t: 0, side: 'away', shooterId: 'x', from: { x: 20, y: 10 }, to: { x: 0, y: 35 }, outcome: 'wide' };
+  const v = paraView(st, c1, c2);
+  assert.deepEqual(v.ultimoChute, { segundos: 0, lado: 1, de: { x: 20, y: 58 }, para: { x: 0, y: 33 }, resultado: 'wide' });
 }
 console.log('unit UI OK');

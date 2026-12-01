@@ -174,6 +174,12 @@ try {
     await page.selectOption('[data-testid=esc-com-9]', reservaId);
     const adeq = await page.$$eval('[data-testid=esc-adequacao]', (l) => l.map((e) => Number(e.textContent)));
     ok(adeq.length === 22 && adeq.every((v) => v >= 1 && v <= 100), `escalação: Adequação à Função 1–100 em cada posição (${adeq.length})`);
+    // resp. 4/A (30/11): nome da posição detalhada (lista enxuta de 10; mapeamento slot→posição do MOTOR)
+    const posDet = await page.$$eval('[data-testid=esc-pos-detalhada]', (l) => l.map((e) => e.textContent));
+    const esp352 = ['Goleiro', 'Zagueiro', 'Zagueiro', 'Zagueiro', 'Ponta direita', 'Meia', 'Volante', 'Meia', 'Ponta esquerda', 'Centroavante', 'Centroavante'];
+    const esp532 = ['Goleiro', 'Lateral direito', 'Zagueiro', 'Zagueiro', 'Zagueiro', 'Lateral esquerdo', 'Meia', 'Volante', 'Meia', 'Centroavante', 'Centroavante'];
+    ok(posDet.length === 22 && JSON.stringify(posDet) === JSON.stringify([...esp352, ...esp532]),
+      `escalação: posição detalhada em cada slot (3-5-2 / 5-3-2): ${posDet.slice(0, 11).join(', ')} | ${posDet.slice(11).join(', ')}`);
     await page.click('[data-testid=esc-ficha-9]');
     await page.waitForSelector('[data-testid=ficha-jogador]');
     const ficha = await page.evaluate(() => ({
@@ -330,10 +336,39 @@ try {
       const golLista = await page.$$eval('[data-testid=eventos] li.ev-goal', (l) => l.map((li) => li.textContent));
       ok(st.placar[0] + st.placar[1] === 1 && /GOL!/.test(txt ?? '') && golLista.length === 1,
         `[motor] gol destacado no placar (${txt}, ${st.placar.join('–')}) e na lista (${golLista[0]})`);
+      // Fase 7: trajetória do chute (MatchState.lastShot) — só se o motor já a publica
+      if (st.ultimoChute) {
+        const c = st.ultimoChute;
+        const dentroDoGol = (c.para.x <= 0.5 || c.para.x >= 104.5) && Math.abs(c.para.y - 34) <= 3.66 + 0.2;
+        const dt = st.segundos - c.segundos;
+        ok(c.resultado === 'goal' && dentroDoGol && dt >= 0 && dt < 5,
+          `[motor] trajetória do chute do gol: (${c.de.x.toFixed(1)}, ${c.de.y.toFixed(1)}) → (${c.para.x.toFixed(1)}, ${c.para.y.toFixed(1)}), ${c.resultado}, há ${dt.toFixed(1)} s`);
+      } else console.log('AVISO motor sem lastShot (trajetória do chute): nada a desenhar');
       await page.screenshot({ path: join(shots, '12-gol.png'), fullPage: true });
     } else {
       ok(false, '[motor] gol não apareceu em 20 s com ?seed=40 (o motor mudou? atualizar a semente do teste)');
     }
+  }
+
+  // Fase 7: trajetória de um chute que não foi gol (para fora / defesa / bloqueio), com o jogo pausado logo depois
+  if (fonte === 'motor') {
+    await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?seed=11');
+    await page.waitForSelector('canvas#campo');
+    await page.click('[data-testid=vel-4]');
+    await page.click('[data-testid=btn-iniciar]');
+    const achou = await page.waitForFunction(() => {
+      const v = window.__fm.ler();
+      const c = v.ultimoChute;
+      return c && c.resultado !== 'goal' && v.segundos - c.segundos < 0.6 ? c.resultado : false;
+    }, null, { timeout: 30000, polling: 16 }).then((h) => h.jsonValue()).catch(() => null);
+    await page.click('[data-testid=btn-iniciar]');
+    if (achou) {
+      const st = await page.evaluate(() => window.__fm.ler());
+      const evTipo = { wide: 'shotOffTarget', blocked: 'shotBlocked', saved: 'save' }[achou];
+      const temEv = st.eventos.some((e) => e.tipo === evTipo && Math.abs(e.segundos - st.ultimoChute.segundos) < 0.01);
+      ok(temEv, `[motor] trajetória de chute "${achou}" desenhada e evento ${evTipo} na lista (aos ${st.ultimoChute.segundos.toFixed(1)} s)`);
+      await page.screenshot({ path: join(shots, '18-chute-trajetoria.png'), fullPage: true });
+    } else console.log('AVISO nenhum chute (não gol) em 30 s com ?seed=11 — sem captura da trajetória');
   }
 
   // partida curta (?tempo=6 → 2 tempos de 6 s): intervalo troca os lados e o jogo termina
@@ -421,6 +456,9 @@ try {
     if (!disponivel) {
       ok(await page.$eval('[data-testid=sub-confirmar]', (b) => b.disabled), 'substituições: botão desabilitado até o motor ter substitute() (TODO)');
     } else {
+      const opcSai = await page.$$eval('[data-testid=sub-sai] option', (l) => l.map((o) => o.textContent));
+      ok(opcSai.length === 11 && opcSai.filter((x) => /\((Goleiro|Lateral|Zagueiro|Volante|Meia|Ponta|Centroavante)/.test(x)).length === 11,
+        `substituições: "Sai" mostra a posição detalhada (${opcSai[0]} …)`);
       await page.selectOption('[data-testid=sub-sai]', { index: 5 });
       const sai = await page.$eval('[data-testid=sub-sai]', (s) => s.value);
       const entra = await page.$eval('[data-testid=sub-entra]', (s) => s.value);

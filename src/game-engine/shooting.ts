@@ -292,3 +292,131 @@ export function goalkeeperReachOf(p: Player): number {
   const span = p.wingspanCm ?? p.anthropometrics?.heightCm ?? P.gkReachWingspanRefCm;
   return P.gkReachMeters * (P.gkReachElasticityBase + (P.gkReachElasticityPerPoint * el) / 100) * (span / P.gkReachWingspanRefCm);
 }
+
+/**
+ * Fase 7 — trajetória da finalização (7.4). PROVISÓRIO: o Documento Mestre define o bloqueio
+ * (defensor que fecha a trajetória → não é chute a gol; a bola rebate e segue em jogo), mas não
+ * define a chance de o chute ir para fora nem os números abaixo — todos PROVISÓRIOS (perguntas
+ * ao Ricardo em STATUS.md). O gol continua decidido só pela P_gol (7.1/7.2), que já desconta
+ * os defensores na trajetória; a trajetória classifica os chutes que NÃO viraram gol.
+ */
+export const SHOT_TRAJECTORY_PARAMS = {
+  /** distância máx. (m) do defensor à linha do chute para "fechar a trajetória" (corpo). PROVISÓRIO */
+  blockMargin: 0.5,
+  /** o defensor só bloqueia se estiver a pelo menos isto (m) do finalizador. PROVISÓRIO */
+  blockMinDistance: 1.0,
+  /** dos chutes que não viram gol (e não são bloqueados), fração que vai para fora. PROVISÓRIO (real ≈ 0,6) */
+  wideShareOfMisses: 0.6,
+  /** no chute para fora, quanto (m) além da trave a bola passa: uniforme entre min e max. PROVISÓRIO */
+  wideMinBeyondPost: 0.3,
+  wideMaxBeyondPost: 3.0,
+  /** margem (m) dentro das traves para o ponto visado em gol/defesa. PROVISÓRIO */
+  insidePostMargin: 0.3,
+  /** rebote após bloqueio: velocidade (m/s) uniforme entre min e max; desvio do ângulo de volta ±(graus). PROVISÓRIO */
+  reboundSpeedMin: 5,
+  reboundSpeedMax: 12,
+  reboundSpreadDeg: 70,
+  /**
+   * Rebote do goleiro na defesa (resp. 8: Segurança = segurar sem dar rebote). Chance de soltar a
+   * bola = `gkParryMax` × (1 − Segurança/100). PROVISÓRIO (Segurança 50 → 20%).
+   */
+  gkParryMax: 0.4,
+};
+
+/** Chance (0–1) de o goleiro soltar a bola (rebote) numa defesa, pela Segurança. PROVISÓRIO. */
+export function goalkeeperParryChance(p: Player): number {
+  const handling = p.goalkeeping?.handling ?? 50;
+  return SHOT_TRAJECTORY_PARAMS.gkParryMax * (1 - clamp(handling, 0, 100) / 100);
+}
+
+/**
+ * Ponto visado na linha de fundo. `onTarget` = entre as traves; senão, fora (lado sorteado).
+ * `u1`, `u2` ∈ [0,1).
+ */
+export function shotTargetPoint(attackDir: 1 | -1, onTarget: boolean, u1: number, u2: number): Vec2 {
+  const P = SHOT_TRAJECTORY_PARAMS;
+  const g = goalCenter(attackDir);
+  const half = SHOOTING_PARAMS.goalWidth / 2;
+  if (onTarget) {
+    const w = half - P.insidePostMargin;
+    return { x: g.x, y: g.y + (u1 * 2 - 1) * w };
+  }
+  const side = u1 < 0.5 ? -1 : 1;
+  const beyond = P.wideMinBeyondPost + u2 * (P.wideMaxBeyondPost - P.wideMinBeyondPost);
+  return { x: g.x, y: g.y + side * (half + beyond) };
+}
+
+/**
+ * 7.4 — defensor que fecha a trajetória do chute (o mais próximo do finalizador), ou undefined.
+ * Considera só quem está entre o finalizador e o ponto visado, a ≤ `blockMargin` da linha.
+ */
+export function shotBlocker<T extends { pos: Vec2 }>(from: Vec2, to: Vec2, defenders: T[]): T | undefined {
+  const P = SHOT_TRAJECTORY_PARAMS;
+  const vx = to.x - from.x;
+  const vy = to.y - from.y;
+  const L2 = vx * vx + vy * vy;
+  if (L2 <= 0) return undefined;
+  let best: T | undefined;
+  let bestT = Infinity;
+  for (const d of defenders) {
+    const t = ((d.pos.x - from.x) * vx + (d.pos.y - from.y) * vy) / L2;
+    if (t <= 0 || t >= 1) continue;
+    const dist = Math.hypot(d.pos.x - (from.x + t * vx), d.pos.y - (from.y + t * vy));
+    if (dist > P.blockMargin) continue;
+    if (Math.hypot(d.pos.x - from.x, d.pos.y - from.y) < P.blockMinDistance) continue;
+    if (t < bestT) {
+      bestT = t;
+      best = d;
+    }
+  }
+  return best;
+}
+
+/** Velocidade do rebote após bloqueio (volta para o lado do finalizador, com desvio). `u1`,`u2` ∈ [0,1). */
+export function reboundVelocity(from: Vec2, to: Vec2, u1: number, u2: number): Vec2 {
+  const P = SHOT_TRAJECTORY_PARAMS;
+  const back = Math.atan2(from.y - to.y, from.x - to.x);
+  const ang = back + ((u1 * 2 - 1) * P.reboundSpreadDeg * Math.PI) / 180;
+  const sp = P.reboundSpeedMin + u2 * (P.reboundSpeedMax - P.reboundSpeedMin);
+  return { x: Math.cos(ang) * sp, y: Math.sin(ang) * sp };
+}
+
+/**
+ * Fase 7 — Posicionamento do goleiro ANTES do chute (resp. 8 do Ricardo, 30/11: "o goleiro se
+ * coloca melhor antes do chute"). O Doc. Mestre não dá a fórmula: tudo PROVISÓRIO.
+ * Com a bola a até `activeDistance` m do gol que defende, o ponto ideal fica na linha entre o
+ * centro do gol e a bola (bissetriz do ângulo das traves, aproximada), a `idealDepth` m da linha
+ * (no máximo metade da distância até a bola). O goleiro vai da posição da formação (`base`) em
+ * direção ao ideal na fração `minShare + (1 − minShare)·Posicionamento/100`: quem posiciona
+ * pior fica mais preso ao centro da linha e tapa menos o ângulo (GC menor na 7.5).
+ */
+export const GK_POSITIONING_PARAMS = {
+  /**
+   * DESLIGADO por padrão (01/12, manhã): ligado, o goleiro tapa mais o ângulo e, com a calibração
+   * atual (xG da 7.5 e xG típico medidos com o goleiro parado no centro da linha), as finalizações
+   * caem de ~22 para ~9 e os gols de ~2 para ~0,5 por jogo. Ligar junto com a recalibração (TODO).
+   */
+  enabled: false,
+  activeDistance: 35,
+  idealDepth: 3,
+  minShare: 0.5,
+};
+
+export function goalkeeperPositioningTarget(base: Vec2, ball: Vec2, defendedGoalX: number, gkPositioning: number): Vec2 | undefined {
+  const P = GK_POSITIONING_PARAMS;
+  const g = { x: defendedGoalX, y: PITCH_WIDTH / 2 };
+  const dx = ball.x - g.x;
+  const dy = ball.y - g.y;
+  const d = Math.hypot(dx, dy);
+  const inFront = defendedGoalX === 0 ? ball.x > 0 : ball.x < PITCH_LENGTH;
+  if (!inFront || d > P.activeDistance || d < 1e-6) return undefined;
+  const depth = Math.min(P.idealDepth, d / 2);
+  const ideal = { x: g.x + (dx / d) * depth, y: g.y + (dy / d) * depth };
+  const share = P.minShare + (1 - P.minShare) * clamp(gkPositioning, 0, 100) / 100;
+  return { x: base.x + (ideal.x - base.x) * share, y: base.y + (ideal.y - base.y) * share };
+}
+
+/** Atributo Posicionamento do goleiro (de goleiro; sem ele, o Posicionamento mental). */
+export function goalkeeperPositioningOf(p: Player): number {
+  return p.goalkeeping?.gkPositioning ?? p.attributes.mental.positioning;
+}

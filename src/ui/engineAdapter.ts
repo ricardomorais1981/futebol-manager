@@ -133,6 +133,13 @@ export function paraView(s: MatchState, casa: Club, fora: Club, posseSegundos?: 
     ...(!s.ball.carrierId && s.ball.intendedReceiverId ? { destinatarioId: s.ball.intendedReceiverId } : {}),
     ...(s.ball.carrierId && s.ball.presserId ? { pressionadorId: s.ball.presserId } : {}),
     ...(s.ball.carrierId && s.ball.presserIds?.length ? { pressionadoresIds: s.ball.presserIds } : {}),
+    ...(s.lastShot ? { ultimoChute: {
+      segundos: s.lastShot.t,
+      lado: s.lastShot.side === 'home' ? 0 as const : 1 as const,
+      de: { x: s.lastShot.from.x, y: PITCH_WIDTH - s.lastShot.from.y },
+      para: { x: s.lastShot.to.x, y: PITCH_WIDTH - s.lastShot.to.y },
+      resultado: s.lastShot.outcome,
+    } } : {}),
     automatico: s.autoPlay ?? false,
     eventos: eventosView(s.events),
     estatisticas: estatisticasView(s),
