@@ -33,4 +33,7 @@ Escreva aqui as respostas às perguntas listadas em docs/STATUS.md. O agente MOT
 14. **Escalação do adversário (com a IA da Fase 8):** bloqueada — o usuário só vê a escalação/tática do adversário, não edita. DEFINIDO. (Até a Fase 8 existir, a edição dos dois times pode continuar para testes.)
 15. **Destaques no campo (portador, trajetória do passe, pressionador):** botão "Modo análise" que liga/desliga os destaques; começa ligado. DEFINIDO.
 
-Pendentes de confirmação (para o MOTOR propor e listar em STATUS.md): lista exata de posições detalhadas com lado (resp. 4); mapeamento dos atributos na decisão de chutar e como a instrução Frequência de finalizações entra (resp. 9).
+### Pendentes resolvidos (30/11, mesmo dia)
+A. **Lista de posições (fase de teste):** usar a lista ENXUTA (10): Goleiro; Lateral direito; Lateral esquerdo; Zagueiro; Volante; Meia; Meia ofensivo; Ponta direita; Ponta esquerda; Centroavante. Incluir no PLANO-DE-TRABALHO: verificar se funcionou bem e refazer esta pergunta na próxima versão (opções: média com 13 ou completa com 15 posições).
+B. **Atributos da decisão de chutar:** capacidade técnica = Finalização (perto) ou Chute de longa distância (longe); confiança = Compostura; disciplina tática = Disciplina tática; fôlego = energia atual na partida. Média (0–1) × chance de gol (P_oportunidade da 7.5, 0–1); chuta se passar do limite. DEFINIDO.
+C. **Frequência de finalizações:** move o limite 10% por ponto a partir de 5 — no 5 o limite é 50%; no 10 é 0% (chuta sempre que puder); no 0 é 100% (quase nunca chuta). DEFINIDO.
