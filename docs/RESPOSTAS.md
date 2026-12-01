@@ -11,3 +11,4 @@ Escreva aqui as respostas às perguntas listadas em docs/STATUS.md. O agente MOT
 ## 30/11/2026 — respostas do Ricardo (pelo chat, uma por vez)
 
 1. **Valor padrão das instruções coletivas:** todas em 5 (neutro — o time joga como a formação foi desenhada) quando o treinador não mexe. DEFINIDO.
+2. **Altura do bloco, Altura da linha defensiva e Altura do meio-campo:** calcular em percentual do tamanho do campo. Cada ponto acima ou abaixo de 5 desloca a linha 10% do comprimento do campo (≈ 10,5 m num campo de 105 m) a partir da posição desenhada pela formação; em 0 ou 10 o deslocamento é de 50% (metade do campo). DEFINIDO. (Compactação: aguardando confirmação do Ricardo.)
