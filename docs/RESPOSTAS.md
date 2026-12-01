@@ -29,3 +29,4 @@ Escreva aqui as respostas às perguntas listadas em docs/STATUS.md. O agente MOT
 11. **Mudar a tática durante a partida:** só com o jogo pausado (como hoje: abrir a aba Tática pausa). DEFINIDO.
    **Substituições:** sim — até 5 trocas, em no máximo 3 paradas (mais o intervalo), como a regra atual do futebol. DEFINIDO.
 12. **Velocidades de simulação:** 4x, 8x e 16x (tirar 1x e 2x). DEFINIDO.
+13. **Cores das barras:** estão boas — energia verde ≥ 70, amarelo ≥ 40, vermelho < 40; adequação verde ≥ 70, amarelo ≥ 50. DEFINIDO.
