@@ -37,6 +37,27 @@ function media(js: JogadorView[]): number | null {
   return vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : null;
 }
 
+/** Resumo exibido ao fim do jogo: placar final e lista de gols. Só lê o que o motor já registrou nos eventos. */
+export function ResumoFinal({ partida }: { partida: PartidaView }) {
+  const gols = (partida.eventos ?? []).filter((e) => e.tipo === 'goal');
+  const [casa, fora] = partida.clubes;
+  return (
+    <section className="resumo-final" data-testid="resumo-final" aria-label={t('resumoFinal')}>
+      <h3>{t('resumoFinal')}</h3>
+      <p className="resumo-placar" data-testid="resumo-placar">{t('placarFinal')}: {casa.nome} {partida.placar[0]} – {partida.placar[1]} {fora.nome}</p>
+      <ul data-testid="resumo-gols">
+        {gols.length === 0 && <li className="vazio">{t('semGols')}</li>}
+        {gols.map((e, i) => (
+          <li key={`${e.segundos}-${i}`}>
+            {e.lado !== undefined && <i className="cor" style={{ background: partida.clubes[e.lado].cores.camisa }} />}
+            <span className="min">{formatarRelogio(e.segundos)}</span> {e.texto}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function PainelPartida({ partida }: { partida: PartidaView }) {
   const pp = percentualPosse(partida.posseSegundos);
   const mCasa = media(partida.jogadores.filter((j) => j.lado === 0));
@@ -44,6 +65,8 @@ export function PainelPartida({ partida }: { partida: PartidaView }) {
   const eventos = (partida.eventos ?? []).slice(-8).reverse();
   const fmt = (v: number | null, suf = '') => (v === null ? t('semDados') : `${Math.round(v)}${suf}`);
   return (
+    <>
+    {partida.periodo === 'fim' && <ResumoFinal partida={partida} />}
     <div className="painel">
       <ListaEnergia partida={partida} lado={0} />
       <section className="painel-centro">
@@ -61,7 +84,7 @@ export function PainelPartida({ partida }: { partida: PartidaView }) {
         </table>
         {partida.estatisticas?.origem === 'eventos' && <p className="nota-estat" data-testid="estat-origem">{t('origemEventos')}</p>}
         <h3>{t('eventos')}</h3>
-        <ol className="eventos" data-testid="eventos">
+        <ol className="eventos" data-testid="eventos" role="log" aria-label={t('eventosAria')}>
           {eventos.length === 0 && <li className="vazio">{t('semEventos')}</li>}
           {eventos.map((e, i) => (
             <li key={`${e.segundos}-${i}`} data-tipo={e.tipo}
@@ -73,5 +96,6 @@ export function PainelPartida({ partida }: { partida: PartidaView }) {
       </section>
       <ListaEnergia partida={partida} lado={1} />
     </div>
+    </>
   );
 }

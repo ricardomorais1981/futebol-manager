@@ -1,4 +1,5 @@
 // Desenho do campo em Canvas 2D. Medidas oficiais em metros (campo 105 x 68).
+import { t } from './i18n';
 import type { PartidaView } from './viewModel';
 import { COR_CHUTE, corContraste, opacidadeChute } from './viewModel';
 
@@ -165,6 +166,18 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
   ctx.arc(X(pb.x), Y(pb.y), rb, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  // Fase 9: rótulo do reinício ao lado da bola parada (texto da interface; só visual)
+  if (p.reinicio) {
+    const txt = t(p.reinicio.tipo === 'throwIn' ? 'rotuloLateral' : p.reinicio.tipo === 'corner' ? 'rotuloEscanteio' : 'rotuloTiroDeMeta');
+    ctx.font = `bold ${Math.max(11, 1.1 * e.px)}px system-ui, sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(0,0,0,0.65)';
+    const w = ctx.measureText(txt).width + 8, h = Math.max(15, 1.5 * e.px);
+    ctx.fillRect(X(pb.x) + rb + 4, Y(pb.y) - h / 2, w, h);
+    ctx.fillStyle = '#ffffff';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(txt, X(pb.x) + rb + 8, Y(pb.y));
+  }
 }
 
 /** linha cheia do chute com marca no fim: gol/defesa = círculo; para fora = X; bloqueio = traço perpendicular */

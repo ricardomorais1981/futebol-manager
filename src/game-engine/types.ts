@@ -401,6 +401,10 @@ export interface BallState {
   carrierSince?: number;
   /** Saída de bola em andamento (autoPlay): até o primeiro passe o adversário não pressiona e o portador não conduz. */
   kickoff?: boolean;
+  /** Fase 9 (uso interno): lado do último toque na bola (define de quem é o lateral/escanteio/tiro de meta). */
+  lastTouchSide?: Side;
+  /** Fase 9: bola parada de reinício (lateral/escanteio) esperando o cobrador; só o time `side` pode dominá-la. Some quando alguém a domina. */
+  restart?: { type: RestartType; side: Side };
   /** Fase 6: adversário (1, PROVISÓRIO) que pressiona o portador com autoPlay. */
   presserId?: string;
   /** Resp. 5 (30/11): todos os pressionadores do portador (o 1º = presserId). Ausente = nenhum. */
@@ -411,7 +415,10 @@ export interface BallState {
   chaserIds?: string[];
 }
 
-export type MatchEventType = 'kickoff' | 'possessionChange' | 'halfTime' | 'fullTime' | 'pass' | 'reception' | 'tackle' | 'interception' | 'shot' | 'goal' | 'save' | 'substitution' | 'shotOffTarget' | 'shotBlocked';
+export type MatchEventType = 'kickoff' | 'possessionChange' | 'halfTime' | 'fullTime' | 'pass' | 'reception' | 'tackle' | 'interception' | 'shot' | 'goal' | 'save' | 'substitution' | 'shotOffTarget' | 'shotBlocked' | 'throwIn' | 'goalKick' | 'corner';
+
+/** Fase 9: tipo de reinício de bola parada (por ora: lateral, tiro de meta, escanteio). */
+export type RestartType = 'throwIn' | 'goalKick' | 'corner';
 
 /** Fase 7: resultado de uma finalização. */
 export type ShotOutcome = 'goal' | 'saved' | 'wide' | 'blocked';

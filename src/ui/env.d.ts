@@ -7,6 +7,7 @@ declare module 'react' {
   export function useCallback<T extends (...a: never[]) => unknown>(fn: T, deps: unknown[]): T;
   export function useMemo<T>(fn: () => T, deps: unknown[]): T;
   export const StrictMode: any;
+  export function createElement(tipo: any, props?: any, ...filhos: any[]): any;
   export type ReactNode = any;
 }
 declare module 'react/jsx-runtime' {
@@ -16,6 +17,9 @@ declare module 'react/jsx-runtime' {
 }
 declare module 'react-dom/client' {
   export function createRoot(el: Element): { render(node: any): void; unmount(): void };
+}
+declare module 'react-dom/server' {
+  export function renderToStaticMarkup(node: any): string;
 }
 declare namespace JSX {
   interface IntrinsicElements { [name: string]: any }

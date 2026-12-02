@@ -1,4 +1,42 @@
 
+## MOTOR — sessão 2026-12-02 (manhã) — Fase 9 (reinícios) e Fase 8 (início da IA)
+
+### O que foi feito (src/game-engine/; contrato só ADITIVO)
+1. **Reinícios (Fase 9, item 141)** — só com `autoPlay` (sem autoPlay a bola ainda para no limite, como antes). `ballOutOfPlay` em ball.ts:
+   - **Lateral**: bola (livre ou conduzida) que cruza a linha lateral → lateral do adversário de quem tocou por último (`BallState.lastTouchSide`, novo, interno). A bola fica parada na linha (`BallState.restart = { type, side }`); só o time que cobra a domina e só o time que cobra manda jogadores buscá-la; o jogador de linha mais próximo cobra (a posse passa ao time que cobra).
+   - **Tiro de meta**: bola que cruza a linha de fundo tocada por último pelo atacante, e todo **chute para fora** (antes "bola direto no goleiro"): o goleiro é posto na borda da pequena área (5,5 m, `RESTART_PARAMS.goalKickDistance`) já com a bola (instantâneo, PROVISÓRIO). Evento `goalKick`.
+   - **Escanteio**: linha de fundo tocada por último pelo defensor (ex.: rebote do bloqueio) → bola parada no canto, `stats.corners++`. Evento `corner`.
+   - Eventos novos `throwIn`, `goalKick`, `corner` (texto em português); tipo `RestartType`; `ballOutOfPlay`, `RESTART_PARAMS` exportados.
+2. **IA adversária (Fase 8, itens 137–138; início)** — novo `ai.ts`: `formationFitOf`, `aiChooseFormation(club)` e `aiTeamSetup(club)`: para cada formação aprovada escala os melhores 11 e escolhe a de maior média de Adequação à Função (PROVISÓRIO: o Doc. Mestre não define o critério). Mesma formação com/sem posse, sem instruções coletivas.
+3. `createDemoClubs` agora preenche `Player.positionExperience` (= experiência do setor; Adequação inalterada) — pedido do VISUAL.
+
+### Testes (02/12, ~07:46)
+- `node --import tsx --test tests/engine/*.test.ts` → **106/106** (antes 96): novos `restarts.test.ts` (7: lateral/escanteio/tiro de meta puros, 2º tempo, bola parada só do time que cobra, escanteio e lateral pelo passo da simulação, 90 min x3 sem sair do campo, nenhum reinício parado ≥ 30 s) e `ai.test.ts` (3). `npx tsc -p .` limpo.
+- `node tests/ui/smoke.mjs` (07:45, código com reinícios) → **SMOKE OK**.
+- **Medido (10 jogos de 90 min, `createDemoClubs(2026)`, autoPlay)**: 24,6 finalizações e 2,7 gols por jogo (inalterado), ~6,5 laterais, ~13 tiros de meta, **0 escanteios** (real ~10 laterais ≈ 40 e escanteios ≈ 10 por jogo). Reinícios cobrados em ~5 s (máx. 10 s).
+
+### TODO
+- Escanteios: hoje só saem por rebote de bloqueio; falta o lance "goleiro/defensor manda para escanteio" (Doc. Mestre não define).
+- Poucos laterais (jogadores quase não levam a bola para fora; passes raramente saem).
+- Fase 7 restante: desvio parcial (7.4), cabeceio, pênaltis (136), pesos do goleiro por situação, altura/curva — o Documento Mestre não traz regras/números; dependem das perguntas abaixo.
+- Fase 9: acréscimos, faltas, cartões, impedimento, pênaltis, sorteio da saída inicial (hoje a casa começa), prorrogação/pênaltis de mata-mata, distância mínima do adversário na cobrança (hoje o adversário pode pressionar o cobrador logo após dominar).
+- Fase 8: leitura do adversário e adaptações durante a partida (139); decisões táticas (instruções coletivas) pelos atletas.
+- Ainda abertos de antes: recalibrar e ligar o Posicionamento do goleiro; Frequência de finalizações individual (69); experiência por posição não cresce.
+
+### Perguntas para o Ricardo (pendentes)
+1–5. As cinco da sessão anterior (chute para fora 60%; bloqueio mais frequente?; rebote do goleiro 40%×(1−Segurança); recalibrar xG com Posicionamento do goleiro; xG livre × marcado) continuam sem resposta.
+6. **Faltas e cartões**: o Documento Mestre não diz quando há falta (desarme que falha? pressão? Agressividade/Disciplina?), nem quando vem cartão amarelo/vermelho, nem pênalti/falta direta. Como definir? (Sem isso, faltas/cartões ficam 0.)
+7. **Acréscimos**: como calcular? (ex.: fixos, ou 30 s por gol/substituição/lesão?) Hoje cada tempo acaba exatamente aos 45:00.
+8. **Escanteio**: quando uma defesa do goleiro ou um desarme/corte vira escanteio (hoje o goleiro sempre segura a bola e só rebote de bloqueio que cruza a linha de fundo vira escanteio)? Quer a regra "goleiro/defensor manda para escanteio com X% de chance"?
+9. **Lateral e escanteio**: pode cobrar sempre com passe curto (como hoje, o cobrador só segue a decisão normal)? Quer cobrança específica (cruzamento no escanteio, arremesso longo)?
+10. **IA (Fase 8)**: a escolha da formação pelo maior encaixe do elenco (média da Adequação) serve como ponto de partida? Quer que a IA mude as instruções coletivas (ex.: mais defensiva se o elenco for mais fraco) e como ela "lê o adversário"?
+11. (abertas antigas) Compactação sem posse também fecha a largura? · Reserva entra com energia 100? · Pressão no nível 0 = nenhum? · Mapeamento slot → posição detalhada.
+
+### Próximo passo
+1. Respostas 1–4, 6–8; recalibrar e ligar o Posicionamento do goleiro.
+2. Faltas/cartões/acréscimos conforme as respostas; depois pênaltis e desvio parcial/cabeceio (Fase 7).
+3. Fase 8: adaptações da IA durante a partida; Fase 10 do VISUAL passa a usar `aiTeamSetup` para o adversário.
+
 ## MOTOR — sessão 2026-12-01 (manhã) — Fase 7: trajetória do chute, para fora, bloqueio, rebote, Posicionamento do goleiro
 
 ### O que foi feito (src/game-engine/; contrato só ADITIVO)
@@ -146,6 +184,44 @@
 2. Fase 7: trajetória do chute e do goleiro (Posicionamento antes do chute, defesa/rebote, chute para fora → `shotsOnTarget` real).
 3. Adequação por posição detalhada (perfis por posição) e experiência por posição crescendo com os jogos.
 4. Fase 9: reinícios e escanteios/faltas/cartões nas estatísticas.
+
+## VISUAL — sessão 2026-12-02 (manhã)
+
+### O que foi feito (src/ui/, tests/ui/)
+- **Experiência por posição na ficha do jogador**: seção "Experiência por posição" (10 posições da lista enxuta, barra + valor, "—" se faltar) quando o motor preenche `Player.positionExperience` (o MOTOR passou a preencher em `createDemoClubs`, COMUNICACAO [07:4x]). Só lê o dado.
+- **Fase 9 integrada (parte que o motor entregou hoje)**: escanteios reais (`stats.corners`) ligados (`ESCANTEIOS_PRONTOS = true`); **`FASE9_PRONTA` continua `false`** porque faltas/cartões não existem no motor (Doc. Mestre não define faltas). Eventos `throwIn`/`goalKick`/`corner` com cor própria na lista; `ball.restart` → `PartidaView.reinicio` e rótulo "Lateral"/"Escanteio"/"Tiro de meta" ao lado da bola parada no campo (só leitura).
+- **Resumo de fim de jogo** (Fase 10, item 143/144: placar e estatísticas): painel "Resumo da partida" com placar final e lista de gols (a partir dos eventos `goal`), mostrado acima das estatísticas quando `periodo === 'fim'`. Estatísticas e eventos já ficam abaixo.
+- **Acessibilidade/legibilidade**: foco visível (contorno amarelo) em botões/seletores; placar com `role="group"`/`aria-live="polite"`; lista de eventos `role="log"`; `aria-pressed` nas velocidades; `aria-current` na aba ativa; `prefers-reduced-motion` respeitado.
+- Textos novos em `i18n.ts` (pt e en).
+
+### Testes (02/12, ~07:56, com o código do MOTOR em andamento)
+- `node tests/ui/smoke.mjs` → **SMOKE OK, 93/93** (antes 87), sem erros no console. Novos: resumo de fim de jogo (placar e todos os gols), eventos `role=log`/placar `aria-live`, `aria-pressed`, ficha com 10 posições de experiência, e verificação de bola parada de reinício (tolerante: não falha se não aparecer em 20 s).
+- `npx tsx tests/ui/unit.ts` → OK. Novos: ficha com/sem `positionExperience` e resumo (render estático, `react-dom/server`), `ball.restart` → `reinicio`, escanteios reais e faltas/cartões "—". Na partida de 90 min (semente 11): 17 laterais, 25 tiros de meta, 0 escanteios, 7 quadros de 1 s com bola parada vistos pela UI.
+- `npx tsc -p .` limpo (shims novos em `env.d.ts`: `createElement`, `react-dom/server`). Motor: `node --import tsx --test tests/engine/*.test.ts` → **106/106**.
+- Capturas conferidas (Read): 04-fim-de-jogo (resumo), 20-ficha-experiencia.
+- **Melhor captura: `/home/claude/futebol-manager/tests/ui/screenshots/04-fim-de-jogo.png`** (campo, controles, resumo da partida, estatísticas, energia e eventos). Também: `/home/claude/futebol-manager/tests/ui/screenshots/20-ficha-experiencia.png`.
+
+### Problemas conhecidos / TODOs
+- O rótulo de bola parada (lateral/escanteio) só foi validado por unit (adaptador); no smoke a bola parada dura poucos quadros e não foi capturada em tela (sem `19-reinicio.png`). TODO: expor um passo manual do motor no smoke.
+- Escanteios: 0 por jogo no motor (só sai com rebote em defensor) — pergunta do MOTOR ao Ricardo.
+- Faltas/cartões: "—" (sem definição no Documento Mestre).
+- `adversarioBloqueado` ainda não ligado à IA (`aiTeamSetup` do MOTOR existe; ligar quando a IA decidir a escalação em jogo).
+- Sem `@types/react` (shim em `env.d.ts`); testado só no Chrome headless; contraste conferido só visualmente.
+
+### Perguntas para o Ricardo (pendentes; 1, 5 e 6 NÃO implementadas)
+1. **Intervalo**: a partida deve pausar sozinha no intervalo (para trocas/tática sem contar como parada)? Hoje não pausa.
+2. **Substituições no adversário** (até a IA da Fase 8): pode substituir pelo visitante nos testes? (hoje pode.)
+3. **Goleiro substituído por jogador de linha**: permitido? (hoje sim.)
+4. **"Aplicar e reiniciar partida"** com o jogo em andamento: manter ou bloquear?
+5. **Estatísticas de finalização**: mostrar também "bloqueadas" e "para fora" (o motor já conta)?
+6. **Trajetória do chute**: sempre visível (hoje, 3 s de jogo) ou só com "Modo análise"?
+7. **Resumo de fim de jogo**: o Documento Mestre não detalha uma tela final; fiz só placar final + gols. Quer mais algo (ex.: melhores jogadores)? Ou esconder?
+
+### Próximo passo
+1. Aplicar as respostas 1, 5, 6 e 7 quando o Ricardo responder.
+2. Ligar `FASE9_PRONTA` quando o MOTOR tiver faltas/cartões (se o Ricardo definir).
+3. Ligar `adversarioBloqueado` com `aiTeamSetup` quando a IA da Fase 8 existir.
+4. Teste visual de reinício (captura da bola parada).
 
 ## VISUAL — sessão 2026-12-01 (manhã)
 

@@ -1,0 +1,109 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { PITCH_LENGTH, PITCH_WIDTH, createDemoClubs, createMatch, step, ballOutOfPlay, RESTART_PARAMS, type MatchState } from '../../src/game-engine/index';
+
+function setup(seed: number): MatchState {
+  const [home, away] = createDemoClubs();
+  return createMatch(home, away, { seed, autoPlay: true });
+}
+
+test('Fase 9: bola pela linha lateral → lateral do adversário de quem tocou por último', () => {
+  const s = setup(1);
+  ballOutOfPlay(s, { x: 40, y: -0.2 }, 'home');
+  assert.deepEqual(s.ball.restart, { type: 'throwIn', side: 'away' });
+  assert.equal(s.ball.pos.y, 0);
+  assert.equal(s.events.at(-1)!.type, 'throwIn');
+  ballOutOfPlay(s, { x: 40, y: PITCH_WIDTH + 0.2 }, 'away');
+  assert.deepEqual(s.ball.restart, { type: 'throwIn', side: 'home' });
+  assert.equal(s.ball.pos.y, PITCH_WIDTH);
+});
+
+test('Fase 9: linha de fundo — último toque do defensor → escanteio; do atacante → tiro de meta (goleiro)', () => {
+  // 1º tempo: casa ataca +x, defende x=0
+  let s = setup(2);
+  ballOutOfPlay(s, { x: PITCH_LENGTH + 0.3, y: 10 }, 'away'); // fundo de x=105 (defendido pelo visitante), último toque do defensor
+  assert.deepEqual(s.ball.restart, { type: 'corner', side: 'home' });
+  assert.deepEqual(s.ball.pos, { x: PITCH_LENGTH, y: 0 });
+  assert.equal(s.stats!.home.corners, 1);
+  s = setup(2);
+  ballOutOfPlay(s, { x: PITCH_LENGTH + 0.3, y: 50 }, 'home'); // atacante chutou para fora → tiro de meta do visitante
+  const gk = s.players.find((p) => p.side === 'away' && p.isGoalkeeper)!;
+  assert.equal(s.ball.carrierId, gk.playerId);
+  assert.ok(Math.abs(gk.pos.x - (PITCH_LENGTH - RESTART_PARAMS.goalKickDistance)) < 1e-9);
+  assert.equal(s.events.at(-1)!.type, 'goalKick');
+  assert.equal(s.stats!.home.corners, 0);
+  // 2º tempo inverte os lados
+  s = setup(2);
+  s.period = 2;
+  ballOutOfPlay(s, { x: -0.3, y: 60 }, 'home'); // no 2º tempo a casa ataca -x: o gol em x=0 é do visitante
+  assert.equal(s.ball.carrierId, s.players.find((p) => p.side === 'away' && p.isGoalkeeper)!.playerId);
+});
+
+test('Fase 9: bola parada — só o time que cobra a domina; a partida segue sem NaN', () => {
+  const s = setup(3);
+  ballOutOfPlay(s, { x: 50, y: -0.1 }, 'home');
+  // último toque da casa → lateral do visitante; um jogador da CASA colado na bola não pode dominá-la
+  const home = s.players.find((p) => p.side === 'home' && !p.isGoalkeeper)!;
+  home.pos = { ...s.ball.pos };
+  assert.equal(s.ball.restart!.side, 'away');
+  assert.notEqual(step(s, 0.1).ball.carrierId, home.playerId);
+  // e o do time que cobra, colado na bola, domina
+  const taker = s.players.find((p) => p.side === 'away' && !p.isGoalkeeper)!;
+  taker.pos = { ...s.ball.pos };
+  const n = step(s, 0.1);
+  assert.equal(n.ball.carrierId, taker.playerId);
+  assert.equal(n.ball.restart, undefined);
+});
+
+test('Fase 9: 90 min com autoPlay geram laterais, escanteios e tiros de meta; a bola nunca fica fora do campo', () => {
+  const tot = { throwIn: 0, corner: 0, goalKick: 0 };
+  let cornersStat = 0;
+  for (const seed of [1, 2, 3]) {
+    let s = setup(seed);
+    for (let i = 0; i < 54000 && !s.finished; i += 10) {
+      s = step(s, 1);
+      const b = s.ball;
+      assert.ok(b.pos.x >= 0 && b.pos.x <= PITCH_LENGTH && b.pos.y >= 0 && b.pos.y <= PITCH_WIDTH && Number.isFinite(b.pos.x + b.pos.y));
+    }
+    for (const e of s.events) if (e.type in tot) tot[e.type as keyof typeof tot]++;
+    cornersStat += s.stats!.home.corners + s.stats!.away.corners;
+    assert.equal(s.events.filter((e) => e.type === 'corner').length, s.stats!.home.corners + s.stats!.away.corners);
+  }
+  assert.ok(tot.throwIn > 0 && tot.goalKick > 0, JSON.stringify(tot));
+  assert.ok(cornersStat === tot.corner);
+  console.log('reinícios (3 jogos):', JSON.stringify(tot));
+});
+
+test('Fase 9: bola livre rolando pela linha de fundo depois de tocar no defensor → escanteio pelo passo da simulação', () => {
+  let s = setup(5);
+  s.ball = { pos: { x: PITCH_LENGTH - 0.5, y: 20 }, vel: { x: 6, y: 0 }, z: 0, lastTouchSide: 'away' };
+  s.possession = null;
+  s = step(s, 0.5);
+  assert.equal(s.ball.restart?.type, 'corner');
+  assert.equal(s.ball.restart?.side, 'home');
+  assert.equal(s.possession, 'home');
+  assert.equal(s.stats!.home.corners, 1);
+});
+
+test('Fase 9: jogador conduzindo a bola para fora do campo → lateral', () => {
+  let s = setup(6);
+  const c = s.players.find((p) => p.side === 'home' && !p.isGoalkeeper)!;
+  c.pos = { x: 50, y: 0.2 };
+  c.vel = { x: 0, y: -5 };
+  s.ball = { pos: { x: 50, y: 0.2 }, vel: { x: 0, y: -5 }, z: 0, carrierId: c.playerId };
+  s.possession = 'home';
+  s = step(s, 0.1);
+  assert.ok(s.events.some((e) => e.type === 'throwIn' && e.side === 'away'));
+});
+
+test('Fase 9: lateral/escanteio não trava — a bola parada é cobrada em menos de 30 s de jogo', () => {
+  let s = setup(2);
+  let since = -1;
+  let max = 0;
+  for (let i = 0; i < 2700; i++) {
+    s = step(s, 1);
+    if (s.ball.restart) { if (since < 0) since = i; assert.ok(i - since < 30, `reinício parado há ${i - since}s`); }
+    else if (since >= 0) { max = Math.max(max, i - since); since = -1; }
+  }
+  assert.ok(max < 30);
+});

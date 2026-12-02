@@ -148,3 +148,16 @@ fieldset:disabled { opacity: 0.6; }
 .esc-colunas section:first-child .esc-slots li { grid-template-columns: 86px 20px 28px 1fr; }
 .eventos li.ev-shotOffTarget { color: #b8c2cb; }
 .eventos li.ev-shotBlocked { color: #ffb27a; }
+/* acessibilidade: foco visível para teclado */
+button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid #ffe14d; outline-offset: 2px; }
+/* resumo de fim de jogo */
+.resumo-final { margin: 10px 0; background: #161c22; border: 1px solid #3a4652; border-left: 4px solid #ffe14d; border-radius: 8px; padding: 8px 12px; }
+.resumo-final h3 { margin: 0 0 4px; font-size: 15px; }
+.resumo-final .resumo-placar { margin: 0 0 6px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.resumo-final ul { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.resumo-final li { display: flex; gap: 6px; align-items: center; }
+.resumo-final .cor { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.resumo-final .min { color: #9aa7b2; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+/* Fase 9 (reinícios): lateral, tiro de meta e escanteio na lista de eventos */
+.eventos li.ev-throwIn, .eventos li.ev-goalKick, .eventos li.ev-corner { color: #9ad0ff; font-style: italic; }

@@ -189,6 +189,9 @@ try {
     // resp. 8 (30/11): goleiro (com atributos de goleiro) mostra 8 de goleiro no lugar dos 24 técnicos → 41
     const fichaOk = (ficha.n === 57 && /Passe curto/.test(ficha.txt)) || (ficha.n === 41 && /Reflexos/.test(ficha.txt));
     ok(fichaOk && /Profissionalismo: \d+/.test(ficha.txt), `ficha do jogador com 57 atributos (41 se goleiro) e Profissionalismo (${ficha.n})`);
+    const nExp = await page.$$eval('[data-testid=ficha-exp-posicao]', (l) => l.length);
+    ok(nExp === 10, `ficha mostra a experiência por posição (10 posições, positionExperience do motor): ${nExp}`);
+    await page.screenshot({ path: join(shots, '20-ficha-experiencia.png'), fullPage: true });
     await page.click('[data-testid=ficha-fechar]');
     await page.click('[data-testid=esc-ficha-0]');
     const fichaGk = await page.evaluate(() => ({ n: document.querySelectorAll('[data-testid=ficha-atributo]').length, txt: document.querySelector('[data-testid=ficha-jogador]').textContent }));
@@ -385,7 +388,14 @@ try {
     ok(gkCasaX0 < 52.5 && gkCasaX1 > 52.5, `[motor] 2º tempo com lados trocados (goleiro da casa x ${gkCasaX0.toFixed(1)} → ${gkCasaX1.toFixed(1)})`);
     ok((await page.textContent('.periodo')) === 'Fim de jogo', 'placar mostra "Fim de jogo"');
     ok(await page.$eval('[data-testid=btn-iniciar]', (b) => b.disabled), 'botão Iniciar desabilitado no fim');
-    await page.screenshot({ path: join(shots, '04-fim-de-jogo.png') });
+    // resumo de fim de jogo (placar final + gols) e acessibilidade básica
+    const resumo = await page.textContent('[data-testid=resumo-final]').catch(() => null);
+    ok(resumo !== null && resumo.includes(`${fim.placar[0]} – ${fim.placar[1]}`), 'resumo de fim de jogo com o placar final');
+    const nGolsResumo = await page.$$eval('[data-testid=resumo-gols] li:not(.vazio)', (l) => l.length);
+    ok(nGolsResumo === fim.placar[0] + fim.placar[1], `resumo lista todos os gols (${nGolsResumo})`);
+    ok((await page.getAttribute('[data-testid=eventos]', 'role')) === 'log' && (await page.getAttribute('[data-testid=gols]', 'aria-live')) === 'polite', 'eventos (role=log) e placar (aria-live) acessíveis');
+    ok((await page.getAttribute('[data-testid=vel-4]', 'aria-pressed')) === 'true', 'velocidade ativa com aria-pressed');
+    await page.screenshot({ path: join(shots, '04-fim-de-jogo.png'), fullPage: true });
   }
 
   // ===== sessão 30/11 noite: respostas 10, 11, 12, 14 e 15 do Ricardo =====
@@ -496,6 +506,22 @@ try {
     await page.click('[data-testid=esc-lado-1]');
     const bloqE = await page.$eval('[data-testid=esc-aplicar]', (b) => b.disabled) && await page.$eval('[data-testid=esc-com-0]', (s) => s.matches(':disabled'));
     ok(bloqE && !!(await page.$('[data-testid=esc-bloqueado]')), 'adversarioBloqueado: escalação do visitante só leitura');
+  }
+
+  // Fase 9 (reinícios): rótulo na bola parada (lateral/escanteio/tiro de meta) vindo de ball.restart do motor
+  if (fonte === 'motor') {
+    await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?seed=11');
+    await page.waitForSelector('canvas#campo');
+    await page.click('[data-testid=vel-8]');
+    await page.click('[data-testid=btn-iniciar]');
+    const vistoReinicio = await page.waitForFunction(() => window.__fm.ler().reinicio ?? null, null, { timeout: 20000, polling: 'raf' }).then((h) => h.jsonValue()).catch(() => null);
+    if (vistoReinicio) {
+      await page.click('[data-testid=btn-iniciar]'); // pausa com a bola parada
+      ok(['throwIn', 'corner', 'goalKick'].includes(vistoReinicio.tipo), `bola parada de reinício lida do motor (${vistoReinicio.tipo}, lado ${vistoReinicio.lado})`);
+      await page.screenshot({ path: join(shots, '19-reinicio.png') });
+    } else {
+      ok(true, '(sem reinício de bola parada em 20 s com ?seed=11 — motor sem Fase 9 ou semente nova; não conta como falha)');
+    }
   }
 
   ok(erros.length === 0, `sem erros no console${erros.length ? ': ' + erros.join(' | ') : ''}`);

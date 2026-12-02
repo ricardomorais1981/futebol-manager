@@ -8,7 +8,7 @@
  * o passe é pedido de fora com `shortPass` (como `setPossession`). TODO.
  */
 import { createRng, nextGaussian } from './rng';
-import { PITCH_LENGTH, PITCH_WIDTH, type MatchState, type Player, type PlayerMatchState, type Vec2 } from './types';
+import { PITCH_LENGTH, PITCH_WIDTH, type RestartType, type Side, type MatchState, type Player, type PlayerMatchState, type Vec2 } from './types';
 
 export const BALL_PARAMS = {
   /** desaceleração da bola rolando na grama (m/s²) */
@@ -36,6 +36,59 @@ export const BALL_PARAMS = {
   /** tempo (s) em que quem passou não pode dominar a própria bola */
   passerIgnoreSeconds: 0.5,
 } as const;
+
+/** Fase 9: medidas oficiais dos reinícios (m). Metade da largura do gol = 3,66 m. */
+export const RESTART_PARAMS = {
+  /** distância do tiro de meta à linha de fundo (borda da pequena área) */
+  goalKickDistance: 5.5,
+} as const;
+
+/** Lado que defende o gol em x = 0 ou x = PITCH_LENGTH no período dado (quem ataca +x é a casa no 1º tempo). */
+function defenderOfEnd(end: 0 | typeof PITCH_LENGTH, period: 1 | 2): Side {
+  const homeAttacksPositive = period === 1;
+  // gol em x = PITCH_LENGTH é defendido por quem NÃO ataca +x
+  const positiveDefender: Side = homeAttacksPositive ? 'away' : 'home';
+  return end === PITCH_LENGTH ? positiveDefender : positiveDefender === 'home' ? 'away' : 'home';
+}
+
+/**
+ * Fase 9: a bola saiu de jogo por `exit` (ponto no limite, já recortado). `lastSide` tocou por último.
+ * - linha lateral → lateral para o adversário de `lastSide`;
+ * - linha de fundo: se o último toque foi do defensor → escanteio do atacante; senão → tiro de meta do defensor.
+ * Tiro de meta: o goleiro pega a bola na pequena área (instantâneo, PROVISÓRIO). Lateral/escanteio: a bola
+ * fica parada no ponto (`ball.restart`) e o jogador de linha mais próximo do time vai cobrar. Altera `s`.
+ */
+export function ballOutOfPlay(s: MatchState, exit: Vec2, lastSide: Side): RestartType {
+  const other: Side = lastSide === 'home' ? 'away' : 'home';
+  const rawX = exit.x;
+  const rawY = exit.y;
+  const onEndLine = rawX <= 0 || rawX >= PITCH_LENGTH;
+  if (!onEndLine) {
+    const y = rawY <= 0 ? 0 : PITCH_WIDTH;
+    const pos = { x: Math.max(0, Math.min(PITCH_LENGTH, rawX)), y };
+    s.ball = { pos, vel: { x: 0, y: 0 }, z: 0, restart: { type: 'throwIn', side: other }, lastTouchSide: lastSide };
+    s.events.push({ t: s.timeSeconds, type: 'throwIn', side: other, text: `Lateral: ${other === 'home' ? 'casa' : 'visitante'}` });
+    return 'throwIn';
+  }
+  const end: 0 | typeof PITCH_LENGTH = rawX <= 0 ? 0 : PITCH_LENGTH;
+  const defender = defenderOfEnd(end, s.period);
+  const attacker: Side = defender === 'home' ? 'away' : 'home';
+  if (lastSide === defender) {
+    const pos = { x: end, y: rawY < PITCH_WIDTH / 2 ? 0 : PITCH_WIDTH };
+    s.ball = { pos, vel: { x: 0, y: 0 }, z: 0, restart: { type: 'corner', side: attacker }, lastTouchSide: lastSide };
+    if (s.stats) s.stats[attacker].corners++;
+    s.events.push({ t: s.timeSeconds, type: 'corner', side: attacker, text: `Escanteio: ${attacker === 'home' ? 'casa' : 'visitante'}` });
+    return 'corner';
+  }
+  // tiro de meta: o goleiro do defensor repõe a bola
+  const gk = s.players.find((p) => p.side === defender && p.isGoalkeeper)!;
+  const spotX = end === 0 ? RESTART_PARAMS.goalKickDistance : PITCH_LENGTH - RESTART_PARAMS.goalKickDistance;
+  gk.pos = { x: spotX, y: PITCH_WIDTH / 2 };
+  gk.vel = { x: 0, y: 0 };
+  attachBall(s, gk);
+  s.events.push({ t: s.timeSeconds, type: 'goalKick', side: defender, text: `Tiro de meta: ${s.roster[gk.playerId]!.name}` });
+  return 'goalKick';
+}
 
 const lerp = (a: number, b: number, attr: number) => a + (b - a) * ((attr - 1) / 99);
 
@@ -82,13 +135,14 @@ export function applyShortPass(s: MatchState, fromId: string, toId: string): voi
     intendedReceiverId: toId,
     passerId: fromId,
     passTime: s.timeSeconds,
+    lastTouchSide: from.side,
   };
   s.events.push({ t: s.timeSeconds, type: 'pass', side: from.side, text: `Passe curto: ${passer.name} → ${s.roster[toId]!.name}` });
 }
 
 /** Coloca a bola dominada com um jogador (ex.: saída de bola). Altera `s`. */
 export function attachBall(s: MatchState, ps: PlayerMatchState): void {
-  s.ball = { pos: { ...ps.pos }, vel: { ...ps.vel }, z: 0, carrierId: ps.playerId, carrierSince: s.timeSeconds };
+  s.ball = { pos: { ...ps.pos }, vel: { ...ps.vel }, z: 0, carrierId: ps.playerId, carrierSince: s.timeSeconds, lastTouchSide: ps.side };
 }
 
 /**
@@ -104,11 +158,14 @@ export function advanceBall(s: MatchState, dt: number): PlayerMatchState | undef
     const c = s.players.find((p) => p.playerId === b.carrierId)!;
     const sp = Math.hypot(c.vel.x, c.vel.y);
     const dir: Vec2 = sp > 0.2 ? { x: c.vel.x / sp, y: c.vel.y / sp } : { x: 0, y: 0 };
-    // TODO Fase 9: bola conduzida para fora (lateral/linha de fundo); por ora fica no limite do campo
-    b.pos = {
-      x: Math.max(0, Math.min(PITCH_LENGTH, c.pos.x + dir.x * BALL_PARAMS.carryOffset)),
-      y: Math.max(0, Math.min(PITCH_WIDTH, c.pos.y + dir.y * BALL_PARAMS.carryOffset)),
-    };
+    const rawX = c.pos.x + dir.x * BALL_PARAMS.carryOffset;
+    const rawY = c.pos.y + dir.y * BALL_PARAMS.carryOffset;
+    // Fase 9: bola conduzida para fora do campo → reinício (lateral / escanteio / tiro de meta)
+    if (s.autoPlay && (rawX < 0 || rawX > PITCH_LENGTH || rawY < 0 || rawY > PITCH_WIDTH)) {
+      ballOutOfPlay(s, { x: rawX, y: rawY }, c.side);
+      return s.ball.carrierId ? s.players.find((p) => p.playerId === s.ball.carrierId) : undefined;
+    }
+    b.pos = { x: Math.max(0, Math.min(PITCH_LENGTH, rawX)), y: Math.max(0, Math.min(PITCH_WIDTH, rawY)) };
     b.vel = { ...c.vel };
     return undefined;
   }
@@ -118,7 +175,15 @@ export function advanceBall(s: MatchState, dt: number): PlayerMatchState | undef
     const avgSp = (sp + nsp) / 2;
     b.pos = { x: b.pos.x + (b.vel.x / sp) * avgSp * dt, y: b.pos.y + (b.vel.y / sp) * avgSp * dt };
     b.vel = { x: (b.vel.x / sp) * nsp, y: (b.vel.y / sp) * nsp };
+    if (s.autoPlay && (b.pos.x <= 0 || b.pos.x >= PITCH_LENGTH || b.pos.y <= 0 || b.pos.y >= PITCH_WIDTH)) {
+      // Fase 9: bola livre saiu de jogo. Último toque = quem passou/rebateu por último (lastTouchSide).
+      const last = b.lastTouchSide ?? (b.passerId ? s.players.find((p) => p.playerId === b.passerId)?.side : undefined) ?? 'home';
+      const exitPt = { x: b.pos.x, y: b.pos.y };
+      ballOutOfPlay(s, exitPt, last);
+      return s.ball.carrierId ? s.players.find((p) => p.playerId === s.ball.carrierId) : undefined;
+    }
     if (b.pos.x <= 0 || b.pos.x >= PITCH_LENGTH || b.pos.y <= 0 || b.pos.y >= PITCH_WIDTH) {
+      // sem autoPlay (testes/compatibilidade): a bola para no limite do campo, sem reinício
       b.pos = { x: Math.max(0, Math.min(PITCH_LENGTH, b.pos.x)), y: Math.max(0, Math.min(PITCH_WIDTH, b.pos.y)) };
       b.vel = { x: 0, y: 0 };
     }
@@ -128,6 +193,7 @@ export function advanceBall(s: MatchState, dt: number): PlayerMatchState | undef
   let bestD: number = BALL_PARAMS.controlRadius;
   for (const ps of s.players) {
     if (ps.playerId === b.passerId && s.timeSeconds - (b.passTime ?? -Infinity) < BALL_PARAMS.passerIgnoreSeconds) continue;
+    if (b.restart && ps.side !== b.restart.side) continue; // bola parada: só o time que cobra domina
     const d = Math.hypot(ps.pos.x - b.pos.x, ps.pos.y - b.pos.y);
     if (d <= bestD && ballSpeed <= maxControlSpeedOf(s.roster[ps.playerId]!)) {
       best = ps;

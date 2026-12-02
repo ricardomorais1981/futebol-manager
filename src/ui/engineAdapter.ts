@@ -20,6 +20,8 @@ export function funcaoSubstituir(): typeof substitute | undefined {
 
 /** escanteios/faltas/cartões só existem com a Fase 9 do motor (hoje sempre 0 em stats) → "—" até lá */
 export const FASE9_PRONTA = false;
+/** escanteios reais em `stats.corners` desde 02/12 (COMUNICACAO [07:40]); faltas/cartões seguem "—" (Doc. Mestre não define faltas) */
+export const ESCANTEIOS_PRONTOS = true;
 
 type Par = [number | null, number | null];
 const vazio = (): Par => [null, null];
@@ -42,8 +44,8 @@ export function estatisticasView(s: MatchState): EstatisticasView {
     r.desarmes = par('tackles');
     r.interceptacoes = par('interceptions');
     r.oportunidadesCriadas = par('chancesCreated');
+    if (ESCANTEIOS_PRONTOS || FASE9_PRONTA) r.escanteios = par('corners');
     if (FASE9_PRONTA) {
-      r.escanteios = par('corners');
       r.faltas = par('fouls');
       r.cartoesAmarelos = par('yellowCards');
       r.cartoesVermelhos = par('redCards');
@@ -133,6 +135,8 @@ export function paraView(s: MatchState, casa: Club, fora: Club, posseSegundos?: 
     ...(!s.ball.carrierId && s.ball.intendedReceiverId ? { destinatarioId: s.ball.intendedReceiverId } : {}),
     ...(s.ball.carrierId && s.ball.presserId ? { pressionadorId: s.ball.presserId } : {}),
     ...(s.ball.carrierId && s.ball.presserIds?.length ? { pressionadoresIds: s.ball.presserIds } : {}),
+    // Fase 9: bola parada esperando o cobrador (lateral/escanteio) — só leitura de `ball.restart`
+    ...(s.ball.restart ? { reinicio: { tipo: s.ball.restart.type, lado: s.ball.restart.side === 'home' ? 0 as const : 1 as const } } : {}),
     ...(s.lastShot ? { ultimoChute: {
       segundos: s.lastShot.t,
       lado: s.lastShot.side === 'home' ? 0 as const : 1 as const,

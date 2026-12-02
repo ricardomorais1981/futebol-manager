@@ -7,6 +7,7 @@
  * guardado no jogador (o documento diz que o jogador não tem posição fixa).
  */
 import { clampAttr, computeProfessionalism } from './attributes';
+import { SECTOR_OF_POSITION, type DetailedPosition } from './positions';
 import { createRng, nextGaussian, nextInt, pick, type Rng } from './rng';
 import {
   MENTAL_KEYS,
@@ -118,6 +119,11 @@ export function generateClub(seed: number, spec: ClubSpec, squadSize = 23): Club
   squad.forEach((pl, i) => {
     const profile = SQUAD_PROFILES[i % SQUAD_PROFILES.length]!;
     pl.roleExperience = { [profile]: Math.min(100, nextInt(expRng, 20, 60) + (pl.age - 18) * 2) };
+    // Experiência por posição detalhada (resp. 4): nos dados de demonstração = a do setor (sem sorteio novo;
+    // mesmo valor do fallback de positionExperienceOf, então a Adequação não muda).
+    pl.positionExperience = Object.fromEntries(
+      (Object.keys(SECTOR_OF_POSITION) as DetailedPosition[]).filter((d) => SECTOR_OF_POSITION[d] === profile).map((d) => [d, pl.roleExperience![profile]!]),
+    );
   });
   // Resp. 8 (30/11): goleiros ganham atributos específicos e envergadura (gerador separado:
   // não altera os atributos já gerados). Base = nível do clube; envergadura = altura + 0–8 cm. PROVISÓRIO.

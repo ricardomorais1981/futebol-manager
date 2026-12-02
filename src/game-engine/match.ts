@@ -391,6 +391,7 @@ function advance(s: MatchState, dt: number) {
   }
   const got = advanceBall(s, dt);
   if (got) applyPossession(s, got.side);
+  else if (s.ball.restart && s.possession !== s.ball.restart.side) applyPossession(s, s.ball.restart.side); // Fase 9: lateral/escanteio
 }
 
 /** Avança a partida dtSeconds (subdivide em passos de até 0,1 s). Puro e determinístico. */

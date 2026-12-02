@@ -36,6 +36,8 @@ export interface PartidaView {
   pressionadoresIds?: string[];
   /** Fase 7: última finalização (trajetória em linha reta do motor, `MatchState.lastShot`), se houver */
   ultimoChute?: ChuteView;
+  /** Fase 9: bola parada de reinício esperando o cobrador (`ball.restart` do motor), se houver */
+  reinicio?: { tipo: 'throwIn' | 'goalKick' | 'corner'; lado: 0 | 1 };
   /** partida jogando sozinha (autoPlay) */
   automatico?: boolean;
   /** estatísticas por time [casa, fora] (resp. 10 do Ricardo, 30/11); null = sem dado ("—") */

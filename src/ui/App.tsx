@@ -70,13 +70,13 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
 
   return (
     <div className="app">
-      <header className="placar" data-testid="placar">
+      <header className="placar" data-testid="placar" role="group" aria-label={t('placarAria')}>
         <span className="time casa">
           <i className="cor" style={{ background: casa.cores.camisa }} />
           {partida.posse === 0 && <b className="bola-posse" title={t('posse')}>●</b>}
           {casa.nome}
         </span>
-        <span className={`gols${gol !== null ? ' gol-recente' : ''}`} data-testid="gols">{partida.placar[0]} – {partida.placar[1]}
+        <span className={`gols${gol !== null ? ' gol-recente' : ''}`} data-testid="gols" role="status" aria-live="polite">{partida.placar[0]} – {partida.placar[1]}
           {gol !== null && <span className="aviso-gol" data-testid="aviso-gol" style={{ borderColor: partida.clubes[gol].cores.camisa }}>{t('gol')} {partida.clubes[gol].nome}</span>}
         </span>
         <span className="time fora">
@@ -90,9 +90,9 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
 
       {fonte.escalacao && (
         <nav className="abas">
-          <button data-testid="aba-partida" className={aba === 'partida' ? 'ativo' : ''} onClick={() => setAba('partida')}>{t('abaPartida')}</button>
-          <button data-testid="aba-escalacao" className={aba === 'escalacao' ? 'ativo' : ''} onClick={() => { setRodando(false); setAba('escalacao'); }}>{t('abaEscalacao')}</button>
-          {fonte.taticas && <button data-testid="aba-tatica" className={aba === 'tatica' ? 'ativo' : ''} onClick={() => { setRodando(false); setAba('tatica'); }}>{t('abaTatica')}</button>}
+          <button data-testid="aba-partida" className={aba === 'partida' ? 'ativo' : ''} aria-current={aba === 'partida' ? 'page' : undefined} onClick={() => setAba('partida')}>{t('abaPartida')}</button>
+          <button data-testid="aba-escalacao" className={aba === 'escalacao' ? 'ativo' : ''} aria-current={aba === 'escalacao' ? 'page' : undefined} onClick={() => { setRodando(false); setAba('escalacao'); }}>{t('abaEscalacao')}</button>
+          {fonte.taticas && <button data-testid="aba-tatica" className={aba === 'tatica' ? 'ativo' : ''} aria-current={aba === 'tatica' ? 'page' : undefined} onClick={() => { setRodando(false); setAba('tatica'); }}>{t('abaTatica')}</button>}
         </nav>
       )}
 
@@ -113,7 +113,7 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
         <button onClick={reiniciar}>{t('reiniciar')}</button>
         <span className="rotulo">{t('velocidade')}:</span>
         {VELOCIDADES.map((v) => (
-          <button key={v} data-testid={`vel-${v}`} className={v === velocidade ? 'ativo' : ''} onClick={() => setVelocidade(v)}>
+          <button key={v} data-testid={`vel-${v}`} className={v === velocidade ? 'ativo' : ''} aria-pressed={v === velocidade} onClick={() => setVelocidade(v)}>
             {v}x
           </button>
         ))}

@@ -30,7 +30,7 @@ export {
   thirdOf,
   DECISION_INSTRUCTION_PARAMS,
 } from './decisions';
-export { BALL_PARAMS, launchSpeedFor, maxControlSpeedOf, carrySpeedFactorOf } from './ball';
+export { BALL_PARAMS, RESTART_PARAMS, ballOutOfPlay, launchSpeedFor, maxControlSpeedOf, carrySpeedFactorOf } from './ball';
 export {
   applyCollectiveInstructions,
   defaultCollectiveInstructions,
@@ -74,3 +74,4 @@ export {
   type ChanceInputs,
 } from './shooting';
 export { DETAILED_POSITIONS, DETAILED_POSITION_LABELS_PT, SECTOR_OF_POSITION, detailedPositionsOf, detailedPositionOfSlot, positionExperienceOf, type DetailedPosition } from './positions';
+export { aiChooseFormation, aiTeamSetup, formationFitOf } from './ai';

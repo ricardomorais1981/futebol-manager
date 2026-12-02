@@ -1,6 +1,6 @@
 // Fase 2, item 116: ficha individual do jogador (57 atributos, 4 antropométricas, Profissionalismo).
 // Só exibe dados do motor; rótulos em português vêm de ATTRIBUTE_LABELS_PT.
-import { ATTRIBUTE_LABELS_PT, GOALKEEPER_ATTRIBUTE_LABELS_PT, GOALKEEPER_KEYS, MENTAL_KEYS, PHYSICAL_KEYS, TECHNICAL_KEYS } from '../game-engine/index';
+import { ATTRIBUTE_LABELS_PT, DETAILED_POSITIONS, DETAILED_POSITION_LABELS_PT, GOALKEEPER_ATTRIBUTE_LABELS_PT, GOALKEEPER_KEYS, MENTAL_KEYS, PHYSICAL_KEYS, TECHNICAL_KEYS } from '../game-engine/index';
 import type { Player } from '../game-engine/types';
 import { t } from './i18n';
 
@@ -16,6 +16,30 @@ function Grupo({ titulo, chaves, valores, rotulos = ATTRIBUTE_LABELS_PT as Recor
             <span className="val">{valores[k]}</span>
           </li>
         ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * Experiência por posição detalhada (lista enxuta de 10). Só aparece quando o motor preenche
+ * `Player.positionExperience` (hoje o demo ainda não preenche). Só lê o dado — não calcula nada.
+ */
+function ExperienciaPosicoes({ exp }: { exp: NonNullable<Player['positionExperience']> }) {
+  return (
+    <section className="ficha-grupo" data-testid="ficha-experiencia">
+      <h4>{t('experienciaPosicao')}</h4>
+      <ul>
+        {DETAILED_POSITIONS.map((p) => {
+          const v = exp[p];
+          return (
+            <li key={p} data-testid="ficha-exp-posicao">
+              <span className="rot">{DETAILED_POSITION_LABELS_PT[p]}</span>
+              <span className="barra"><i style={{ width: `${v ?? 0}%` }} /></span>
+              <span className="val">{v ?? t('semDados')}</span>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
@@ -44,6 +68,7 @@ export function FichaJogador({ jogador, aoFechar }: { jogador: Player; aoFechar:
         <Grupo titulo={t('fisicos')} chaves={PHYSICAL_KEYS} valores={jogador.attributes.physical as unknown as Record<string, number>} />
         <Grupo titulo={t('mentais')} chaves={MENTAL_KEYS} valores={jogador.attributes.mental as unknown as Record<string, number>} />
       </div>
+      {jogador.positionExperience && <div className="ficha-grupos"><ExperienciaPosicoes exp={jogador.positionExperience} /></div>}
     </div>
   );
 }

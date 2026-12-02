@@ -119,7 +119,7 @@ assert.ok(!eventoRecente(10, 13) && !eventoRecente(10, 9));
 {
   const f = criarFonteMotor(11, undefined, true);
   assert.equal(f.ler().automatico, true);
-  let passos = 0, comPortador = 0, comPressao = 0, comTrajetoria = 0, gols = 0;
+  let passos = 0, comReinicio = 0, comPortador = 0, comPressao = 0, comTrajetoria = 0, gols = 0;
   const resultadosChute = new Map<string, number>();
   let chuteAnterior: number | undefined;
   const t0 = Date.now();
@@ -128,6 +128,7 @@ assert.ok(!eventoRecente(10, 13) && !eventoRecente(10, 9));
     const v = f.ler();
     passos++;
     if (v.portadorId) comPortador++;
+    if (v.reinicio) { comReinicio++; assert.ok(['throwIn', 'goalKick', 'corner'].includes(v.reinicio.tipo) && (v.reinicio.lado === 0 || v.reinicio.lado === 1), 'reinício válido'); }
     if (v.pressionadorId) comPressao++;
     if (trajetoriaPasse(v)) comTrajetoria++;
     // gol novo neste quadro (contagem; não depende do arredondamento dos passos de 0,1 s)
@@ -157,6 +158,7 @@ assert.ok(!eventoRecente(10, 13) && !eventoRecente(10, 9));
   console.log(`  90 min automático (semente 11, ${((Date.now() - t0) / 1000).toFixed(1)} s): ${n('pass')} passes, ${n('reception')} domínios, ${n('tackle')} desarmes, posse ${pp[0]}/${pp[1]}%, ` +
     `quadros com portador ${Math.round(100 * comPortador / passos)}%, com pressão ${Math.round(100 * comPressao / passos)}%, com trajetória ${Math.round(100 * comTrajetoria / passos)}%, energia mín ${Math.min(...en).toFixed(1)} média ${(en.reduce((a, b) => a + b, 0) / en.length).toFixed(1)}`);
   if (resultadosChute.size) console.log(`  trajetórias de chute vistas (1 por quadro de 1 s): ${[...resultadosChute].map(([k, q]) => `${k} ${q}`).join(', ')}; eventos: ${n('shot')} chutes, ${n('shotOffTarget')} fora, ${n('shotBlocked')} bloqueados`);
+  console.log(`  reinícios (Fase 9, eventos do motor): lateral ${n('throwIn')}, tiro de meta ${n('goalKick')}, escanteio ${n('corner')}; quadros de 1 s com bola parada (ball.restart): ${comReinicio}`);
   assert.equal(v.periodo, 'fim');
   assert.equal(n('goal'), v.placar[0] + v.placar[1], 'eventos de gol = placar');
   assert.equal(gols, n('goal'), 'todo gol foi destacado');
@@ -212,7 +214,9 @@ assert.deepEqual(normalizarIndividual({ withBall: {}, withoutBall: { dropBack: 3
   f.avancar(2); assert.ok(trocar().length > 0, '6ª troca recusada');
   const est = f.ler().estatisticas!;
   assert.equal(est.origem, 'motor');
-  assert.equal(est.escanteios[0], null, 'Fase 9 ainda não: "—"');
+  assert.equal(typeof est.escanteios[0], 'number', 'escanteios reais do motor (stats.corners)');
+  assert.equal(est.faltas[0], null, 'faltas/cartões ainda "—" (Doc. Mestre não define faltas)');
+  assert.equal(est.cartoesAmarelos[0], null);
   f.reiniciar();
   assert.equal(sub.situacao(0).trocas, 0, 'reiniciar zera as trocas');
 }
@@ -230,5 +234,27 @@ assert.deepEqual(normalizarIndividual({ withBall: {}, withoutBall: { dropBack: 3
   (st as { lastShot?: unknown }).lastShot = { t: 0, side: 'away', shooterId: 'x', from: { x: 20, y: 10 }, to: { x: 0, y: 35 }, outcome: 'wide' };
   const v = paraView(st, c1, c2);
   assert.deepEqual(v.ultimoChute, { segundos: 0, lado: 1, de: { x: 20, y: 58 }, para: { x: 0, y: 33 }, resultado: 'wide' });
+  // Fase 9: ball.restart → reinicio (só leitura)
+  assert.equal(v.reinicio, undefined);
+  (st.ball as { restart?: unknown }).restart = { type: 'corner', side: 'away' };
+  assert.deepEqual(paraView(st, c1, c2).reinicio, { tipo: 'corner', lado: 1 });
 }
-console.log('unit UI OK');
+// ficha: experiência por posição só aparece quando o motor preenche positionExperience
+void (async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { createElement } = await import('react');
+  const { FichaJogador } = await import('../../src/ui/FichaJogador');
+  const { ResumoFinal } = await import('../../src/ui/PainelPartida');
+  const [c1] = createDemoClubs(5);
+  const base = c1.squad.find((p) => !p.goalkeeping)!;
+  const sem = renderToStaticMarkup(createElement(FichaJogador, { jogador: { ...base, positionExperience: undefined }, aoFechar: () => {} }));
+  assert.ok(!sem.includes('ficha-experiencia'));
+  const com = renderToStaticMarkup(createElement(FichaJogador, { jogador: { ...base, positionExperience: { CB: 80, ST: 35 } }, aoFechar: () => {} }));
+  assert.ok(com.includes('ficha-experiencia') && (com.match(/ficha-exp-posicao/g) ?? []).length === 10 && com.includes('Zagueiro') && com.includes('>80<'));
+  // resumo de fim de jogo: placar final e gols
+  const pv = { ...criarPartidaDemo(), periodo: 'fim' as const, placar: [2, 1] as [number, number],
+    eventos: [{ segundos: 61, texto: 'GOL! Fulano', tipo: 'goal', lado: 0 as const }, { segundos: 90, texto: 'Falta', tipo: 'foul' }] };
+  const html = renderToStaticMarkup(createElement(ResumoFinal, { partida: pv }));
+  assert.ok(html.includes('2 – 1') && html.includes('GOL! Fulano') && !html.includes('Falta'));
+  console.log('unit UI OK');
+})();
