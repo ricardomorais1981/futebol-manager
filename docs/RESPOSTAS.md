@@ -44,3 +44,15 @@ C. **Frequência de finalizações:** move o limite 10% por ponto a partir de 5 
 - **Ninguém chuta no nível 5 (decisão):** comparar com o **xG típico da distância** — o chute é avaliado pela chance da jogada em relação à chance típica daquela distância (xG da jogada ÷ xG típico da distância, limitado a 1), multiplicado pela média dos 4 atributos; mantém o limite de 50% ± 10% por ponto de Frequência de finalizações. DEFINIDO. (Definição de "xG típico" por distância e calibração para ~25 chutes/~2,7 gols por jogo no padrão: PROVISÓRIAS, no MOTOR.)
 - **Passo da Frequência de finalizações:** manter 10% por ponto (efeito forte é intencional). DEFINIDO.
 - **Conversão:** ajustar para o real — ~10% dos chutes viram gol, ~2,5–3 gols por jogo no padrão (mantendo ~20–25 finalizações). DEFINIDO (parâmetros PROVISÓRIOS).
+
+## 01/12/2026 (manhã) — respostas do Ricardo às perguntas da sessão (Fase 7 e interface)
+1. **Chute para fora:** a proporção depende da Finalização (melhor Finalização/Chute de longa distância e mais perto do gol → menos chutes para fora). DEFINIDO (pesos PROVISÓRIOS; no MOTOR).
+2. **Bloqueios:** calibrar para o meio-termo, ~15% dos chutes (hoje ~5%; real ~25%). DEFINIDO (PROVISÓRIO).
+3. **Rebote do goleiro:** depende também do chute (força/proximidade), além da Segurança. DEFINIDO (a fórmula exata é PROVISÓRIA, no MOTOR).
+4. **Posicionamento do goleiro:** recalibrar o xG e LIGAR o Posicionamento, mantendo ~25 chutes e ~2,5–3 gols por jogo. DEFINIDO.
+5. **Intervalo:** a partida pausa sozinha no intervalo; trocas/tática ali não contam como parada. DEFINIDO (VISUAL).
+6. **Substituições nos testes:** pode trocar pelo visitante; goleiro pode ser trocado por jogador de linha. DEFINIDO (vale até a IA da Fase 8; a escalação do adversário fica bloqueada depois, resp. 14 de 30/11).
+7. **"Aplicar e reiniciar partida"** com jogo em andamento: MANTER sempre. DEFINIDO.
+8. **Estatísticas:** mostrar também "Chutes para fora" e "Chutes bloqueados". DEFINIDO (VISUAL).
+9. **Trajetória do chute:** só com o Modo análise ligado, por 3 s de jogo. DEFINIDO (VISUAL).
+Ainda abertas (STATUS.md): xG livre × marcado, compactação na largura, posições das formações, reserva com energia 100, pressão no nível 0.
