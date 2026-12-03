@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DECISION_PARAMS, chanceQuality, createDemoClubs, geometricInputs, goalkeeperCoverage, shotDecisionThreshold, shotDecisionValue, SHOOTING_PARAMS, typicalXg, TYPICAL_XG_PARAMS, type ChanceInputs, type Player } from '../../src/game-engine/index';
+import { DECISION_PARAMS, GK_POSITIONING_PARAMS, chanceQuality, createDemoClubs, geometricInputs, goalkeeperCoverage, shotDecisionThreshold, shotDecisionValue, SHOOTING_PARAMS, typicalXg, TYPICAL_XG_PARAMS, type ChanceInputs, type Player } from '../../src/game-engine/index';
 
 /** Chute em (x,y) atacando x = 105; goleiro em (gx,gy); marcação opcional. */
 function xg(x: number, y: number, o: { gx?: number; gy?: number; header?: boolean; N?: number; PR?: 0 | 1 | 2 | 3; DF?: number } = {}): number {
@@ -61,7 +61,14 @@ test('decisão (resp. 01/12, alternativa b): média × min(1, xG ÷ xG típico d
   const star = { ...p, attributes: { ...p.attributes, technical: { ...p.attributes.technical, finishing: 100, longShots: 100 }, mental: { ...p.attributes.mental, composure: 100, tacticalDiscipline: 100 } } } as Player;
   const t16 = typicalXg(16);
   // xG típico: curva "marcado" × typicalScale (PROVISÓRIO), decrescente com a distância
-  assert.ok(Math.abs(t16 - Math.min(1, xg(89, 34, marked) * TYPICAL_XG_PARAMS.typicalScale)) < 1e-9);
+  // (âncora da curva "marcado" com o goleiro na linha: vale com o Posicionamento desligado; ligado o goleiro típico também se posiciona)
+  const wasOn = GK_POSITIONING_PARAMS.enabled;
+  (GK_POSITIONING_PARAMS as { enabled: boolean }).enabled = false;
+  try {
+    assert.ok(Math.abs(typicalXg(16) - Math.min(1, xg(89, 34, marked) * TYPICAL_XG_PARAMS.typicalScale)) < 1e-9);
+  } finally {
+    (GK_POSITIONING_PARAMS as { enabled: boolean }).enabled = wasOn;
+  }
   for (let d = 6; d < 30; d++) assert.ok(typicalXg(d + 1) <= typicalXg(d));
   // xG da jogada = metade do típico → média 100% × 0,5 = 0,5: no nível 5 não passa; no 6 chuta
   assert.ok(Math.abs(shotDecisionValue(star, 100, 16, 50 * t16) - 0.5) < 1e-9);

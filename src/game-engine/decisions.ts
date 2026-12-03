@@ -13,7 +13,7 @@
  * Ainda não usam as instruções coletivas (circulação, verticalidade…) — TODO.
  */
 import { BALL_PARAMS, RESTART_PARAMS, applyShortPass, attachBall } from './ball';
-import { SHOOTING_PARAMS, SHOT_TRAJECTORY_PARAMS, shotTargetPoint, shotBlocker, reboundVelocity, goalkeeperParryChance, typicalXg, goalkeeperReachOf, chanceQuality, goalkeeperCoverage, finisherRating, geometricInputs, goalProbability, goalkeeperRating } from './shooting';
+import { wideShareOf, gkPositioningZOffset, SHOOTING_PARAMS, SHOT_TRAJECTORY_PARAMS, shotTargetPoint, shotBlocker, reboundVelocity, goalkeeperParryChance, typicalXg, goalkeeperReachOf, chanceQuality, goalkeeperCoverage, finisherRating, geometricInputs, goalProbability, goalkeeperRating } from './shooting';
 import { maxSpeedOf } from './movement';
 import { createRng, nextFloat, nextGaussian } from './rng';
 import { PITCH_LENGTH, PITCH_WIDTH, type TeamSetup, type MatchState, type Player, type PlayerMatchState, type ShotOutcome, type Side, type Vec2, type WithBallInstructionKey, type WithoutBallInstructionKey } from './types';
@@ -381,7 +381,7 @@ export function shotInputsFor(s: MatchState, carrier: PlayerMatchState) {
   const geo = geometricInputs(carrier.pos, dir, gk?.pos, defenders);
   const pressure: 0 | 1 | 2 = geo.nearestDefender <= DECISION_PARAMS.shootDirectPressure ? 2 : geo.nearestDefender <= DECISION_PARAMS.shootNearDistance ? 1 : 0;
   const gkCoverage = gk ? goalkeeperCoverage(carrier.pos, gk.pos, dir, goalkeeperReachOf(s.roster[gk.playerId]!)) : SHOOTING_PARAMS.defaultGkCoverage;
-  return { ...geo, header: false, gkCoverage, pressure, gk };
+  return { ...geo, header: false, gkCoverage, pressure, gk, zOffset: gkPositioningZOffset() };
 }
 
 /**
@@ -419,6 +419,9 @@ export function tryShot(s: MatchState, carrier: PlayerMatchState): ShotOutcome |
   const inp = shotInputsFor(s, carrier);
   if (inp.distance > DECISION_PARAMS.shootMaxDistance || !inp.gk) return undefined;
   const shooter = s.roster[carrier.playerId]!;
+  // O zOffset (recalibração do Posicionamento) vale só para a P_gol: a decisão de chutar usa o xG sem ele,
+  // comparado ao xG típico (também sem ele), para que a frequência de chutes e a conversão se calibrem separadas.
+  const pOpDecision = chanceQuality({ ...inp, zOffset: 0 });
   const pOp = chanceQuality(inp);
   // oportunidade criada (resp. 10): o portador tinha chance de chute direto avaliada (1 por posse do portador)
   const st = s.stats?.[carrier.side];
@@ -427,7 +430,7 @@ export function tryShot(s: MatchState, carrier: PlayerMatchState): ShotOutcome |
     s.ball.opportunityKey = key;
     st.chancesCreated++;
   }
-  const value = shotDecisionValue(shooter, carrier.energy, inp.distance, pOp);
+  const value = shotDecisionValue(shooter, carrier.energy, inp.distance, pOpDecision);
   if (!(value > shotDecisionThreshold(withBallLevel(s, carrier.side, 'shotFrequency') + 5))) return undefined;
   const A = finisherRating(shooter, { header: false, distance: inp.distance });
   const G = goalkeeperRating(s.roster[inp.gk.playerId]!);
@@ -437,7 +440,7 @@ export function tryShot(s: MatchState, carrier: PlayerMatchState): ShotOutcome |
   // Fase 7 (trajetória, PROVISÓRIO): gol → ponto dentro do gol; senão: para fora ou no gol (defesa),
   // e um defensor que fecha a linha do chute bloqueia (7.4) — ver SHOT_TRAJECTORY_PARAMS.
   const dir = attackDirection(carrier.side, s.period);
-  const onTarget = goal || nextFloat(rng) >= SHOT_TRAJECTORY_PARAMS.wideShareOfMisses;
+  const onTarget = goal || nextFloat(rng) >= wideShareOf(shooter, inp.distance);
   const from = { ...carrier.pos };
   const target = shotTargetPoint(dir, onTarget, nextFloat(rng), nextFloat(rng));
   const blocker = goal
@@ -481,9 +484,9 @@ export function tryShot(s: MatchState, carrier: PlayerMatchState): ShotOutcome |
     return 'blocked';
   }
   const gkPlayer = s.roster[inp.gk.playerId]!;
-  if (outcome === 'saved' && rb1 < goalkeeperParryChance(gkPlayer)) {
+  if (outcome === 'saved' && rb1 < goalkeeperParryChance(gkPlayer, { shooter, distance: inp.distance })) {
     // Fase 7 (PROVISÓRIO): o goleiro defende mas solta a bola (rebote, Segurança) — bola livre à frente do gol.
-    const u = (rb1 / goalkeeperParryChance(gkPlayer)); // reaproveita o sorteio (0–1)
+    const u = (rb1 / goalkeeperParryChance(gkPlayer, { shooter, distance: inp.distance })); // reaproveita o sorteio (0–1)
     s.ball = { pos: { ...inp.gk.pos }, vel: reboundVelocity(from, inp.gk.pos, u, rb2), z: 0, lastTouchSide: inp.gk.side };
     s.events.push({ t: s.timeSeconds, type: 'save', side: inp.gk.side, text: `Defesa: ${gkPlayer.name} (rebote)` });
     return 'saved';

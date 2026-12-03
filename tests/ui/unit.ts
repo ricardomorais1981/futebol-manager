@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { formatarRelogio, corContraste } from '../../src/ui/viewModel';
 import { calcularEscala, PROPORCAO, distanciaCor, posicaoBolaDesenho, trajetoriaPasse } from '../../src/ui/pitch';
-import { interpolar, paraView, criarFonteMotor } from '../../src/ui/engineAdapter';
+import { interpolar, paraView, criarFonteMotor, estatisticasView } from '../../src/ui/engineAdapter';
 import { criarPartidaDemo } from '../../src/ui/demoState';
-import { createDemoClubs, createMatch, autoTeamSetup, validateTeamSetup, withFormationWithoutBall } from '../../src/game-engine/index';
+import { aiTeamSetup, createDemoClubs, createMatch, autoTeamSetup, validateTeamSetup, withFormationWithoutBall } from '../../src/game-engine/index';
 import { escolherTitular, trocarSemPosse } from '../../src/ui/Escalacao';
 import { definirIndividual, normalizarIndividual } from '../../src/ui/InstrucoesIndividuais';
 import { percentualPosse, faixaEnergia, eventoRecente, golRecente, opacidadeChute, DESTAQUE_CHUTE_S } from '../../src/ui/viewModel';
@@ -258,3 +258,31 @@ void (async () => {
   assert.ok(html.includes('2 – 1') && html.includes('GOL! Fulano') && !html.includes('Falta'));
   console.log('unit UI OK');
 })();
+
+// ===== sessão 03/12: resp. 5 (pausa no intervalo), 8 (chutes para fora/bloqueados), 14 (adversário pela IA) =====
+{
+  // intervalo: a fonte para no instante do intervalo e avisa UMA vez; o relógio não passa do intervalo
+  const f = criarFonteMotor(5, 6, true);
+  f.avancar(100);
+  assert.equal(f.consumirIntervalo?.(), true, 'avisa o intervalo');
+  assert.equal(f.consumirIntervalo?.(), false, 'só avisa uma vez');
+  const vi = f.ler();
+  assert.equal(vi.periodo, 'segundo');
+  assert.ok(vi.segundos >= 6 && vi.segundos < 6.5, `parou no intervalo (${vi.segundos})`);
+  f.avancar(100); // continuar: vai até o fim
+  assert.equal(f.terminou(), true);
+  assert.equal(f.consumirIntervalo?.(), false);
+  // adversário pela IA (resp. 14): titulares do visitante = aiTeamSetup
+  const g = criarFonteMotor(7, undefined, true, true);
+  const [, foraC] = createDemoClubs(7);
+  const esperado = aiTeamSetup(foraC);
+  const real = g.escalacao!.setups()[1];
+  assert.equal(real.formationWithBall, esperado.formationWithBall);
+  assert.deepEqual(real.slotsWithBall, esperado.slotsWithBall);
+  // estatísticas: linhas novas existem no fallback por eventos
+  const st = estatisticasView({ ...createMatch(...createDemoClubs(1), { seed: 1 }), stats: undefined, events: [
+    { t: 1, type: 'shotOffTarget', side: 'home', text: 'x' }, { t: 2, type: 'shotBlocked', side: 'away', text: 'y' }] } as any);
+  assert.deepEqual(st.finalizacoesParaFora, [1, 0]);
+  assert.deepEqual(st.finalizacoesBloqueadas, [1, 0]); // bloqueio do visitante = chute da casa bloqueado
+  console.log('unit 03/12 OK');
+}

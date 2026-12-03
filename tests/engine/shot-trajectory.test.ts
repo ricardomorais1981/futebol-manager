@@ -44,7 +44,7 @@ test('Fase 7 (7.4): bloqueio — só o defensor na linha do chute, entre o final
   const to = { x: 105, y: cy };
   const a = { id: 'a', pos: { x: 95, y: cy + 0.3 } }; // na linha
   const b = { id: 'b', pos: { x: 90, y: cy - 0.4 } }; // na linha, mais perto do finalizador
-  const c = { id: 'c', pos: { x: 95, y: cy + 2 } }; // fora da linha
+  const c = { id: 'c', pos: { x: 95, y: cy + 3 } }; // fora da linha (margem de bloqueio 2 m)
   const d = { id: 'd', pos: { x: 80, y: cy } }; // atrás do finalizador
   const e = { id: 'e', pos: { x: 85.5, y: cy } }; // colado no finalizador (não bloqueia)
   assert.equal(shotBlocker(from, to, [a, b, c, d, e])?.id, 'b');

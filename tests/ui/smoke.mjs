@@ -381,6 +381,12 @@ try {
     const gkCasaX0 = await page.evaluate(() => window.__fm.ler().jogadores.find((j) => j.lado === 0 && j.goleiro).x);
     await page.click('[data-testid=vel-4]');
     await page.click('[data-testid=btn-iniciar]');
+    // resp. 5 (01/12): pausa sozinho no intervalo
+    await page.waitForFunction(() => window.__fm.ler().periodo === 'segundo' && !window.__fm.rodando(), null, { timeout: 10000 }).catch(() => {});
+    const noInt = await page.evaluate(() => ({ p: window.__fm.ler().periodo, s: window.__fm.ler().segundos, r: window.__fm.rodando() }));
+    ok(noInt.p === 'segundo' && !noInt.r && Math.abs(noInt.s - 6) < 0.3, `[motor] pausa sozinho no intervalo (relógio ${noInt.s.toFixed(2)} s, rodando=${noInt.r})`);
+    ok(/Continuar/.test(await page.textContent('[data-testid=btn-iniciar]') ?? ''), 'botão vira "Continuar" no intervalo');
+    await page.click('[data-testid=btn-iniciar]');
     await page.waitForFunction(() => window.__fm.ler().periodo === 'fim', null, { timeout: 10000 }).catch(() => {});
     const fim = await page.evaluate(() => window.__fm.ler());
     ok(fim.periodo === 'fim', `[motor] partida termina (período=${fim.periodo}, relógio ${fim.segundos.toFixed(1)} s)`);
@@ -423,8 +429,8 @@ try {
     // resp. 10: painel de estatísticas
     const est = await page.$$eval('[data-testid^=estat-]', (l) => l.map((r) => r.textContent));
     const finRow = await page.textContent('[data-testid=estat-finalizacoes]');
-    ok(est.filter((x) => /Passes|Finaliza|Desarmes|Intercepta|Oportunidades|Escanteios|Faltas|Cartões|Acerto/.test(x ?? '')).length === 12,
-      `estatísticas: 12 linhas (finalizações, passes certos/errados/%, desarmes, interceptações, oportunidades, escanteios, faltas, cartões)`);
+    ok(est.filter((x) => /Passes|Finaliza|Chutes|Desarmes|Intercepta|Oportunidades|Escanteios|Faltas|Cartões|Acerto/.test(x ?? '')).length === 14,
+      `estatísticas: 14 linhas (finalizações, chutes para fora e bloqueados, passes certos/errados/%, desarmes, interceptações, oportunidades, escanteios, faltas, cartões)`);
     ok(/^\d+Finalizações\d+$/.test((finRow ?? '').replace(/\s+/g, '')), `estatísticas: finalizações com números (${finRow})`);
     const desarmes = await page.textContent('[data-testid=estat-desarmes]');
     ok(/\d/.test(desarmes ?? ''), `estatísticas: desarmes (${desarmes})`);
@@ -512,16 +518,48 @@ try {
   if (fonte === 'motor') {
     await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?seed=11');
     await page.waitForSelector('canvas#campo');
-    await page.click('[data-testid=vel-8]');
-    await page.click('[data-testid=btn-iniciar]');
-    const vistoReinicio = await page.waitForFunction(() => window.__fm.ler().reinicio ?? null, null, { timeout: 20000, polling: 'raf' }).then((h) => h.jsonValue()).catch(() => null);
-    if (vistoReinicio) {
-      await page.click('[data-testid=btn-iniciar]'); // pausa com a bola parada
-      ok(['throwIn', 'corner', 'goalKick'].includes(vistoReinicio.tipo), `bola parada de reinício lida do motor (${vistoReinicio.tipo}, lado ${vistoReinicio.lado})`);
-      await page.screenshot({ path: join(shots, '19-reinicio.png') });
-    } else {
-      ok(true, '(sem reinício de bola parada em 20 s com ?seed=11 — motor sem Fase 9 ou semente nova; não conta como falha)');
+    // passo manual (window.__fm.avancar): avança 0,1 s por vez até a bola ficar parada num reinício (sem depender do relógio)
+    const visto = await page.evaluate(() => {
+      for (let i = 0; i < 20000; i++) {
+        window.__fm.avancar(0.1);
+        const v = window.__fm.ler();
+        if (v.reinicio && (v.reinicio.tipo === 'throwIn' || v.reinicio.tipo === 'corner')) return { ...v.reinicio, seg: v.segundos, bola: v.bola };
+      }
+      return null;
+    });
+    ok(!!visto, `reinício de bola parada alcançado por passo manual (${visto ? `${visto.tipo}, lado ${visto.lado}, aos ${visto.seg.toFixed(1)} s, bola (${visto.bola.x.toFixed(1)}; ${visto.bola.y.toFixed(1)})` : 'não achou'})`);
+    if (visto) {
+      await page.waitForTimeout(150);
+      const rot = await page.evaluate(() => window.__fm.ler().reinicio);
+      ok(!!rot, 'bola continua parada no quadro seguinte (rótulo de reinício visível)');
+      await page.screenshot({ path: join(shots, '19-reinicio.png'), fullPage: true });
     }
+    // resp. 5/8 (01/12): "Chutes para fora" e "Chutes bloqueados" nas estatísticas
+    ok(!!(await page.$('[data-testid=estat-finalizacoesParaFora]')) && !!(await page.$('[data-testid=estat-finalizacoesBloqueadas]')), 'estatísticas: "Chutes para fora" e "Chutes bloqueados" presentes');
+  }
+
+  // resp. 9 (01/12): trajetória do chute só com o Modo análise; resp. 14: escalação do adversário vem da IA (aiTeamSetup)
+  if (fonte === 'motor') {
+    await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?seed=40');
+    await page.waitForSelector('canvas#campo');
+    const t = await page.evaluate(() => { for (let i = 0; i < 3000; i++) { window.__fm.avancar(0.1); if (window.__fm.ler().ultimoChute) return window.__fm.ler().ultimoChute.segundos; } return null; });
+    ok(t !== null, `chute alcançado por passo manual (aos ${t} s)`);
+    const amarelo = () => page.$eval('canvas#campo', (c) => {
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 170 && d[i + 2] < 120) n++; // amarelo/dourado da trajetória do gol
+      return n;
+    });
+    const comAnalise = await amarelo();
+    await page.click('[data-testid=btn-analise]');
+    const semAnalise = await amarelo();
+    ok(comAnalise > semAnalise + 20, `trajetória do chute só com o Modo análise (px amarelos: ligado ${comAnalise}, desligado ${semAnalise})`);
+    await page.click('[data-testid=btn-analise]');
+    // adversário bloqueado: a escalação do visitante é a do aiTeamSetup do motor (confere em unit.ts); aqui só o visitante em campo
+    await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?bloq=1');
+    await page.waitForSelector('canvas#campo');
+    const atual = await page.evaluate(() => window.__fm.ler().jogadores.filter((j) => j.lado === 1).length);
+    ok(atual === 11, `visitante com 11 em campo na escalação da IA (bloq=1)`);
   }
 
   ok(erros.length === 0, `sem erros no console${erros.length ? ': ' + erros.join(' | ') : ''}`);

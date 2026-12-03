@@ -24,7 +24,7 @@ export function criarFontePadrao(): FontePartida {
   const tempo = Number(q.get('tempo')) || undefined;
   try {
     const auto = q.get('auto');
-    return criarFonteMotor(seed, tempo, auto === null ? AUTOMATICO_PADRAO : auto === '1');
+    return criarFonteMotor(seed, tempo, auto === null ? AUTOMATICO_PADRAO : auto === '1', adversarioBloqueadoAtivo());
   } catch (e) {
     console.warn('Motor indisponível, usando estado de exemplo:', e);
     return criarFonteDemo();

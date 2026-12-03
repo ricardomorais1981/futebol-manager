@@ -106,9 +106,9 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
     ctx.restore();
   }
 
-  // Fase 7: trajetória da última finalização (linha reta do motor; some em DESTAQUE_CHUTE_S s de jogo)
+  // Fase 7 (resp. 9 de 01/12: só com o Modo análise ligado): trajetória da última finalização (linha reta do motor; some em DESTAQUE_CHUTE_S s de jogo)
   const alfa = opacidadeChute(p);
-  if (alfa > 0 && p.ultimoChute) desenharChute(ctx, p.ultimoChute, X, Y, raio, alfa);
+  if (analise && alfa > 0 && p.ultimoChute) desenharChute(ctx, p.ultimoChute, X, Y, raio, alfa);
 
   for (const j of p.jogadores) {
     const clube = p.clubes[j.lado];

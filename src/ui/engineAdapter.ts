@@ -1,6 +1,6 @@
 // Converte o MatchState do motor (src/game-engine) para o PartidaView da interface.
 // Motor: origem no canto inferior esquerdo (y para cima). Tela: y para baixo → y' = 68 - y.
-import { autoTeamSetup, createDemoClubs, withFormationWithoutBall, createMatch, setPossession, step, validateTeamSetup, defaultCollectiveInstructions, validateCollectiveInstructions, setCollectiveInstructions, giveBall, shortPass, setPlayerIndividualInstructions, setAutoPlay, substitute, looseBallChasersOf, LOOSE_BALL_CHASERS_MAX, setLooseBallChasers } from '../game-engine/index';
+import { autoTeamSetup, createDemoClubs, aiTeamSetup, withFormationWithoutBall, createMatch, setPossession, step, validateTeamSetup, defaultCollectiveInstructions, validateCollectiveInstructions, setCollectiveInstructions, giveBall, shortPass, setPlayerIndividualInstructions, setAutoPlay, substitute, looseBallChasersOf, LOOSE_BALL_CHASERS_MAX, setLooseBallChasers } from '../game-engine/index';
 import type { Club, FormationId, IndividualInstructions, MatchConfig, MatchState, TeamSetup } from '../game-engine/types';
 import { PITCH_WIDTH } from '../game-engine/types';
 import type { FontePartida, SituacaoSubstituicoes } from './fonte';
@@ -39,6 +39,8 @@ export function estatisticasView(s: MatchState): EstatisticasView {
     const par = (k: string): Par => [n(st.home![k]), n(st.away![k])];
     r.finalizacoes = par('shots');
     r.finalizacoesNoGol = par('shotsOnTarget');
+    r.finalizacoesParaFora = par('shotsOffTarget');
+    r.finalizacoesBloqueadas = par('shotsBlocked');
     r.passesCertos = par('passesCompleted');
     r.passesErrados = par('passesFailed');
     r.desarmes = par('tackles');
@@ -57,18 +59,22 @@ export function estatisticasView(s: MatchState): EstatisticasView {
     r.origem = 'motor';
     return r;
   }
-  const c = { shot: [0, 0], noGol: [0, 0], tackle: [0, 0], interception: [0, 0] };
+  const c = { shot: [0, 0], noGol: [0, 0], fora: [0, 0], bloq: [0, 0], tackle: [0, 0], interception: [0, 0] };
   for (const e of s.events) {
     if (!e.side) continue;
     const i = e.side === 'home' ? 0 : 1;
     if (e.type === 'shot') c.shot[i]++;
     else if (e.type === 'goal') c.noGol[i]++;
     else if (e.type === 'save') c.noGol[1 - i]++; // side do save = time do goleiro
+    else if (e.type === 'shotOffTarget') c.fora[i]++;
+    else if (e.type === 'shotBlocked') c.bloq[1 - i]++; // side do bloqueio = time do defensor
     else if (e.type === 'tackle') c.tackle[i]++;
     else if (e.type === 'interception') c.interception[i]++;
   }
   r.finalizacoes = c.shot as Par;
   r.finalizacoesNoGol = c.noGol as Par;
+  r.finalizacoesParaFora = c.fora as Par;
+  r.finalizacoesBloqueadas = c.bloq as Par;
   r.desarmes = c.tackle as Par;
   r.interceptacoes = c.interception as Par;
   r.origem = 'eventos';
@@ -165,14 +171,15 @@ function setupDemo(c: Club, comBola: FormationId, semBola: FormationId): TeamSet
  * @param automatico partida "joga sozinha" (MatchConfig.autoPlay do motor: decisão de passe,
  *   condução, bola livre, pressão). Desligado, só os botões de teste movem a bola.
  */
-export function criarFonteMotor(seed = 1, duracaoTempo?: number, automatico = false): FontePartida {
+export function criarFonteMotor(seed = 1, duracaoTempo?: number, automatico = false, adversarioIA = false): FontePartida {
   const [casa, fora] = createDemoClubs(seed);
   let config: MatchConfig = {
     seed,
     ...(duracaoTempo ? { halfLengthSeconds: duracaoTempo } : {}),
     autoPlay: automatico,
     homeSetup: setupDemo(casa, '4-3-3', '4-4-2'),
-    awaySetup: setupDemo(fora, '4-2-3-1', '4-5-1'),
+    // resp. 14 (30/11): com o adversário bloqueado, a escalação do visitante é a da IA (Fase 8: aiTeamSetup)
+    awaySetup: adversarioIA ? aiTeamSetup(fora) : setupDemo(fora, '4-2-3-1', '4-5-1'),
   };
   let estado: MatchState = createMatch(casa, fora, config);
   let anterior: MatchState = estado; // para interpolar entre passos fixos (movimento suave a 60 fps)
@@ -180,6 +187,7 @@ export function criarFonteMotor(seed = 1, duracaoTempo?: number, automatico = fa
   let posse: [number, number] = [0, 0]; // segundos de posse contados pela interface
   // substituições: "marcha" muda sempre que o jogo anda; trocas na mesma marcha = mesma parada
   let marcha = 0;
+  let intervaloPendente = false;
   const novaSub = () => ({ trocas: 0, paradas: 0, marcha: -1, sairam: [] as string[], entraram: [] as string[] });
   let subs = [novaSub(), novaSub()];
   const noIntervalo = () => {
@@ -197,7 +205,7 @@ export function criarFonteMotor(seed = 1, duracaoTempo?: number, automatico = fa
   };
   return {
     nome: 'motor',
-    reiniciar() { estado = createMatch(casa, fora, config); anterior = estado; acumulado = 0; posse = [0, 0]; subs = [novaSub(), novaSub()]; marcha++; },
+    reiniciar() { estado = createMatch(casa, fora, config); anterior = estado; acumulado = 0; posse = [0, 0]; subs = [novaSub(), novaSub()]; marcha++; intervaloPendente = false; },
     avancar(dt) {
       acumulado += dt;
       if (acumulado >= PASSO_SIM && !estado.finished) marcha++;
@@ -205,12 +213,16 @@ export function criarFonteMotor(seed = 1, duracaoTempo?: number, automatico = fa
       while (acumulado >= PASSO_SIM && !estado.finished) {
         anterior = estado;
         contarPosse(estado, PASSO_SIM);
+        const periodoAntes = estado.period;
         estado = step(estado, PASSO_SIM);
         acumulado -= PASSO_SIM;
+        // resp. 5 (01/12): para no instante do intervalo; a interface pausa (trocas ali não contam como parada)
+        if (periodoAntes === 1 && estado.period === 2) { intervaloPendente = true; acumulado = 0; break; }
       }
     },
     ler: () => interpolar(paraView(anterior, casa, fora), paraView(estado, casa, fora, posse), acumulado / PASSO_SIM),
     terminou: () => estado.finished,
+    consumirIntervalo() { const v = intervaloPendente; intervaloPendente = false; return v; },
     escalacao: {
       clubes: () => [casa, fora],
       setups: () => [config.homeSetup!, config.awaySetup!],

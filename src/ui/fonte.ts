@@ -10,6 +10,8 @@ export interface FontePartida {
   avancar(dtSegundos: number): void;
   ler(): PartidaView;
   terminou(): boolean;
+  /** resp. 5 (01/12): true UMA vez quando o jogo acabou de chegar ao intervalo (a interface pausa sozinha) */
+  consumirIntervalo?(): boolean;
   /** teste de transição (Fase 5): inverte a posse. Só existe com o motor. */
   trocarPosse?(): void;
   /** teste da Fase 6: passe curto do portador ao companheiro mais próximo. Só existe com o motor. */

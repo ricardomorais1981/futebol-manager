@@ -1,3 +1,39 @@
+## MOTOR — sessão 2026-12-03 (manhã) — respostas do Ricardo (01/12) aplicadas; Posicionamento do goleiro ligado
+
+### O que foi feito (src/game-engine/; contrato só ADITIVO)
+1. **Chute para fora** (resp. 1): `wideShareOf(shooter, distância)` — parte de 60% (16 m, Finalização 50); +1,2 p.p. por metro a mais; −0,6 p.p. por ponto de Finalização (Chute de longa distância a partir de 20 m) acima de 50; limitado a 15–90% (`SHOT_TRAJECTORY_PARAMS.wide*`, PROVISÓRIO).
+2. **Bloqueios** (resp. 2): `blockMargin` 0,5 → 2,0 m; ~17% dos chutes (alvo ~15%; antes ~5%). PROVISÓRIO.
+3. **Rebote do goleiro** (resp. 3): `goalkeeperParryChance(gk, { shooter, distance })` = 0,4 × (1 − Segurança) × fator do chute (força = Finalização/Longa distância; proximidade = 1 − d/35; pesos 0,8 cada, PROVISÓRIOS). Sem o 2º argumento, só a Segurança (como antes).
+4. **Posicionamento do goleiro LIGADO e recalibrado** (resp. 4): `GK_POSITIONING_PARAMS.enabled = true`. Recalibração: o xG típico da distância agora considera o goleiro típico (Posicionamento 50) já posicionado; a decisão de chutar usa o xG SEM bônus; a P_gol soma `zBonus` = 0,8 (novo `ChanceInputs.zOffset?`, aditivo; `gkPositioningZOffset()`); `typicalScale` 4,5 → 3,5. As âncoras da 7.5 (pênalti ≈ 0,775 e 30 m ≈ 0,03, goleiro na linha) continuam valendo nas funções puras.
+5. **Compactação sem posse** (resp. 2 de 01/12): linhas 10%/ponto (inalterado) e **largura (y) 5%/ponto** (`TACTICS_PARAMS.compactnessWidthPerPoint`). Com posse (só meio-campistas) continua 10%.
+6. Já estavam feitos e testados antes: posições das formações (confirmadas), reserva entra com energia 100, pressão nível 0 = nenhum pressionador. xG livre × marcado: aceito como está (sem mudança).
+
+### Testes (03/12, ~07:50)
+- `node --import tsx --test tests/engine/*.test.ts` → **110/110** (antes 106): novo `tests/engine/respostas0312.test.ts` (4: para fora × Finalização/distância, rebote × chute, 90 min com Posicionamento ligado — finalizações/gols/bloqueios dentro da faixa —, compactação 5% na largura); `shot-trajectory` e `xg-calibration` ajustados (margem de bloqueio 2 m; âncora do xG típico com goleiro na linha). `npx tsc -p .` limpo.
+- `node scripts/build.mjs && node tests/ui/smoke.mjs` (07:47) → **SMOKE OK**.
+- **Medido (20 jogos de 90 min, `createDemoClubs(2026)`, autoPlay, sementes 1–20)**: **24,7 finalizações, 2,5 gols (10,1%)**, 8,4 no gol, 4,3 bloqueadas (17%), 12,0 para fora por jogo. (Ruído entre sementes alto: ±0,5 gol com 12 jogos.)
+
+### Fase 7 restante / Fase 8 / Fase 9 — o que o Documento Mestre NÃO define (nada inventado; segue TODO)
+- Pênaltis (136), faltas/cartões/impedimento, acréscimos (140), bola parada de falta (141), desvio parcial (7.4), cabeceio (altura/curva), pesos do goleiro por situação, leitura do adversário/adaptação da IA (139): sem regra no documento nem resposta do Ricardo → dependem das perguntas 6–10 abaixo. Nesta sessão o tempo foi para (1).
+
+### TODO
+- Escanteios: ~0 por jogo (só por rebote de bloqueio que cruza a linha de fundo); poucos laterais.
+- Bloqueio: alvo ~15%, está ~17% (ajustar `blockMargin` entre 1,5 e 2 m se quiser).
+- Posicionamento do goleiro: `zBonus` e `typicalScale` PROVISÓRIOS (ficam sensíveis: `typicalScale` 3,0 → ~35 chutes; 4,0 → ~13).
+- Frequência de finalizações individual (69); experiência por posição não cresce; sorteio da saída inicial; distância mínima do adversário na cobrança.
+
+### Perguntas para o Ricardo (pendentes)
+1. **Faltas e cartões**: quando há falta (desarme que falha? pressão? Agressividade/Disciplina?), quando vem amarelo/vermelho, e o que é pênalti/falta direta? (Sem isso ficam 0.)
+2. **Acréscimos**: fixos, ou 30 s por gol/substituição/lesão? (Hoje cada tempo acaba exatamente aos 45:00.)
+3. **Escanteio**: defesa do goleiro/corte do defensor vira escanteio com X% de chance?
+4. **Lateral e escanteio**: sempre passe curto (como hoje) ou cobrança específica (cruzamento no escanteio)?
+5. **IA (Fase 8)**: a escolha da formação pelo maior encaixe do elenco serve de ponto de partida? A IA muda instruções coletivas e como "lê o adversário"?
+6. **Bloqueios**: ~17% dos chutes está bom para "~15%"?
+
+### Próximo passo
+1. Respostas 1–5 (faltas/cartões, acréscimos, escanteio, IA); depois pênaltis e desvio parcial/cabeceio (Fase 7).
+2. Fase 8: adaptações da IA durante a partida.
+
 
 ## MOTOR — sessão 2026-12-02 (manhã) — Fase 9 (reinícios) e Fase 8 (início da IA)
 
@@ -184,6 +220,39 @@
 2. Fase 7: trajetória do chute e do goleiro (Posicionamento antes do chute, defesa/rebote, chute para fora → `shotsOnTarget` real).
 3. Adequação por posição detalhada (perfis por posição) e experiência por posição crescendo com os jogos.
 4. Fase 9: reinícios e escanteios/faltas/cartões nas estatísticas.
+
+## VISUAL — sessão 2026-12-03 (manhã)
+
+### O que foi feito (src/ui/, tests/ui/)
+- **Respostas do Ricardo de 01/12 (manhã) aplicadas** (conferi o código antes; já estavam: substituir pelo visitante, goleiro por jogador de linha e "Aplicar e reiniciar partida" mantido — nada a mudar):
+  - **Pausa sozinha no intervalo** (resp. 5): o adaptador para o passo exatamente no instante em que o período passa de 1 para 2 e avisa a interface (`FontePartida.consumirIntervalo?()`, uma vez); `App` pausa e o botão vira "Continuar". Trocas/tática ali não contam como parada (a janela `noIntervalo` já existia).
+  - **"Chutes para fora" e "Chutes bloqueados"** (resp. 8): 2 linhas novas nas estatísticas (`finalizacoesParaFora`/`finalizacoesBloqueadas`, de `stats.shotsOffTarget/shotsBlocked`; fallback por eventos `shotOffTarget`/`shotBlocked`). Agora são 14 linhas.
+  - **Trajetória do chute só com o Modo análise ligado** (resp. 9), por 3 s de jogo (`pitch.ts`).
+- **`adversarioBloqueado` ligado à IA do motor** (resp. 14): com o adversário bloqueado (`adversarioBloqueado = true` ou `?bloq=1`), a escalação do visitante é `aiTeamSetup(clube)` do motor (`criarFonteMotor(..., adversarioIA)`); edição do visitante já era somente leitura. A constante continua `false` por padrão (ver pergunta 1).
+- **Passo manual para testes**: `window.__fm.avancar(dt)` avança o motor sem o relógio e redesenha. Usado no smoke para o teste visual de reinício e do chute.
+- Fase 10 (itens 143–145 do Documento Mestre: campo/placar/cronômetro, energia/estatísticas, velocidade/pausa/alterações táticas): todos cobertos; nada mais definido nessa fase.
+
+### Testes (03/12, ~07:41, com o código do MOTOR em andamento)
+- `node scripts/build.mjs` OK. `node tests/ui/smoke.mjs` → **SMOKE OK**, sem erros de console. Novos: pausa sozinha no intervalo (relógio 6,0 s, rodando=false, botão "Continuar"); 14 linhas de estatística; reinício de bola parada alcançado por passo manual (lateral aos 1091,2 s, `19-reinicio.png`, rótulo "Lateral"); trajetória só com Modo análise (px amarelos 674 ligado × 542 desligado, o resto é o goleiro amarelo); visitante com 11 em campo com `?bloq=1`.
+- `npx tsx tests/ui/unit.ts` → OK (novos: intervalo pára em 6,0 s e avisa 1 vez; visitante = `aiTeamSetup`; linhas novas no fallback por eventos). `npx tsc -p .` limpo.
+- Motor: `node --import tsx --test tests/engine/*.test.ts` → **104–105/106** (o conjunto que falha muda entre rodadas porque o MOTOR está editando: vi `restarts.test.ts` com 0 laterais/0 escanteios, `xg-calibration.test.ts` e o bloqueio 7.4 — relatado ao MOTOR).
+- Capturas conferidas (Read): 19-reinicio, 13-estatisticas.
+- **Melhor captura: `/home/claude/futebol-manager/tests/ui/screenshots/19-reinicio.png`** (bola parada na linha lateral com o rótulo "Lateral", estatísticas com "Chutes para fora/bloqueados", eventos). Também `/home/claude/futebol-manager/tests/ui/screenshots/13-estatisticas.png`.
+
+### Problemas conhecidos / TODOs
+- Faltas/cartões: "—" (`FASE9_PRONTA = false`; Documento Mestre não define faltas).
+- Escanteios: 0 por jogo no motor (pergunta do MOTOR ao Ricardo).
+- A IA do adversário só escolhe a escalação inicial (`aiTeamSetup`); decisões/trocas da IA em jogo não existem ainda no motor.
+- Sem `@types/react` (shim em `env.d.ts`); testado só no Chrome headless.
+
+### Perguntas para o Ricardo (pendentes)
+1. **Padrão do adversário bloqueado**: ligar `adversarioBloqueado = true` já agora (visitante sempre com a escalação da IA, sem edição, nem para testes), ou manter a edição dos dois times até a IA decidir trocas/tática em jogo?
+2. **Resumo de fim de jogo**: o Documento Mestre não detalha a tela final; hoje só placar final + gols. Quer mais algo (ex.: melhores jogadores) ou esconder? (pergunta antiga, ainda sem resposta)
+
+### Próximo passo
+1. Aplicar a resposta da pergunta 1 e a do resumo final.
+2. Ligar `FASE9_PRONTA` quando o MOTOR tiver faltas/cartões (se o Ricardo definir).
+3. Mostrar a tática/escalação da IA do adversário em somente leitura com destaque visual, e reagir a trocas da IA em jogo quando existirem.
 
 ## VISUAL — sessão 2026-12-02 (manhã)
 

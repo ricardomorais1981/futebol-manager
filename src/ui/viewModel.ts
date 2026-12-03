@@ -46,7 +46,7 @@ export interface PartidaView {
 
 /** chaves das estatísticas exibidas, na ordem da tela (resp. 10 do Ricardo, 30/11) */
 export const CHAVES_ESTATISTICAS = [
-  'finalizacoes', 'finalizacoesNoGol', 'passesCertos', 'passesErrados', 'acertoPasses',
+  'finalizacoes', 'finalizacoesNoGol', 'finalizacoesParaFora', 'finalizacoesBloqueadas', 'passesCertos', 'passesErrados', 'acertoPasses',
   'desarmes', 'interceptacoes', 'oportunidadesCriadas', 'escanteios', 'faltas', 'cartoesAmarelos', 'cartoesVermelhos',
 ] as const;
 export type ChaveEstatistica = (typeof CHAVES_ESTATISTICAS)[number];

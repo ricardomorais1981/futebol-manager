@@ -68,6 +68,8 @@ export const TACTICS_PARAMS = {
    * é PROVISÓRIO (pergunta aberta). Com posse (35): só a largura dos meio-campistas (PROVISÓRIO).
    */
   compactnessPerPoint: 0.1,
+  /** Sem posse: efeito na LARGURA (y) = metade do das linhas, 5% por ponto. DEFINIDO (Ricardo, 01/12) */
+  compactnessWidthPerPoint: 0.05,
   /** limites das posições-alvo dos jogadores de linha (m, referencial de quem ataca para +x) */
   minX: 8,
   maxX: PITCH_LENGTH - 8,
@@ -196,7 +198,7 @@ export function applyCollectiveInstructions(formation: Formation, ins: Collectiv
       for (const s of group) {
         const p = pts[s.index]!;
         if (!compactMidOnly) p.x = mx + (p.x - mx) * (1 - compact);
-        p.y = my + (p.y - my) * (1 - compact);
+        p.y = my + (p.y - my) * (1 - (compactMidOnly ? compact : (compact / P.compactnessPerPoint) * P.compactnessWidthPerPoint));
       }
     }
   }

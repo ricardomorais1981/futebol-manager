@@ -114,6 +114,12 @@ export interface ChanceInputs {
   dir?: number;
   /** ALT: qualidade da altura (−0,08 a +0,08). Cálculo TODO; padrão 0 */
   alt?: number;
+  /**
+   * Deslocamento aditivo de Z (recalibração do Posicionamento do goleiro, 03/12): quando o goleiro
+   * se posiciona antes do chute (GK_POSITIONING_PARAMS.enabled), o xG real médio já inclui isso; o
+   * motor soma `GK_POSITIONING_PARAMS.zBonus` para manter ~25 chutes e ~2,5–3 gols. Padrão 0.
+   */
+  zOffset?: number;
 }
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -132,7 +138,8 @@ export function chanceZ(i: ChanceInputs): number {
     c.nearestDefender * Math.max(0, c.nearestDefenderRef - i.nearestDefender) +
     c.pressure * i.pressure +
     clamp(i.dir ?? 0, c.dirMin, c.dirMax) +
-    clamp(i.alt ?? 0, c.altMin, c.altMax)
+    clamp(i.alt ?? 0, c.altMin, c.altMax) +
+    (i.zOffset ?? 0)
   );
 }
 
@@ -148,14 +155,16 @@ export const TYPICAL_XG_PARAMS = {
   typicalPressure: 2 as 0 | 1 | 2 | 3,
   typicalNearestDefender: 2,
   /** PROVISÓRIO: calibrado (01/12) para ~25 finalizações, ~2,7 gols (~11%) por jogo com Frequência 5 e chute até 30 m */
-  typicalScale: 4.5,
+  typicalScale: 3.5,
 };
 
 export function typicalXg(distance: number): number {
   const T = TYPICAL_XG_PARAMS;
   const d = Math.max(1, distance);
   const shooter = { x: PITCH_LENGTH - d, y: PITCH_WIDTH / 2 };
-  const gk = { x: PITCH_LENGTH, y: PITCH_WIDTH / 2 };
+  const gkLine = { x: PITCH_LENGTH, y: PITCH_WIDTH / 2 };
+  // Posicionamento ligado: o goleiro típico também se posiciona (Posicionamento médio, 50). Sem zBonus (só vale na P_gol).
+  const gk = GK_POSITIONING_PARAMS.enabled ? goalkeeperPositioningTarget(gkLine, shooter, PITCH_LENGTH, 50) ?? gkLine : gkLine;
   const g = geometricInputs(shooter, 1, gk, []);
   const p = chanceQuality({
     ...g,
@@ -302,11 +311,22 @@ export function goalkeeperReachOf(p: Player): number {
  */
 export const SHOT_TRAJECTORY_PARAMS = {
   /** distância máx. (m) do defensor à linha do chute para "fechar a trajetória" (corpo). PROVISÓRIO */
-  blockMargin: 0.5,
+  blockMargin: 2.0,
   /** o defensor só bloqueia se estiver a pelo menos isto (m) do finalizador. PROVISÓRIO */
   blockMinDistance: 1.0,
   /** dos chutes que não viram gol (e não são bloqueados), fração que vai para fora. PROVISÓRIO (real ≈ 0,6) */
   wideShareOfMisses: 0.6,
+  /**
+   * Resp. 1 (01/12 manhã): chute para fora depende da Finalização e da distância. Parte de
+   * `wideShareOfMisses` a `wideRefDistance` m e atributo 50; cada metro a mais soma `widePerMeter`;
+   * cada ponto de Finalização (ou Chute de longa distância acima de `longShotFromMeters`) acima de 50
+   * subtrai `widePerAttrPoint`; limitado a [`wideMin`, `wideMax`]. PROVISÓRIO.
+   */
+  wideRefDistance: 16,
+  widePerMeter: 0.012,
+  widePerAttrPoint: 0.006,
+  wideMin: 0.15,
+  wideMax: 0.9,
   /** no chute para fora, quanto (m) além da trave a bola passa: uniforme entre min e max. PROVISÓRIO */
   wideMinBeyondPost: 0.3,
   wideMaxBeyondPost: 3.0,
@@ -321,12 +341,40 @@ export const SHOT_TRAJECTORY_PARAMS = {
    * bola = `gkParryMax` × (1 − Segurança/100). PROVISÓRIO (Segurança 50 → 20%).
    */
   gkParryMax: 0.4,
+  /** pesos do chute no rebote (força = Finalização/Longa distância; proximidade = 1 − d/gkParryFarDistance). PROVISÓRIO */
+  gkParryShotWeight: 0.8,
+  gkParryProximityWeight: 0.8,
+  gkParryFarDistance: 35,
 };
 
-/** Chance (0–1) de o goleiro soltar a bola (rebote) numa defesa, pela Segurança. PROVISÓRIO. */
-export function goalkeeperParryChance(p: Player): number {
+/**
+ * Fração (0–1) dos chutes que não viram gol e não foram bloqueados que vão PARA FORA (resp. 1, 01/12 manhã):
+ * melhor Finalização/Chute de longa distância e mais perto do gol → menos chutes para fora. PROVISÓRIO.
+ */
+export function wideShareOf(shooter: Player, distance: number): number {
+  const P = SHOT_TRAJECTORY_PARAMS;
+  const t = shooter.attributes.technical;
+  const attr = distance >= SHOOTING_PARAMS.longShotFromMeters ? t.longShots : t.finishing;
+  const v = P.wideShareOfMisses + P.widePerMeter * (distance - P.wideRefDistance) - P.widePerAttrPoint * (attr - 50);
+  return clamp(v, P.wideMin, P.wideMax);
+}
+
+/**
+ * Chance (0–1) de o goleiro soltar a bola (rebote) numa defesa: Segurança (resp. 8) e, desde a resp. 3 de
+ * 01/12 manhã, também o chute — mais perto do gol e mais forte (Finalização/Chute de longa distância do
+ * finalizador) → mais rebote. Fator do chute = 1 + `gkParryShotWeight` × (força − 0,5) + `gkParryProximityWeight`
+ * × (proximidade − 0,5), com proximidade = 1 − distância/`gkParryFarDistance`. Sem `shot`, só a Segurança. PROVISÓRIO.
+ */
+export function goalkeeperParryChance(p: Player, shot?: { shooter: Player; distance: number }): number {
   const handling = p.goalkeeping?.handling ?? 50;
-  return SHOT_TRAJECTORY_PARAMS.gkParryMax * (1 - clamp(handling, 0, 100) / 100);
+  const base = SHOT_TRAJECTORY_PARAMS.gkParryMax * (1 - clamp(handling, 0, 100) / 100);
+  if (!shot) return base;
+  const P = SHOT_TRAJECTORY_PARAMS;
+  const t = shot.shooter.attributes.technical;
+  const power = clamp((shot.distance >= SHOOTING_PARAMS.longShotFromMeters ? t.longShots : t.finishing) / 100, 0, 1);
+  const prox = clamp(1 - shot.distance / P.gkParryFarDistance, 0, 1);
+  const factor = clamp(1 + P.gkParryShotWeight * (power - 0.5) + P.gkParryProximityWeight * (prox - 0.5), 0.2, 2);
+  return clamp(base * factor, 0, 1);
 }
 
 /**
@@ -396,11 +444,18 @@ export const GK_POSITIONING_PARAMS = {
    * atual (xG da 7.5 e xG típico medidos com o goleiro parado no centro da linha), as finalizações
    * caem de ~22 para ~9 e os gols de ~2 para ~0,5 por jogo. Ligar junto com a recalibração (TODO).
    */
-  enabled: false,
+  enabled: true,
+  /** Deslocamento de Z somado à 7.5 com o Posicionamento ligado (recalibração 03/12, PROVISÓRIO) */
+  zBonus: 0.8,
   activeDistance: 35,
   idealDepth: 3,
   minShare: 0.5,
 };
+
+/** Deslocamento de Z da 7.5 conforme o Posicionamento do goleiro esteja ligado (0 se desligado). */
+export function gkPositioningZOffset(): number {
+  return GK_POSITIONING_PARAMS.enabled ? GK_POSITIONING_PARAMS.zBonus : 0;
+}
 
 export function goalkeeperPositioningTarget(base: Vec2, ball: Vec2, defendedGoalX: number, gkPositioning: number): Vec2 | undefined {
   const P = GK_POSITIONING_PARAMS;

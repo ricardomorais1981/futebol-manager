@@ -15,7 +15,7 @@ export const VELOCIDADES = [4, 8, 16] as const;
 type Velocidade = (typeof VELOCIDADES)[number];
 
 declare global {
-  interface Window { __fm?: { ler: () => PartidaView; fonte: string; rodando: () => boolean } }
+  interface Window { __fm?: { ler: () => PartidaView; fonte: string; rodando: () => boolean; avancar: (dtSegundos: number) => void } }
 }
 
 export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
@@ -34,7 +34,9 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
   rodandoRef.current = rodando;
 
   useEffect(() => {
-    window.__fm = { ler: () => fonte.ler(), fonte: fonte.nome, rodando: () => rodandoRef.current };
+    window.__fm = { ler: () => fonte.ler(), fonte: fonte.nome, rodando: () => rodandoRef.current,
+      // passo manual (só para testes: avança o motor sem o relógio e redesenha)
+      avancar: (dt) => { fonte.avancar(dt); setPartida(fonte.ler()); } };
   }, [fonte]);
 
   // laço de animação: tempo real × velocidade
@@ -49,6 +51,7 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
         fonte.avancar(dt * velRef.current);
         setPartida(fonte.ler());
         if (fonte.terminou()) { setRodando(false); return; }
+        if (fonte.consumirIntervalo?.()) { setRodando(false); return; } // resp. 5 (01/12): pausa sozinho no intervalo
       } catch (e) {
         setErro(String(e));
         setRodando(false);
