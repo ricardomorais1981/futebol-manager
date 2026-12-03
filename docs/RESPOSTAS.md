@@ -56,3 +56,10 @@ C. **Frequência de finalizações:** move o limite 10% por ponto a partir de 5 
 8. **Estatísticas:** mostrar também "Chutes para fora" e "Chutes bloqueados". DEFINIDO (VISUAL).
 9. **Trajetória do chute:** só com o Modo análise ligado, por 3 s de jogo. DEFINIDO (VISUAL).
 Ainda abertas (STATUS.md): xG livre × marcado, compactação na largura, posições das formações, reserva com energia 100, pressão no nível 0.
+
+## 01/12/2026 — respostas do Ricardo às 5 perguntas antigas em aberto
+1. **xG livre × marcado (7.5):** aceitar como está (sem termo de pênalti/bola parada). DEFINIDO.
+2. **Compactação sem posse:** linhas 10% por ponto e largura com efeito menor (5% por ponto, metade). DEFINIDO (MOTOR ajusta o "y").
+3. **Posições das formações:** a proposta do MOTOR está confirmada (alas do 3-5-2 como Pontas). DEFINIDO.
+4. **Reserva entrando:** energia 100. DEFINIDO.
+5. **Pressão no nível 0:** nenhum pressionador (1–3 = 1). DEFINIDO.
