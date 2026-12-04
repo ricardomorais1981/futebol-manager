@@ -63,3 +63,6 @@ Ainda abertas (STATUS.md): xG livre × marcado, compactação na largura, posiç
 3. **Posições das formações:** a proposta do MOTOR está confirmada (alas do 3-5-2 como Pontas). DEFINIDO.
 4. **Reserva entrando:** energia 100. DEFINIDO.
 5. **Pressão no nível 0:** nenhum pressionador (1–3 = 1). DEFINIDO.
+
+## 04/12/2026 — resposta do Ricardo sobre a IA (Fase 8)
+5. **IA (Fase 8):** SIM, a formação de maior encaixe do elenco serve de ponto de partida. SIM, a IA deve mudar a tática (instruções coletivas) e fazer trocas durante o jogo. **Como:** quando o time estiver perdendo, ou não estiver conseguindo cumprir o que a IA queria (plano não funciona), ela busca fazer alguma mudança (tática/trocas) para o time reagir e jogar melhor. Se necessário, usar duas IAs treinando uma contra a outra (partidas simuladas), para irem se adaptando e aprendendo quais mudanças dão certo em cada situação. DEFINIDO (critérios de "não está cumprindo o plano", gatilhos e o formato do treino IA × IA: PROVISÓRIOS, no MOTOR; manter o motor determinístico e sem dependências externas).
