@@ -66,3 +66,6 @@ Ainda abertas (STATUS.md): xG livre × marcado, compactação na largura, posiç
 
 ## 04/12/2026 — resposta do Ricardo sobre a IA (Fase 8)
 5. **IA (Fase 8):** SIM, a formação de maior encaixe do elenco serve de ponto de partida. SIM, a IA deve mudar a tática (instruções coletivas) e fazer trocas durante o jogo. **Como:** quando o time estiver perdendo, ou não estiver conseguindo cumprir o que a IA queria (plano não funciona), ela busca fazer alguma mudança (tática/trocas) para o time reagir e jogar melhor. Se necessário, usar duas IAs treinando uma contra a outra (partidas simuladas), para irem se adaptando e aprendendo quais mudanças dão certo em cada situação. DEFINIDO (critérios de "não está cumprindo o plano", gatilhos e o formato do treino IA × IA: PROVISÓRIOS, no MOTOR; manter o motor determinístico e sem dependências externas).
+
+## 04/12/2026 — resposta do Ricardo sobre escanteios (pergunta 3)
+3. **Escanteio:** testar com defesa do goleiro que vira escanteio = 20% e corte/bloqueio de defensor que vira escanteio = 30% (estimativa derivada, sem fonte direta; meta ~10 escanteios por jogo no total). DEFINIDO como PROVISÓRIO (calibrar os dois juntos; no MOTOR).
