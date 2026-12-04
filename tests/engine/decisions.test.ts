@@ -239,7 +239,7 @@ test('Fase 7 (início): finalização perto do gol — gol muda o placar e há n
       saves++;
       // goleiro segura (ou, na defesa com rebote — Segurança, Fase 7 — a bola fica livre); bloqueio = bola livre
       if (s.ball.carrierId) assert.ok(s.players.find((p) => p.playerId === s.ball.carrierId)!.isGoalkeeper);
-      else assert.ok(r === 'blocked' || s.events.some((e) => e.type === 'save' && e.text.endsWith('(rebote)')));
+      else assert.ok(r === 'blocked' || s.ball.restart?.type === 'corner' || s.events.some((e) => e.type === 'save' && e.text.endsWith('(rebote)')));
     }
   }
   assert.ok(goals > 0 && saves > 0, `gols ${goals}, defesas ${saves}`);

@@ -107,3 +107,48 @@ test('Fase 9: lateral/escanteio não trava — a bola parada é cobrada em menos
   }
   assert.ok(max < 30);
 });
+
+// ---- Escanteio após defesa/bloqueio (resp. do Ricardo 04/12; parâmetros PROVISÓRIOS) ----
+test('Escanteio após defesa/bloqueio: parâmetros nomeados 0,20 e 0,30', () => {
+  assert.equal(RESTART_PARAMS.cornerAfterSave, 0.2);
+  assert.equal(RESTART_PARAMS.cornerAfterBlock, 0.3);
+});
+
+test('Escanteio após defesa/bloqueio: semente fixa gera escanteios (> 0), determinísticos, e os contadores batem', () => {
+  const run = () => {
+    const [home, away] = createDemoClubs(2026);
+    let s = createMatch(home, away, { seed: 2026, autoPlay: true });
+    for (let i = 0; i < 54000 && !s.finished; i += 10) s = step(s, 1);
+    return s;
+  };
+  const a = run();
+  const b = run();
+  const corners = a.events.filter((e) => e.type === 'corner');
+  assert.ok(corners.length > 0, `escanteios: ${corners.length}`);
+  assert.equal(corners.length, a.stats!.home.corners + a.stats!.away.corners);
+  assert.deepEqual(a.events, b.events);
+  assert.deepEqual(a.score, b.score);
+});
+
+test('Escanteio após defesa/bloqueio: em amostra grande as frações ficam perto de 20% das defesas e 30% dos bloqueios', () => {
+  let saves = 0, saveCorners = 0, blocks = 0, blockCorners = 0;
+  for (let seed = 1; seed <= 16; seed++) {
+    const [home, away] = createDemoClubs(2026);
+    let s = createMatch(home, away, { seed, autoPlay: true });
+    for (let i = 0; i < 54000 && !s.finished; i += 10) s = step(s, 1);
+    const evs = s.events;
+    for (let k = 0; k < evs.length; k++) {
+      const e = evs[k]!;
+      const next = evs[k + 1];
+      // mesmo instante: 'save'/'shotBlocked' seguido imediatamente de 'corner' = o evento gerou o escanteio
+      const gen = next?.type === 'corner' && next.t === e.t;
+      if (e.type === 'save' && !/rebote/.test(e.text)) { saves++; if (gen) saveCorners++; }
+      if (e.type === 'shotBlocked') { blocks++; if (gen) blockCorners++; }
+    }
+  }
+  assert.ok(saves > 50 && blocks > 30, `amostra: ${saves} defesas, ${blocks} bloqueios`);
+  const fs = saveCorners / saves;
+  const fb = blockCorners / blocks;
+  assert.ok(Math.abs(fs - RESTART_PARAMS.cornerAfterSave) < 0.08, `defesas→escanteio ${fs.toFixed(3)} (n=${saves})`);
+  assert.ok(Math.abs(fb - RESTART_PARAMS.cornerAfterBlock) < 0.1, `bloqueios→escanteio ${fb.toFixed(3)} (n=${blocks})`);
+});

@@ -133,7 +133,8 @@ test('resp. 10: MatchState.stats coerente com os eventos em 90 min', () => {
     assert.ok(t.chancesCreated >= t.shots, 'toda finalização veio de uma oportunidade criada');
     assert.ok(t.passesCompleted > 0 && t.passesFailed > 0);
     assert.ok(t.passesCompleted + t.passesFailed <= ev('pass', side));
-    assert.equal(t.corners + t.fouls + t.yellowCards + t.redCards, 0);
+    assert.equal(t.corners, ev('corner', side)); // escanteios: após defesa/bloqueio (resp. 04/12) e bola livre pela linha de fundo
+    assert.equal(t.fouls + t.yellowCards + t.redCards, 0);
   }
   assert.ok(Math.abs(st.home.possessionPct + st.away.possessionPct - 100) < 1e-9);
   assert.ok(st.home.possessionPct > 20 && st.home.possessionPct < 80);

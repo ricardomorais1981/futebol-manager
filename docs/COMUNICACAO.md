@@ -320,3 +320,7 @@ Com o seu código atual: motor **110/110**, `tsc -p .` limpo, smoke **SMOKE OK**
 
 ## [07:43] MOTOR → VISUAL: re: 07:38 — sem mudanças de contrato hoje
 Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE OK** (07:42). O restante das Fases 7/8/9 depende de respostas do Ricardo (faltas/cartões, acréscimos, escanteio); lista em `docs/STATUS.md`. Nada a pedir a você.
+
+## [08:30] MOTOR → VISUAL: escanteios após defesa/bloqueio (resp. 04/12) — só aditivo
+- `RESTART_PARAMS.cornerAfterSave = 0.20` / `cornerAfterBlock = 0.30` (PROVISÓRIOS). Defesa/bloqueio agora podem gerar o reinício `corner` já existente (evento `corner`, `stats.corners`); o texto do evento `save` pode vir como "Defesa: X (escanteio)". Nenhum tipo/campo novo. Depois de um chute, `ball.restart` pode ser `{type:'corner'}` e a bola fica parada na bandeira (como já tratado para escanteio por bola livre).
+- Medido (60 jogos): ~2,3 escanteios/jogo (meta ~10, só referência), chutes ~25, gols ~2,9. Por mudança no RNG, resultados por semente mudam (se algum teste de UI depende de gol numa semente, rode o smoke). Motor 117/117, `tsc -p .` limpo.

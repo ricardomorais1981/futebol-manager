@@ -12,7 +12,7 @@
  * define fórmulas: TODOS os números em DECISION_PARAMS são PROVISÓRIOS.
  * Ainda não usam as instruções coletivas (circulação, verticalidade…) — TODO.
  */
-import { BALL_PARAMS, RESTART_PARAMS, applyShortPass, attachBall } from './ball';
+import { BALL_PARAMS, RESTART_PARAMS, applyShortPass, attachBall, ballOutOfPlay } from './ball';
 import { wideShareOf, gkPositioningZOffset, SHOOTING_PARAMS, SHOT_TRAJECTORY_PARAMS, shotTargetPoint, shotBlocker, reboundVelocity, goalkeeperParryChance, typicalXg, goalkeeperReachOf, chanceQuality, goalkeeperCoverage, finisherRating, geometricInputs, goalProbability, goalkeeperRating } from './shooting';
 import { maxSpeedOf } from './movement';
 import { createRng, nextFloat, nextGaussian } from './rng';
@@ -449,7 +449,11 @@ export function tryShot(s: MatchState, carrier: PlayerMatchState): ShotOutcome |
   const outcome: ShotOutcome = goal ? 'goal' : blocker ? 'blocked' : onTarget ? 'saved' : 'wide';
   const rb1 = nextFloat(rng);
   const rb2 = nextFloat(rng);
+  const cornerDraw = nextFloat(rng); // escanteio após defesa/bloqueio (RESTART_PARAMS, PROVISÓRIO)
+  const cornerSideDraw = nextFloat(rng); // de que lado do gol a bola sai
   s.rngState = rng.state;
+  const endX = dir > 0 ? PITCH_LENGTH : 0; // linha de fundo defendida pelo adversário de quem chutou
+  const cornerExit = { x: endX, y: cornerSideDraw < 0.5 ? 0 : PITCH_WIDTH };
   if (st) {
     st.shots++;
     if (outcome === 'goal' || outcome === 'saved') st.shotsOnTarget++;
@@ -476,6 +480,12 @@ export function tryShot(s: MatchState, carrier: PlayerMatchState): ShotOutcome |
     s.events.push({ t: s.timeSeconds, type: 'goal', side: carrier.side, text: `GOL! ${shooter.name}` });
     return 'goal';
   }
+  if (blocker && cornerDraw < RESTART_PARAMS.cornerAfterBlock) {
+    // resp. 04/12: parte dos bloqueios/cortes desvia a bola pela linha de fundo → escanteio do atacante (Fase 9)
+    s.events.push({ t: s.timeSeconds, type: 'shotBlocked', side: blocker.side, text: `Bloqueio: ${s.roster[blocker.playerId]!.name}` });
+    ballOutOfPlay(s, cornerExit, blocker.side);
+    return 'blocked';
+  }
   if (blocker) {
     // 7.4: bloqueio — a bola rebate no defensor e segue em jogo (bola livre).
     // TODO Fase 9: se sair pela linha de fundo depois de tocar no defensor → escanteio.
@@ -489,6 +499,12 @@ export function tryShot(s: MatchState, carrier: PlayerMatchState): ShotOutcome |
     const u = (rb1 / goalkeeperParryChance(gkPlayer, { shooter, distance: inp.distance })); // reaproveita o sorteio (0–1)
     s.ball = { pos: { ...inp.gk.pos }, vel: reboundVelocity(from, inp.gk.pos, u, rb2), z: 0, lastTouchSide: inp.gk.side };
     s.events.push({ t: s.timeSeconds, type: 'save', side: inp.gk.side, text: `Defesa: ${gkPlayer.name} (rebote)` });
+    return 'saved';
+  }
+  if (outcome === 'saved' && cornerDraw < RESTART_PARAMS.cornerAfterSave) {
+    // resp. 04/12: parte das defesas manda a bola pela linha de fundo → escanteio do atacante (Fase 9)
+    s.events.push({ t: s.timeSeconds, type: 'save', side: inp.gk.side, text: `Defesa: ${gkPlayer.name} (escanteio)` });
+    ballOutOfPlay(s, cornerExit, inp.gk.side);
     return 'saved';
   }
   attachBall(s, inp.gk);

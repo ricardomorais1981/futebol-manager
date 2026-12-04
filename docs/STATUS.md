@@ -1,3 +1,23 @@
+## MOTOR — sessão 2026-12-04 (tarde) — escanteios após defesa/bloqueio (resp. do Ricardo, pergunta 3)
+
+### O que foi feito (contrato só ADITIVO)
+1. `RESTART_PARAMS.cornerAfterSave = 0.20` e `cornerAfterBlock = 0.30` (PROVISÓRIOS, `ball.ts`). Em `tryShot` (`decisions.ts`) saem 2 sorteios a mais do RNG semeado (`cornerDraw`, lado do gol); defesa do goleiro (resultado 'saved' sem rebote) com `cornerDraw < 0,20` e bloqueio com `cornerDraw < 0,30` chamam `ballOutOfPlay` na linha de fundo defendida, com o último toque do defensor → reinício `corner` da Fase 9 (evento `corner`, `stats.corners++`). Eventos `save` ("Defesa: X (escanteio)") e `shotBlocked` continuam sendo emitidos antes. Nenhum tipo novo.
+2. Efeito colateral: a sequência do RNG mudou (2 sorteios a mais por chute) → resultados por semente mudam (placares/instantes de gol de uma semente específica).
+
+### Medido (`createDemoClubs(2026)`, autoPlay, 90 min; sementes 2026+g)
+- 20 jogos: **2,5 escanteios/jogo** (total dos dois times), 25,6 chutes, 3,1 gols, bloqueios 11,5% dos chutes. Sem a mudança (mesmas sementes): 0 escanteios, 25,8 chutes, 3,45 gols, 13,6% bloqueios.
+- 60 jogos: **2,33 escanteios/jogo**, 24,8 chutes, 2,9 gols, bloqueios 12,5%. Defesas ~5,5/jogo e bloqueios ~3,1/jogo → 20%/30% dão só ~2,2 escanteios; o restante vem de bola livre pela linha de fundo.
+- **Fica MUITO abaixo da referência de ~10/jogo** (como pedido, nenhum outro parâmetro foi ajustado nem regra inventada). Chutes e gols dentro do ruído; bloqueios ~12–13% (o 17% anotado antes vinha de outras sementes, ruído ±2 p.p.).
+
+### Testes (04/12)
+- `tests/engine/restarts.test.ts`: +3 (parâmetros nomeados; semente fixa → escanteios > 0, determinístico, contadores = eventos; 16 jogos → frações defesa→escanteio ≈ 20% (±8 p.p.) e bloqueio→escanteio ≈ 30% (±10 p.p.)). Ajustei 3 suposições antigas (escanteio = saída válida do chute; `stats.corners` = eventos; rebote em 4 sementes) em `decisions`, `respostas3011`, `shot-trajectory`.
+- `node --import tsx --test tests/engine/*.test.ts` → **117/117** (~75 s); `npx tsc -p .` limpo.
+
+### Pergunta ao Ricardo
+- A média de escanteios ficou em ~2,3 (meta ~10). Para chegar perto, as % teriam de ser bem maiores ou os escanteios virem de outras origens (cruzamentos/passes que saem pela linha de fundo, desvios em chutes para fora). Quer manter 20%/30% mesmo assim ou calibrar?
+
+---
+
 ## MOTOR — sessão 2026-12-04 (manhã) — robustez; Fases 7/8/9 restantes seguem bloqueadas por perguntas ao Ricardo
 
 ### O que foi feito (src/game-engine/ sem mudança de código; só testes)

@@ -41,6 +41,10 @@ export const BALL_PARAMS = {
 export const RESTART_PARAMS = {
   /** distância do tiro de meta à linha de fundo (borda da pequena área) */
   goalKickDistance: 5.5,
+  /** resp. do Ricardo 04/12 (PROVISÓRIO): fração das defesas do goleiro em que a bola sai pela linha de fundo → escanteio */
+  cornerAfterSave: 0.2,
+  /** resp. do Ricardo 04/12 (PROVISÓRIO): fração dos bloqueios/cortes de defensor em que a bola sai pela linha de fundo → escanteio */
+  cornerAfterBlock: 0.3,
 } as const;
 
 /** Lado que defende o gol em x = 0 ou x = PITCH_LENGTH no período dado (quem ataca +x é a casa no 1º tempo). */

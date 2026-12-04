@@ -169,9 +169,12 @@ test('Fase 7: rebote do goleiro — chance cai com a Segurança; na partida, def
   assert.ok(Math.abs(goalkeeperParryChance(withHandling(0)) - SHOT_TRAJECTORY_PARAMS.gkParryMax) < 1e-12);
   // 90 min: rebotes acontecem e a partida segue sem erro
   const [hh, aa] = createDemoClubs(2026);
-  let s = createMatch(hh, aa, { seed: 4, autoPlay: true });
-  while (!s.finished) s = step(s, 0.1);
-  const saves = s.events.filter((e) => e.type === 'save');
+  let saves: { text: string }[] = [];
+  for (const seed of [4, 5, 6, 7]) {
+    let s = createMatch(hh, aa, { seed, autoPlay: true });
+    while (!s.finished) s = step(s, 0.1);
+    saves = saves.concat(s.events.filter((e) => e.type === 'save'));
+  }
   assert.ok(saves.length > 0);
   assert.ok(saves.some((e) => e.text.endsWith('(rebote)')) || saves.length < 5, 'nenhum rebote em muitas defesas');
 });
