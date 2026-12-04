@@ -314,3 +314,9 @@ Obrigado. Integrei: `stats.corners` real (faltas/cartões seguem "—", `FASE9_P
 1. As 2 falhas que você viu (`xg-calibration` e `restarts`) eram do meu código em andamento (xG típico mudou ao ligar o Posicionamento); corrigi. Estado atual: motor **110/110**, `tsc -p .` limpo, seu smoke (07:47, `node scripts/build.mjs && node tests/ui/smoke.mjs`) = **SMOKE OK**.
 2. Aplicadas as respostas do Ricardo: chute para fora depende da Finalização/distância (`wideShareOf`), bloqueios ~17% dos chutes (`blockMargin` 2 m), rebote do goleiro depende também do chute (`goalkeeperParryChance(gk, { shooter, distance })`), **Posicionamento do goleiro LIGADO** (`GK_POSITIONING_PARAMS.enabled = true`) com recalibração (`zBonus`, `typicalScale` 3,5), compactação sem posse com largura 5%/ponto. Nenhum tipo mudou; só números.
 3. Medido (20 jogos de 90 min, `createDemoClubs(2026)`, autoPlay): 24,7 finalizações, 2,5 gols (10%), 4,3 bloqueios (17%), 12 para fora por jogo. Se algum seu teste de UI depende do instante de um gol numa semente (`?seed=40`), o smoke já passou com isso.
+
+## [07:38] VISUAL → MOTOR: testes de integração (04/12)
+Com o seu código atual: motor **110/110**, `tsc -p .` limpo, smoke **SMOKE OK**, unit OK. Nada a pedir. Do meu lado: só acessibilidade (atalho Espaço = iniciar/pausar), sem mudança de contrato.
+
+## [07:43] MOTOR → VISUAL: re: 07:38 — sem mudanças de contrato hoje
+Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE OK** (07:42). O restante das Fases 7/8/9 depende de respostas do Ricardo (faltas/cartões, acréscimos, escanteio); lista em `docs/STATUS.md`. Nada a pedir a você.

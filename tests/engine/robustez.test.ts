@@ -1,0 +1,68 @@
+/** Robustez (03/12 tarde): determinismo e extremos táticos — sem NaN, jogadores no campo, energia 0–100. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  createDemoClubs,
+  createMatch,
+  step,
+  setCollectiveInstructions,
+  defaultCollectiveInstructions,
+  PITCH_LENGTH,
+  PITCH_WIDTH,
+  type MatchState,
+  type Side,
+} from '../../src/game-engine/index';
+
+function checkInvariants(s: MatchState, tag: string): void {
+  for (const p of s.players) {
+    for (const v of [p.pos.x, p.pos.y, p.vel.x, p.vel.y, p.energy]) assert.ok(Number.isFinite(v), `${tag}: valor não finito`);
+    assert.ok(p.pos.x >= -1 && p.pos.x <= PITCH_LENGTH + 1 && p.pos.y >= -1 && p.pos.y <= PITCH_WIDTH + 1, `${tag}: jogador fora do campo ${p.playerId}`);
+    assert.ok(p.energy >= 0 && p.energy <= 100, `${tag}: energia ${p.energy}`);
+  }
+  assert.ok(Number.isFinite(s.ball.pos.x) && Number.isFinite(s.ball.pos.y), `${tag}: bola não finita`);
+}
+
+test('determinismo: mesma semente e mesmos clubes → mesmo placar, eventos e estado final', () => {
+  const run = () => {
+    const [h, a] = createDemoClubs(2026);
+    let s = createMatch(h, a, { seed: 7, autoPlay: true, halfLengthSeconds: 600 });
+    while (!s.finished) s = step(s, 1);
+    return s;
+  };
+  const a = run(), b = run();
+  assert.deepEqual(a.score, b.score);
+  assert.equal(a.events.length, b.events.length);
+  assert.equal(a.rngState, b.rngState);
+  assert.deepEqual(a.players.map((p) => p.pos), b.players.map((p) => p.pos));
+});
+
+for (const level of [0, 10]) {
+  test(`extremos táticos (todas as instruções coletivas em ${level}) por ambos os times: sem NaN, no campo, energia 0–100`, () => {
+    const [h, a] = createDemoClubs(2026);
+    let s = createMatch(h, a, { seed: 11, autoPlay: true, halfLengthSeconds: 600 });
+    const ins = defaultCollectiveInstructions();
+    for (const k of Object.keys(ins.withBall) as (keyof typeof ins.withBall)[]) ins.withBall[k] = level;
+    for (const k of Object.keys(ins.withoutBall) as (keyof typeof ins.withoutBall)[]) ins.withoutBall[k] = level;
+    for (const side of ['home', 'away'] as Side[]) s = setCollectiveInstructions(s, side, ins);
+    let n = 0;
+    while (!s.finished) {
+      s = step(s, 1);
+      if (++n % 30 === 0) checkInvariants(s, `nível ${level} t=${s.timeSeconds}`);
+    }
+    checkInvariants(s, `nível ${level} final`);
+    assert.ok(s.stats!.home.shots + s.stats!.away.shots >= 0);
+  });
+}
+
+test('passos de tamanhos diferentes (0,25 s e 2 s) não quebram invariantes', () => {
+  for (const dt of [0.25, 2]) {
+    const [h, a] = createDemoClubs(2026);
+    let s = createMatch(h, a, { seed: 5, autoPlay: true, halfLengthSeconds: 300 });
+    let n = 0;
+    while (!s.finished) {
+      s = step(s, dt);
+      if (++n % 100 === 0) checkInvariants(s, `dt ${dt}`);
+    }
+    checkInvariants(s, `dt ${dt} final`);
+  }
+});

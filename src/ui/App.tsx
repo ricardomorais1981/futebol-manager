@@ -64,6 +64,23 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
     return () => cancelAnimationFrame(id);
   }, [rodando, fonte]);
 
+  // Atalhos de teclado (acessibilidade): Espaço = iniciar/pausar/continuar;
+  // Só na aba Partida e fora de campos/botões (que já tratam Espaço sozinhos).
+  useEffect(() => {
+    if (aba !== 'partida') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.ctrlKey || e.altKey || e.metaKey) return;
+      const alvo = e.target as HTMLElement | null;
+      if (alvo && /^(BUTTON|INPUT|SELECT|TEXTAREA|A)$/.test(alvo.tagName)) return;
+      if (fonte.terminou()) return;
+      e.preventDefault();
+      setRodando((r) => !r);
+      setIniciado(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [aba, fonte]);
+
   const reiniciar = () => { fonte.reiniciar(); setPartida(fonte.ler()); setRodando(false); setIniciado(false); setErro(null); };
   const [casa, fora] = partida.clubes;
   const gol = golRecente(partida);

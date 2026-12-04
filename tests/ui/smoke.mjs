@@ -560,6 +560,15 @@ try {
     await page.waitForSelector('canvas#campo');
     const atual = await page.evaluate(() => window.__fm.ler().jogadores.filter((j) => j.lado === 1).length);
     ok(atual === 11, `visitante com 11 em campo na escalação da IA (bloq=1)`);
+    // atalho de teclado: Espaço inicia e pausa (fora de botões)
+    await page.evaluate(() => document.activeElement && document.activeElement.blur());
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(150);
+    const r1 = await page.evaluate(() => window.__fm.rodando());
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(150);
+    const r2 = await page.evaluate(() => window.__fm.rodando());
+    ok(r1 === true && r2 === false, `Espaço inicia e pausa a partida (${r1} -> ${r2})`);
   }
 
   ok(erros.length === 0, `sem erros no console${erros.length ? ': ' + erros.join(' | ') : ''}`);

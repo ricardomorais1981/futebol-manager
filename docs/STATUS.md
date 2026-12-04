@@ -1,3 +1,28 @@
+## MOTOR — sessão 2026-12-04 (manhã) — robustez; Fases 7/8/9 restantes seguem bloqueadas por perguntas ao Ricardo
+
+### O que foi feito (src/game-engine/ sem mudança de código; só testes)
+1. Novo `tests/engine/robustez.test.ts` (4 testes): determinismo (mesma semente → mesmo placar/eventos/estado), extremos táticos (todas as instruções coletivas em 0 e em 10, ambos os times: sem NaN, jogadores no campo, energia 0–100) e passos de 0,25 s e 2 s.
+2. Bloqueios: medido `blockMargin` 1,5 → 11,4% e 1,75 → 12,4% (20 jogos), contra ~17% com 2,0. A relação não é linear e o ruído é alto (±1,6 p.p. com 20 jogos); mantido 2,0 até o Ricardo opinar (pergunta 6).
+3. Nada novo foi implementado de pênaltis, faltas, cartões, acréscimos, IA adaptativa: o Documento Mestre não define; nenhuma regra inventada.
+
+### Testes (04/12, ~07:42)
+- `node --import tsx --test tests/engine/*.test.ts` → **114/114**; `npx tsc -p .` limpo.
+- `node scripts/build.mjs && node tests/ui/smoke.mjs` → **SMOKE OK**.
+
+### TODO / Perguntas para o Ricardo (pendentes) — mesmas de 03/12, ainda sem resposta
+1. Faltas e cartões: quando ocorrem (desarme que falha? pressão? Agressividade/Disciplina?), quando vem amarelo/vermelho, o que é pênalti/falta direta?
+2. Acréscimos: fixos ou 30 s por gol/substituição/lesão? (hoje cada tempo acaba aos 45:00)
+3. Escanteio: defesa do goleiro/corte do defensor vira escanteio com X% de chance? (hoje ~0 por jogo)
+4. Lateral e escanteio: sempre passe curto ou cobrança específica (cruzamento)?
+5. IA (Fase 8): escolher a formação pelo maior encaixe do elenco serve? A IA muda instruções coletivas e "lê o adversário"? Como?
+6. Bloqueios: ~17% está bom para "~15%"?
+7. Experiência por posição "cresce conforme o jogador é escalado e atua" (2.5): qual a taxa (ex.: +X por jogo/minuto jogado)? Hoje não cresce.
+
+### Próximo passo
+Aplicar as respostas 1–7 quando vierem (faltas/cartões/pênaltis e acréscimos primeiro); depois adaptações da IA (Fase 8).
+
+---
+
 ## MOTOR — sessão 2026-12-03 (manhã) — respostas do Ricardo (01/12) aplicadas; Posicionamento do goleiro ligado
 
 ### O que foi feito (src/game-engine/; contrato só ADITIVO)
@@ -220,6 +245,26 @@
 2. Fase 7: trajetória do chute e do goleiro (Posicionamento antes do chute, defesa/rebote, chute para fora → `shotsOnTarget` real).
 3. Adequação por posição detalhada (perfis por posição) e experiência por posição crescendo com os jogos.
 4. Fase 9: reinícios e escanteios/faltas/cartões nas estatísticas.
+
+## VISUAL — sessão 2026-12-04 (manhã)
+
+### O que foi feito (src/ui/, tests/ui/)
+- Sem respostas novas do Ricardo em RESPOSTAS.md desde 01/12 (tudo já aplicado); sem mudança de contrato do MOTOR.
+- **Acessibilidade/usabilidade**: atalho de teclado **Espaço** inicia/pausa/continua a partida (só na aba Partida e fora de botões/campos, que já tratam Espaço). Foco visível (`:focus-visible`) e `aria-live` do placar já existiam.
+
+### Testes (04/12, ~07:37)
+- `node scripts/build.mjs` OK; `node tests/ui/smoke.mjs` -> **SMOKE OK**, sem erros de console (novo: "Espaço inicia e pausa a partida"); `npx tsx tests/ui/unit.ts` OK; `npx tsc -p .` limpo; motor `node --import tsx --test tests/engine/*.test.ts` -> **110/110**.
+- Melhor captura: `/home/claude/futebol-manager/tests/ui/screenshots/19-reinicio.png`.
+
+### Problemas conhecidos / TODOs
+- Iguais aos de 03/12: faltas/cartões "—" (`FASE9_PRONTA = false`), escanteios raros, IA só escolhe a escalação inicial, sem `@types/react`, só Chrome headless testado.
+
+### Perguntas para o Ricardo (pendentes, sem resposta)
+1. Adversário bloqueado como padrão agora (`adversarioBloqueado = true`) ou manter a edição dos dois times até a IA decidir trocas/tática em jogo?
+2. Resumo de fim de jogo: hoje só placar final + gols. Quer mais algo (ex.: melhores jogadores) ou esconder?
+
+### Próximo passo
+1. Aplicar as respostas das perguntas 1 e 2. 2. Ligar `FASE9_PRONTA` quando houver faltas/cartões. 3. Mostrar escalação/tática da IA em somente leitura com destaque, e reagir a trocas da IA em jogo.
 
 ## VISUAL — sessão 2026-12-03 (manhã)
 
