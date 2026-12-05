@@ -7,7 +7,7 @@
  * Ainda NÃO há decisão automática de quando/para quem passar (IA de decisão):
  * o passe é pedido de fora com `shortPass` (como `setPossession`). TODO.
  */
-import { createRng, nextGaussian } from './rng';
+import { createRng, nextFloat, nextGaussian } from './rng';
 import { PITCH_LENGTH, PITCH_WIDTH, type RestartType, type Side, type MatchState, type Player, type PlayerMatchState, type Vec2 } from './types';
 
 export const BALL_PARAMS = {
@@ -45,7 +45,23 @@ export const RESTART_PARAMS = {
   cornerAfterSave: 0.2,
   /** resp. do Ricardo 04/12 (PROVISÓRIO): fração dos bloqueios/cortes de defensor em que a bola sai pela linha de fundo → escanteio */
   cornerAfterBlock: 0.3,
+  /**
+   * Outras origens de escanteio (pedido do Ricardo, 04/12; todas PROVISÓRIAS — valores plausíveis, não forçados):
+   * passe/cruzamento/lançamento em direção ao próprio fundo que passa perto de um defensor (dentro de
+   * `passDeflectRadius`, nos `passDeflectZone` m finais) é desviado/cortado com essa chance e sai pela linha de fundo.
+   */
+  cornerPassDeflect: 0.2,
+  passDeflectRadius: 3.5,
+  passDeflectZone: 45,
+  /** passe interceptado por defensor na própria zona de defesa (`interceptionZone` m): domínio ruim → bola sai pelo fundo. */
+  cornerAfterInterception: 0.2,
+  interceptionZone: 40,
+  /** parte dos chutes PARA FORA é desviada por um defensor antes de sair pela linha de fundo → escanteio. */
+  cornerWideDeflect: 0.2,
 } as const;
+
+/** Origem de um escanteio (campo opcional `origin` no evento `corner`, só para análise/testes). */
+export type CornerOrigin = 'save' | 'block' | 'passDeflect' | 'interception' | 'wideDeflect' | 'loose';
 
 /** Lado que defende o gol em x = 0 ou x = PITCH_LENGTH no período dado (quem ataca +x é a casa no 1º tempo). */
 function defenderOfEnd(end: 0 | typeof PITCH_LENGTH, period: 1 | 2): Side {
@@ -62,7 +78,7 @@ function defenderOfEnd(end: 0 | typeof PITCH_LENGTH, period: 1 | 2): Side {
  * Tiro de meta: o goleiro pega a bola na pequena área (instantâneo, PROVISÓRIO). Lateral/escanteio: a bola
  * fica parada no ponto (`ball.restart`) e o jogador de linha mais próximo do time vai cobrar. Altera `s`.
  */
-export function ballOutOfPlay(s: MatchState, exit: Vec2, lastSide: Side): RestartType {
+export function ballOutOfPlay(s: MatchState, exit: Vec2, lastSide: Side, origin: CornerOrigin = 'loose'): RestartType {
   const other: Side = lastSide === 'home' ? 'away' : 'home';
   const rawX = exit.x;
   const rawY = exit.y;
@@ -81,7 +97,7 @@ export function ballOutOfPlay(s: MatchState, exit: Vec2, lastSide: Side): Restar
     const pos = { x: end, y: rawY < PITCH_WIDTH / 2 ? 0 : PITCH_WIDTH };
     s.ball = { pos, vel: { x: 0, y: 0 }, z: 0, restart: { type: 'corner', side: attacker }, lastTouchSide: lastSide };
     if (s.stats) s.stats[attacker].corners++;
-    s.events.push({ t: s.timeSeconds, type: 'corner', side: attacker, text: `Escanteio: ${attacker === 'home' ? 'casa' : 'visitante'}` });
+    s.events.push({ t: s.timeSeconds, type: 'corner', side: attacker, text: `Escanteio: ${attacker === 'home' ? 'casa' : 'visitante'}`, origin });
     return 'corner';
   }
   // tiro de meta: o goleiro do defensor repõe a bola
@@ -149,6 +165,50 @@ export function attachBall(s: MatchState, ps: PlayerMatchState): void {
   s.ball = { pos: { ...ps.pos }, vel: { ...ps.vel }, z: 0, carrierId: ps.playerId, carrierSince: s.timeSeconds, lastTouchSide: ps.side };
 }
 
+/** Linha de fundo (x) que o time `side` defende no período atual. */
+function ownEndOf(s: MatchState, side: Side): 0 | typeof PITCH_LENGTH {
+  return (side === 'home') === (s.period === 1) ? 0 : PITCH_LENGTH;
+}
+
+/**
+ * Origem 1 (cruzamento/passe longo/lançamento cortado ou desviado): quando um passe em curso passa perto de um
+ * defensor na sua zona final (`passDeflectZone` m da própria linha de fundo), ele o desvia com `cornerPassDeflect`: a bola segue
+ * para a linha de fundo do defensor (último toque dele). Sorteio único por passe. Altera `s`; devolve true se desviou.
+ */
+function tryPassDeflection(s: MatchState): boolean {
+  const b = s.ball;
+  const passer = s.players.find((p) => p.playerId === b.passerId);
+  if (!passer) return false;
+  const sp = Math.hypot(b.vel.x, b.vel.y);
+  if (sp < 1) return false;
+  let near: PlayerMatchState | undefined;
+  let nearD: number = RESTART_PARAMS.passDeflectRadius;
+  for (const q of s.players) {
+    if (q.side === passer.side || q.isGoalkeeper) continue;
+    const end = ownEndOf(s, q.side);
+    if (Math.abs(q.pos.x - end) > RESTART_PARAMS.passDeflectZone) continue;
+    const d = Math.hypot(q.pos.x - b.pos.x, q.pos.y - b.pos.y);
+    if (d < nearD) { near = q; nearD = d; }
+  }
+  if (!near) return false;
+  b.deflectChecked = true;
+  const rng = createRng(s.rngState);
+  const draw = nextFloat(rng);
+  const lateral = nextFloat(rng);
+  s.rngState = rng.state;
+  if (draw >= RESTART_PARAMS.cornerPassDeflect) return false;
+  const end = ownEndOf(s, near.side);
+  const tx = end;
+  const ty = Math.max(0, Math.min(PITCH_WIDTH, near.pos.y + (lateral - 0.5) * 30));
+  const dx = tx - b.pos.x;
+  const dy = ty - b.pos.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const v = Math.max(sp * 0.85, launchSpeedFor(dist, 3.5));
+  if (s.stats) s.stats[passer.side].passesFailed++;
+  s.ball = { pos: { ...b.pos }, vel: { x: (dx / dist) * v, y: (dy / dist) * v }, z: 0, passerId: near.playerId, passTime: s.timeSeconds, lastTouchSide: near.side, deflectChecked: true, cornerOrigin: 'passDeflect' };
+  return true;
+}
+
 /**
  * Avança a bola `dt` segundos. Com portador: acompanha o jogador. Livre: rola
  * desacelerando; ao chegar na linha, para (TODO Fase 9: laterais, tiro de meta, escanteio).
@@ -183,7 +243,7 @@ export function advanceBall(s: MatchState, dt: number): PlayerMatchState | undef
       // Fase 9: bola livre saiu de jogo. Último toque = quem passou/rebateu por último (lastTouchSide).
       const last = b.lastTouchSide ?? (b.passerId ? s.players.find((p) => p.playerId === b.passerId)?.side : undefined) ?? 'home';
       const exitPt = { x: b.pos.x, y: b.pos.y };
-      ballOutOfPlay(s, exitPt, last);
+      ballOutOfPlay(s, exitPt, last, b.cornerOrigin ?? 'loose');
       return s.ball.carrierId ? s.players.find((p) => p.playerId === s.ball.carrierId) : undefined;
     }
     if (b.pos.x <= 0 || b.pos.x >= PITCH_LENGTH || b.pos.y <= 0 || b.pos.y >= PITCH_WIDTH) {
@@ -191,6 +251,10 @@ export function advanceBall(s: MatchState, dt: number): PlayerMatchState | undef
       b.pos = { x: Math.max(0, Math.min(PITCH_LENGTH, b.pos.x)), y: Math.max(0, Math.min(PITCH_WIDTH, b.pos.y)) };
       b.vel = { x: 0, y: 0 };
     }
+  }
+  if (s.autoPlay && b.intendedReceiverId && b.passerId && !b.deflectChecked) {
+    const deflected = tryPassDeflection(s);
+    if (deflected) return undefined;
   }
   const ballSpeed = Math.hypot(b.vel.x, b.vel.y);
   let best: PlayerMatchState | undefined;
@@ -206,6 +270,24 @@ export function advanceBall(s: MatchState, dt: number): PlayerMatchState | undef
   }
   if (best) {
     const passer = b.intendedReceiverId && b.passerId ? s.players.find((p) => p.playerId === b.passerId) : undefined;
+    if (s.autoPlay && passer && passer.side !== best.side) {
+      // origem 2: passe cortado na própria zona de defesa, domínio ruim → bola sai pela linha de fundo (escanteio)
+      const ownEnd = ownEndOf(s, best.side);
+      if (Math.abs(best.pos.x - ownEnd) < RESTART_PARAMS.interceptionZone) {
+        const rng = createRng(s.rngState);
+        const draw = nextFloat(rng);
+        s.rngState = rng.state;
+        if (draw < RESTART_PARAMS.cornerAfterInterception) {
+          if (s.stats) {
+            s.stats[passer.side].passesFailed++;
+            s.stats[best.side].interceptions++;
+          }
+          s.events.push({ t: s.timeSeconds, type: 'interception', side: best.side, text: `Interceptação: ${s.roster[best.playerId]!.name} (bola pela linha de fundo)` });
+          ballOutOfPlay(s, { x: ownEnd + (ownEnd === 0 ? -0.3 : 0.3), y: best.pos.y }, best.side, 'interception');
+          return undefined;
+        }
+      }
+    }
     attachBall(s, best);
     if (passer && s.stats) {
       if (passer.side === best.side) s.stats[passer.side].passesCompleted++;

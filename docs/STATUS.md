@@ -1,3 +1,31 @@
+## MOTOR — sessão 2026-12-05 — escanteios de outras origens (pedido do Ricardo; contrato só ADITIVO)
+
+### O que foi feito (src/game-engine/; defesa 20% e bloqueio 30% mantidos)
+Novos parâmetros PROVISÓRIOS em `RESTART_PARAMS` (`ball.ts`), todos com sorteio no RNG semeado (determinístico):
+1. **Passe cortado/desviado (origem 1)**: `cornerPassDeflect = 0,20`, `passDeflectRadius = 3,5 m`, `passDeflectZone = 45 m`. Passe em curso (autoPlay) que passa a ≤ 3,5 m de um defensor (não goleiro) na sua zona final é desviado, uma vez por passe, com 20%: a bola vai para a linha de fundo do defensor (último toque dele, evento `corner` se sair). Conta `passesFailed`. **Só existem passes curtos rasteiros** (cruzamentos/lançamentos ainda não existem no motor), então essa origem é rara.
+2. **Interceptação mal controlada (origem 2)**: `cornerAfterInterception = 0,20` em `interceptionZone = 40 m` da própria linha de fundo: o defensor intercepta (estatísticas e evento `interception` normais) mas a bola sai pelo fundo → escanteio.
+3. **Chute para fora desviado (origem 3)**: `cornerWideDeflect = 0,20` dos chutes para fora → escanteio (evento `shotOffTarget` com "desviou no defensor", sem tiro de meta).
+4. **Rebote/bola livre pela linha de fundo (origem 4)**: já existia (origem `loose`).
+- Aditivo: `MatchEvent.origin?` (só em eventos `corner`: `save|block|passDeflect|interception|wideDeflect|loose`), `BallState.deflectChecked?`/`cornerOrigin?` (internos), `ballOutOfPlay(..., origin?)`, tipo `CornerOrigin`. Mais sorteios no RNG → resultados por semente mudam.
+
+### Medido (`createDemoClubs(2026)`, autoPlay, 90 min, sementes 2026+g)
+| | escanteios | chutes | gols | bloq. | passes certos | passes falhos | tiros de meta | laterais |
+|---|---|---|---|---|---|---|---|---|
+| 60 jogos (final) | **8,7** | 27,0 | 3,5 | 12,5% | 823 | 466 | 18,5 | 12,1 |
+| 40 jogos, novas origens = 0 (mesmas sementes) | 3,2 | 24,8 | 2,95 | 15,3% | 832 | 481 | 14,6 | 8,9 |
+Escanteios/jogo por origem (60 jogos): interceptação 2,0 · bola livre 2,1 · chute para fora desviado 2,3 · defesa 1,1 · bloqueio 1,1 · desvio de passe 0,25.
+- **Atenção (reportado, não mascarado)**: com as novas origens, chutes sobem ~+2 (27 vs 24,8) e gols ~+0,6 (3,5 vs 2,95; fora da faixa 2,5–3 por pouco; ruído ~±0,3 com 40–60 jogos). Causa provável: o escanteio devolve a bola ao ataque perto da área (a cobrança é só o reinício atual, sem cruzamento específico). Passes/posse não degradaram. Valores 0,25 em todas as origens davam 12,5 escanteios mas 28,8 chutes: por isso ficaram em 0,20. Aceitável 8–12 atingido (8,7), referência ~10 não forçada.
+
+### Testes (05/12)
+- `tests/engine/restarts.test.ts` +4: parâmetros nomeados; origem presente em todo evento `corner` e soma = `stats.corners` (determinístico); 8 jogos com escanteios por origem contados via eventos (`wideDeflect`, `interception`, defesa/bloqueio > 0 e faixa ampla 5–14/jogo); cenário forçado de desvio de passe → escanteio.
+- `node --import tsx --test tests/engine/*.test.ts` → **121/121**; `npx tsc -p .` limpo.
+- `node scripts/build.mjs && node tests/ui/smoke.mjs` → **2 falhas, ambas por semente**: `?seed=40` não tem mais gol nos primeiros 20 s (e a trajetória do chute depende dele). Não é bug: o RNG mudou. Sementes com gol cedo (`createDemoClubs(seed)`): **45 (gol aos ~36 s)**, 6 (~41 s), 30 (~43 s), 1 (~48 s). Pedido ao VISUAL trocar a semente.
+
+### Pergunta ao Ricardo
+- Escanteios ficaram em ~8,7/jogo (aceitável 8–12) mas com um leve aumento de chutes/gols. Quer manter assim, baixar as probabilidades (0,15) ou implementar cruzamentos/cobrança específica de escanteio (aí o ganho de chutes seria controlado)?
+
+---
+
 ## MOTOR — sessão 2026-12-04 (tarde) — escanteios após defesa/bloqueio (resp. do Ricardo, pergunta 3)
 
 ### O que foi feito (contrato só ADITIVO)
@@ -265,6 +293,11 @@ Aplicar as respostas 1–7 quando vierem (faltas/cartões/pênaltis e acréscimo
 2. Fase 7: trajetória do chute e do goleiro (Posicionamento antes do chute, defesa/rebote, chute para fora → `shotsOnTarget` real).
 3. Adequação por posição detalhada (perfis por posição) e experiência por posição crescendo com os jogos.
 4. Fase 9: reinícios e escanteios/faltas/cartões nas estatísticas.
+
+## VISUAL — sessão 2026-12-05 — semente do smoke após a mudança de RNG do motor
+- `tests/ui/smoke.mjs`: gol da Fase 7 passou de `?seed=40` para `?seed=30` (gol com ~43 s de jogo; a espera subiu de 20 s para 40 s reais, com o relógio em 4x; a verificação do gol no placar/lista e da trajetória continua igual). A semente 45 sugerida marca gol no passo manual, mas não na reprodução automática da UI em 40 s; por isso a 45 só ficou no teste de passo manual (Modo análise, ~linha 543), onde passa.
+- Interface não mudou (`MatchEvent.origin?` de escanteios não usado ainda; rótulo opcional se o Ricardo quiser).
+- Testes: smoke OK (0 falhas), `tests/ui/unit.ts` OK, `tsc -p .` OK. Captura: `tests/ui/screenshots/18-chute-trajetoria.png`.
 
 ## VISUAL — sessão 2026-12-04 (manhã)
 

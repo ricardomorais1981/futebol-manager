@@ -152,3 +152,65 @@ test('Escanteio após defesa/bloqueio: em amostra grande as frações ficam pert
   assert.ok(Math.abs(fs - RESTART_PARAMS.cornerAfterSave) < 0.08, `defesas→escanteio ${fs.toFixed(3)} (n=${saves})`);
   assert.ok(Math.abs(fb - RESTART_PARAMS.cornerAfterBlock) < 0.1, `bloqueios→escanteio ${fb.toFixed(3)} (n=${blocks})`);
 });
+
+// ---- Escanteios de outras origens (pedido do Ricardo, 04/12; probabilidades PROVISÓRIAS) ----
+test('Escanteios por origem: parâmetros nomeados e valores plausíveis (0–0,5)', () => {
+  for (const k of ['cornerPassDeflect', 'cornerAfterInterception', 'cornerWideDeflect'] as const) {
+    assert.ok(RESTART_PARAMS[k] > 0 && RESTART_PARAMS[k] <= 0.5, k);
+  }
+  assert.ok(RESTART_PARAMS.passDeflectRadius > 0 && RESTART_PARAMS.passDeflectZone > 0 && RESTART_PARAMS.interceptionZone > 0);
+});
+
+test('Escanteios por origem: evento corner traz a origem; a soma por origem = stats.corners; determinístico', () => {
+  const run = (seed: number) => {
+    const [home, away] = createDemoClubs(2026);
+    let s = createMatch(home, away, { seed, autoPlay: true });
+    for (let i = 0; i < 54000 && !s.finished; i += 10) s = step(s, 1);
+    return s;
+  };
+  const a = run(7);
+  const b = run(7);
+  const corners = a.events.filter((e) => e.type === 'corner');
+  assert.ok(corners.length > 0);
+  assert.ok(corners.every((e) => ['save', 'block', 'passDeflect', 'interception', 'wideDeflect', 'loose'].includes(e.origin!)));
+  assert.equal(corners.length, a.stats!.home.corners + a.stats!.away.corners);
+  assert.deepEqual(a.events, b.events);
+});
+
+test('Escanteios por origem: chute para fora desviado e passe interceptado no próprio fundo geram escanteio (origens contadas por evento)', () => {
+  const byOrigin: Record<string, number> = {};
+  let games = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    const [home, away] = createDemoClubs(2026);
+    let s = createMatch(home, away, { seed, autoPlay: true });
+    for (let i = 0; i < 54000 && !s.finished; i += 10) s = step(s, 1);
+    games++;
+    for (const e of s.events) if (e.type === 'corner') byOrigin[e.origin!] = (byOrigin[e.origin!] ?? 0) + 1;
+  }
+  assert.ok((byOrigin.wideDeflect ?? 0) > 0, JSON.stringify(byOrigin));
+  assert.ok((byOrigin.interception ?? 0) > 0, JSON.stringify(byOrigin));
+  assert.ok((byOrigin.save ?? 0) + (byOrigin.block ?? 0) > 0, JSON.stringify(byOrigin));
+  const total = Object.values(byOrigin).reduce((x, y) => x + y, 0);
+  console.log('escanteios por origem (8 jogos):', JSON.stringify(byOrigin), 'por jogo', (total / games).toFixed(1));
+  // faixa ampla (referência real ~10 no total; medido ~8,5 com 40 jogos)
+  assert.ok(total / games >= 5 && total / games <= 14, `escanteios/jogo ${total / games}`);
+});
+
+test('Escanteios por origem: desvio de passe em curso por defensor perto da linha de fundo → escanteio do atacante (cenário forçado)', () => {
+  let found = false;
+  for (let seed = 1; seed <= 60 && !found; seed++) {
+    const [home, away] = createDemoClubs(2026);
+    let s = createMatch(home, away, { seed, autoPlay: true });
+    const def = s.players.find((p) => p.side === 'away' && !p.isGoalkeeper)!; // visitante defende x = PITCH_LENGTH no 1º tempo
+    const att = s.players.find((p) => p.side === 'home' && !p.isGoalkeeper)!;
+    const rec = s.players.find((p) => p.side === 'home' && !p.isGoalkeeper && p.playerId !== att.playerId)!;
+    def.pos = { x: PITCH_LENGTH - 20, y: 30 };
+    att.pos = { x: PITCH_LENGTH - 30, y: 30 };
+    rec.pos = { x: PITCH_LENGTH - 5, y: 30 };
+    s.ball = { pos: { x: PITCH_LENGTH - 28, y: 30 }, vel: { x: 12, y: 0 }, z: 0, intendedReceiverId: rec.playerId, passerId: att.playerId, passTime: s.timeSeconds, lastTouchSide: 'home' };
+    s.possession = null;
+    for (let i = 0; i < 40; i++) { s = step(s, 0.25); if (s.ball.restart || s.ball.carrierId) break; }
+    if (s.events.some((e) => e.type === 'corner' && e.origin === 'passDeflect')) { found = true; assert.equal(s.ball.restart?.side, 'home'); }
+  }
+  assert.ok(found, 'nenhuma semente gerou escanteio por desvio de passe');
+});

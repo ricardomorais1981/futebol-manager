@@ -451,6 +451,7 @@ export function tryShot(s: MatchState, carrier: PlayerMatchState): ShotOutcome |
   const rb2 = nextFloat(rng);
   const cornerDraw = nextFloat(rng); // escanteio após defesa/bloqueio (RESTART_PARAMS, PROVISÓRIO)
   const cornerSideDraw = nextFloat(rng); // de que lado do gol a bola sai
+  const wideDeflectDraw = nextFloat(rng); // origem 3: chute para fora desviado por defensor (RESTART_PARAMS, PROVISÓRIO)
   s.rngState = rng.state;
   const endX = dir > 0 ? PITCH_LENGTH : 0; // linha de fundo defendida pelo adversário de quem chutou
   const cornerExit = { x: endX, y: cornerSideDraw < 0.5 ? 0 : PITCH_WIDTH };
@@ -483,7 +484,7 @@ export function tryShot(s: MatchState, carrier: PlayerMatchState): ShotOutcome |
   if (blocker && cornerDraw < RESTART_PARAMS.cornerAfterBlock) {
     // resp. 04/12: parte dos bloqueios/cortes desvia a bola pela linha de fundo → escanteio do atacante (Fase 9)
     s.events.push({ t: s.timeSeconds, type: 'shotBlocked', side: blocker.side, text: `Bloqueio: ${s.roster[blocker.playerId]!.name}` });
-    ballOutOfPlay(s, cornerExit, blocker.side);
+    ballOutOfPlay(s, cornerExit, blocker.side, 'block');
     return 'blocked';
   }
   if (blocker) {
@@ -504,8 +505,14 @@ export function tryShot(s: MatchState, carrier: PlayerMatchState): ShotOutcome |
   if (outcome === 'saved' && cornerDraw < RESTART_PARAMS.cornerAfterSave) {
     // resp. 04/12: parte das defesas manda a bola pela linha de fundo → escanteio do atacante (Fase 9)
     s.events.push({ t: s.timeSeconds, type: 'save', side: inp.gk.side, text: `Defesa: ${gkPlayer.name} (escanteio)` });
-    ballOutOfPlay(s, cornerExit, inp.gk.side);
+    ballOutOfPlay(s, cornerExit, inp.gk.side, 'save');
     return 'saved';
+  }
+  if (outcome === 'wide' && wideDeflectDraw < RESTART_PARAMS.cornerWideDeflect) {
+    // origem 3: um defensor toca no chute que ia para fora e a bola sai pela linha de fundo → escanteio (Fase 9)
+    s.events.push({ t: s.timeSeconds, type: 'shotOffTarget', side: carrier.side, text: `Para fora: ${shooter.name} (desviou no defensor)` });
+    ballOutOfPlay(s, cornerExit, inp.gk.side, 'wideDeflect');
+    return 'wide';
   }
   attachBall(s, inp.gk);
   if (outcome === 'wide') {

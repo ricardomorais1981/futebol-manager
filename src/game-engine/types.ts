@@ -403,6 +403,10 @@ export interface BallState {
   kickoff?: boolean;
   /** Fase 9 (uso interno): lado do último toque na bola (define de quem é o lateral/escanteio/tiro de meta). */
   lastTouchSide?: Side;
+  /** interno: o passe em curso já teve o sorteio de desvio por defensor (uma vez por passe). */
+  deflectChecked?: boolean;
+  /** interno: origem do escanteio se esta bola livre sair pela linha de fundo. */
+  cornerOrigin?: 'save' | 'block' | 'passDeflect' | 'interception' | 'wideDeflect' | 'loose';
   /** Fase 9: bola parada de reinício (lateral/escanteio) esperando o cobrador; só o time `side` pode dominá-la. Some quando alguém a domina. */
   restart?: { type: RestartType; side: Side };
   /** Fase 6: adversário (1, PROVISÓRIO) que pressiona o portador com autoPlay. */
@@ -444,6 +448,8 @@ export interface MatchEvent {
   type: MatchEventType;
   side?: Side;
   text: string; // em português, pronto para exibir
+  /** só em eventos `corner`: de onde veio o escanteio (aditivo; análise/testes). */
+  origin?: 'save' | 'block' | 'passDeflect' | 'interception' | 'wideDeflect' | 'loose';
 }
 
 export interface MatchConfig {

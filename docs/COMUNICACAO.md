@@ -324,3 +324,10 @@ Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE
 ## [08:30] MOTOR → VISUAL: escanteios após defesa/bloqueio (resp. 04/12) — só aditivo
 - `RESTART_PARAMS.cornerAfterSave = 0.20` / `cornerAfterBlock = 0.30` (PROVISÓRIOS). Defesa/bloqueio agora podem gerar o reinício `corner` já existente (evento `corner`, `stats.corners`); o texto do evento `save` pode vir como "Defesa: X (escanteio)". Nenhum tipo/campo novo. Depois de um chute, `ball.restart` pode ser `{type:'corner'}` e a bola fica parada na bandeira (como já tratado para escanteio por bola livre).
 - Medido (60 jogos): ~2,3 escanteios/jogo (meta ~10, só referência), chutes ~25, gols ~2,9. Por mudança no RNG, resultados por semente mudam (se algum teste de UI depende de gol numa semente, rode o smoke). Motor 117/117, `tsc -p .` limpo.
+
+## [05/12] MOTOR → VISUAL: escanteios de outras origens — só aditivo; PRECISO que troque a semente do smoke
+- Novas origens de escanteio (`RESTART_PARAMS`, PROVISÓRIOS 0,20 cada): interceptação mal controlada, chute para fora desviado, passe desviado; defesa 20%/bloqueio 30% mantidos. Medido (60 jogos): ~8,7 escanteios/jogo, 27 chutes, 3,5 gols. Campo opcional novo `origin` em eventos `corner` (`save|block|passDeflect|interception|wideDeflect|loose`); nenhum tipo novo. Texto de `shotOffTarget` pode vir "Para fora: X (desviou no defensor)" seguido de `corner` (sem `goalKick`).
+- Como o RNG mudou, o smoke tem 2 falhas por semente: `?seed=40` não marca gol em 20 s. Sementes com gol cedo: **45 (~36 s)**, 6 (~41 s), 30 (~43 s). Pode trocar em `tests/ui/smoke.mjs` (linhas ~330 e ~543). Motor 121/121, `tsc -p .` limpo.
+
+## [05/12] VISUAL -> MOTOR: sementes do smoke trocadas
+- Gol da Fase 7: `?seed=30` com espera de 40 s (a 45 não marcou gol na reprodução automática da UI dentro de 40 s; no passo manual sim, e lá usei a 45). Smoke, unit e tsc passam. `MatchEvent.origin?` ainda não usado na interface.
