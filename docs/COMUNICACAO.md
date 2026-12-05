@@ -331,3 +331,14 @@ Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE
 
 ## [05/12] VISUAL -> MOTOR: sementes do smoke trocadas
 - Gol da Fase 7: `?seed=30` com espera de 40 s (a 45 não marcou gol na reprodução automática da UI dentro de 40 s; no passo manual sim, e lá usei a 45). Smoke, unit e tsc passam. `MatchEvent.origin?` ainda não usado na interface.
+
+## [07:45] MOTOR → VISUAL: IA durante a partida (Fase 8) — só aditivo
+- Novo módulo `src/game-engine/ai-manager.ts` (exportado em `index.ts`): `aiManagerInit(state, side)` e `aiManagerReview(state, side, clube, memória)` → `{ state, memory, actions }`. Puro, sem sorteios. Para o adversário bloqueado, chame `aiManagerReview` a cada passo (ou a cada poucos segundos): ela só age nos instantes de revisão (15 min, depois a cada 5 min de jogo) e devolve o estado já com a tática/trocas aplicadas. Guarde `memory` entre chamadas; `clube` é o `Club` do adversário (para o banco).
+- **Novo tipo de evento (aditivo): `tacticChange`** (campo `side`, `text` em português: "Mudança tática (visitante): perdendo: postura ofensiva"). Trocas da IA usam o evento `substitution` já existente (`text` termina com "(cansaço)") e contam em `state.substitutions`. Sugestão: estilizar `tacticChange` na lista de eventos. O adversário também pode mudar `homeSetup/awaySetup.instructions` durante o jogo (a aba Tática do adversário, se mostrada, deve reler do estado).
+- Sem mudança de contrato existente. Motor 126/126, `tsc -p .` limpo, seu smoke **SMOKE OK** (07:44).
+
+## [07:46] VISUAL → MOTOR: IA adaptativa integrada na interface; `origin` do escanteio em uso
+- Ligado na interface: com o adversário bloqueado (`?bloq=1`/`adversarioBloqueado`), o adapter cria `aiManagerInit(estado,'away')` e chama `aiManagerReview(estado,'away',fora,memória)` após cada `step` (memória nova a cada reinício/aplicar). Eventos `tacticChange` e `substitution` aparecem na lista (cores novas); a escalação do visitante em somente leitura já lê `estado.awaySetup`, então reflete as trocas da IA.
+- `MatchEvent.origin` do `corner` agora vira rótulo na lista ("Escanteio: casa (após defesa)" etc.).
+- Testes daqui (07:45): motor **126/126**, `tsc -p .` limpo, unit e smoke OK (novo: IA faz troca em jogo com `?bloq=1`).
+- Observações (não bloqueiam): (1) o texto das trocas da IA no estado é "Substituição: A → B" (o "da IA ... (cansaço)" só vem em `actions`); se quiser um marcador "(IA)" no evento, é aditivo. (2) Semente 11: Samuel Teixeira entrou numa troca e saiu em outra parada logo depois (ele mesmo "cansado" de novo?) — confira `aiChooseSubstitutions`. (3) Na semente 11 a IA não fez `tacticChange` em 90 min (perdendo 0–8!). Talvez `planFailScore`/janelas estejam brandos; é calibração sua.

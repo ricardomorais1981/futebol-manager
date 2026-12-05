@@ -1,3 +1,32 @@
+## MOTOR — sessão 2026-12-05 (manhã) — IA durante a partida (Fase 8; resp. do Ricardo 04/12)
+
+### O que foi feito (contrato só ADITIVO)
+Novo `src/game-engine/ai-manager.ts` (exportado por `index.ts`; `ai.ts` continua sendo o ponto de partida = formação de maior encaixe). A IA revisa o jogo e, quando está **perdendo** ou o **plano não funciona**, muda a tática (instruções coletivas) e faz trocas. Puro e **determinístico (nenhum sorteio)**; tudo em `AI_MANAGER_PARAMS` (PROVISÓRIO):
+- **Revisões:** 1ª aos 15 min, depois a cada 5 min de jogo (`firstReviewSeconds`, `reviewIntervalSeconds`).
+- **Plano / "não está funcionando":** nota na janela desde a última mudança = 50% parte da posse + 50% parte das finalizações (0,5 se houve < 3 chutes). Falhando = nota < 0,40 (`planFailScore`) com janela >= 8 min. Perdendo (placar) sempre dispara reação.
+- **Reação tática** (+/- `stepLevels` = 2 níveis por revisão, deslocamento total <= `maxShift` = 4 em relação ao início): perdendo → ofensiva (verticalidade, profundidade, finalizações, mobilidade, altura do bloco/linha, pressão pós-perda); plano falhando com posse < 40% → reativa (compacta, bloco mais baixo, contra-ataque); plano falhando com posse ok → mais vertical. Ganhando/plano ok → nada. Cada mudança nova reinicia a janela. Evento novo `tacticChange`.
+- **Trocas:** titulares de linha com energia < 45 (< 65 se perdendo após 60 min) saem, até 2 por parada, no máx. 3 paradas e 5 trocas; entra o reserva de maior Adequação ao setor do slot (aceita no máx. 10 pontos pior que o titular). Não troca goleiro. Reaproveita `substitute` (evento `substitution`, energia 100).
+- API: `aiManagerInit`, `aiManagerReview` (a UI/loop chama a cada passo; só age nos instantes de revisão), `aiPlanScore`, `aiTacticReaction`, `aiChooseSubstitutions`, `simulateAiVsAi(clubeA, clubeB, semente, opts)` (partida completa com as duas IAs revisando; base do treino IA × IA).
+
+### Medido (12 jogos, `createDemoClubs(2026+g)`, semente 500+g, IA da casa com/sem gerenciamento, visitante sem)
+- Sem gerenciamento: 5V 3E 4D, saldo médio +0,08. Com: 8V 1E 3D, saldo +2,33; ~1,6 mudanças táticas e ~3,2 trocas por jogo. (Boa parte do ganho vem das trocas por cansaço, que o adversário sem IA não faz; amostra pequena. Não medi o efeito isolado da tática.)
+
+### Testes (05/12)
+- `tests/engine/ai-manager.test.ts` (5 novos): parâmetros/sem ação antes da 1ª revisão; perdendo → ofensiva + evento + limite `maxShift` + pureza; ganhando não muda e plano falhando reage (janela curta não julga); trocas (limites 3 paradas/5 trocas, sem goleiro, ninguém volta); determinismo e IA × IA de 90 min.
+- Motor **126/126**; `npx tsc -p .` limpo; `node scripts/build.mjs && node tests/ui/smoke.mjs` = **SMOKE OK**.
+
+### Perguntas para o Ricardo
+1. **Critério de "plano não funciona":** serve "nota = metade posse + metade chutes, abaixo de 40%", julgada a cada 5 min? Ou prefere outro (ex.: chutes no gol, xG, passes certos)?
+2. **Gatilhos:** reagir já ao primeiro gol sofrido (hoje: na próxima revisão) e ficar mais agressiva no fim do jogo? A IA deve também **proteger o resultado** quando ganha (recuar o time)? (Hoje não faz nada ganhando.)
+3. **Trocas:** hoje só por cansaço (energia < 45). Quer trocas táticas (ex.: perdendo no fim, tirar um zagueiro/volante por atacante), o que exige mudar de função/formação do slot?
+4. **Intervalo:** a IA deve revisar/trocar no intervalo (sem contar como parada)? Hoje não.
+5. **Treino IA × IA:** o que a IA deve "aprender"? Proposta: rodar N partidas entre duas IAs variando os parâmetros de `AI_MANAGER_PARAMS` (ex.: `planFailScore`, `stepLevels`, quais instruções mexer) e guardar as combinações que dão mais pontos em cada situação (perdendo/empatando). Aprovado? (Sem dependências externas; resultado seria uma tabela fixa de parâmetros no código.)
+
+### Próximo passo
+Aplicar as respostas acima; treino IA × IA (script de busca de parâmetros sobre `simulateAiVsAi`); VISUAL pode usar `aiManagerReview` para o adversário (mensagem em COMUNICACAO.md). Nada de faltas/cartões/acréscimos (aguardam o Ricardo).
+
+---
+
 ## MOTOR — sessão 2026-12-05 — escanteios de outras origens (pedido do Ricardo; contrato só ADITIVO)
 
 ### O que foi feito (src/game-engine/; defesa 20% e bloqueio 30% mantidos)
@@ -293,6 +322,30 @@ Aplicar as respostas 1–7 quando vierem (faltas/cartões/pênaltis e acréscimo
 2. Fase 7: trajetória do chute e do goleiro (Posicionamento antes do chute, defesa/rebote, chute para fora → `shotsOnTarget` real).
 3. Adequação por posição detalhada (perfis por posição) e experiência por posição crescendo com os jogos.
 4. Fase 9: reinícios e escanteios/faltas/cartões nas estatísticas.
+
+## VISUAL — sessão 2026-12-05 (manhã) — IA adaptativa do visitante e origem dos escanteios
+
+### O que foi feito (src/ui/, tests/ui/)
+- **IA da Fase 8 em jogo** (resp. 04/12): com o adversário bloqueado (`?bloq=1` ou `adversarioBloqueado`), `engineAdapter.ts` usa `aiManagerInit/aiManagerReview` do motor após cada passo; memória reiniciada a cada reinício/aplicação. Eventos `tacticChange` (laranja) e `substitution` (verde) aparecem na lista; a escalação do visitante em somente leitura (`setupsPartida`) já reflete as trocas.
+- **Origem do escanteio**: `MatchEvent.origin` -> `PartidaView.eventos[].origem` -> rótulo "(após defesa / após bloqueio / passe desviado / interceptação / chute desviado / bola fora)" em pt e en (`origemEscanteio` em i18n.ts).
+- Testes novos: unit (origem do escanteio na view; IA só no visitante, 4 trocas na semente 11; sem IA nada acontece) e smoke (IA faz troca/mudança em jogo com `?bloq=1`; evento na lista).
+
+### Testes (05/12, ~07:46)
+- `node scripts/build.mjs && node tests/ui/smoke.mjs` -> **SMOKE OK**; `npx tsx tests/ui/unit.ts` OK; `npx tsc -p .` limpo; motor `tests/engine/*.test.ts` -> **126/126**.
+- Melhor captura: `/home/claude/futebol-manager/tests/ui/screenshots/20-ia-adaptativa.png`.
+
+### Problemas conhecidos / TODOs
+- Texto das trocas da IA não marca "(IA)" (motor só põe isso em `actions`); sem destaque visual específico de "decisão da IA" além da cor. Na semente 11 a IA fez 4 trocas e nenhuma mudança tática em 90 min (placar 0–8): calibração do MOTOR (avisado em COMUNICACAO). Uma troca entra e sai logo depois (avisado).
+- A IA só roda com o adversário bloqueado; o padrão `adversarioBloqueado` segue false (pergunta 1 abaixo).
+- Faltas/cartões "—" (`FASE9_PRONTA = false`); sem `@types/react`; só Chrome headless testado.
+
+### Perguntas para o Ricardo (pendentes, sem resposta)
+1. Ligar o adversário bloqueado + IA como padrão agora (`adversarioBloqueado = true`)? Hoje só com `?bloq=1`.
+2. Resumo de fim de jogo: só placar final + gols; quer mais algo (melhores jogadores) ou esconder?
+3. Mostrar um aviso/destaque especial quando a IA muda a tática ou faz troca (ex.: faixa temporária sobre o campo), ou basta a lista de eventos?
+
+### Próximo passo
+Aplicar respostas 1–3; ligar `FASE9_PRONTA` com faltas/cartões; painel somente leitura da tática atual da IA (instruções coletivas) com destaque do que mudou.
 
 ## VISUAL — sessão 2026-12-05 — semente do smoke após a mudança de RNG do motor
 - `tests/ui/smoke.mjs`: gol da Fase 7 passou de `?seed=40` para `?seed=30` (gol com ~43 s de jogo; a espera subiu de 20 s para 40 s reais, com o relógio em 4x; a verificação do gol no placar/lista e da trajetória continua igual). A semente 45 sugerida marca gol no passo manual, mas não na reprodução automática da UI em 40 s; por isso a 45 só ficou no teste de passo manual (Modo análise, ~linha 543), onde passa.

@@ -3,7 +3,7 @@
 // Resp. 10 do Ricardo (30/11): posse, finalizações (total/no gol), passes (certos/errados/%), desarmes,
 // interceptações, oportunidades criadas, escanteios/faltas/cartões. Números do MatchState.stats do motor
 // quando existir; senão contagem provisória pelos eventos e "—" no que o motor ainda não fornece.
-import { t } from './i18n';
+import { t, origemEscanteio } from './i18n';
 import type { JogadorView, PartidaView } from './viewModel';
 import { CHAVES_ESTATISTICAS, eventoRecente, faixaEnergia, formatarRelogio, percentualPosse } from './viewModel';
 
@@ -90,7 +90,7 @@ export function PainelPartida({ partida }: { partida: PartidaView }) {
             <li key={`${e.segundos}-${i}`} data-tipo={e.tipo}
               className={`ev-${e.tipo ?? 'outro'}${e.lado !== undefined ? ` lado-${e.lado}` : ''}${eventoRecente(e.segundos, partida.segundos) ? ' recente' : ''}`}>
               {e.lado !== undefined && <i className="cor" style={{ background: partida.clubes[e.lado].cores.camisa }} />}
-              <span className="min">{formatarRelogio(e.segundos)}</span> {e.texto}</li>
+              <span className="min">{formatarRelogio(e.segundos)}</span> {e.texto}{e.tipo === 'corner' && origemEscanteio(e.origem) && <small className="origem" data-testid="origem-escanteio"> ({origemEscanteio(e.origem)})</small>}</li>
           ))}
         </ol>
       </section>

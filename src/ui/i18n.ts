@@ -229,3 +229,10 @@ export type ChaveTexto = keyof (typeof textos)['pt'];
 let idiomaAtual: Idioma = 'pt';
 export function definirIdioma(i: Idioma): void { idiomaAtual = i; }
 export function t(chave: ChaveTexto): string { return textos[idiomaAtual][chave]; }
+
+const origensEscanteio: Record<Idioma, Record<string, string>> = {
+  pt: { save: 'após defesa', block: 'após bloqueio', passDeflect: 'passe desviado', interception: 'interceptação', wideDeflect: 'chute desviado', loose: 'bola fora' },
+  en: { save: 'after save', block: 'after block', passDeflect: 'deflected pass', interception: 'interception', wideDeflect: 'deflected shot', loose: 'ball out' },
+};
+/** rótulo da origem de um escanteio (MatchEvent.origin); '' se desconhecida */
+export function origemEscanteio(origem?: string): string { return (origem && origensEscanteio[idiomaAtual][origem]) || ''; }

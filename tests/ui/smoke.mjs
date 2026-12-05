@@ -560,6 +560,13 @@ try {
     await page.waitForSelector('canvas#campo');
     const atual = await page.evaluate(() => window.__fm.ler().jogadores.filter((j) => j.lado === 1).length);
     ok(atual === 11, `visitante com 11 em campo na escalação da IA (bloq=1)`);
+    // Fase 8: IA adaptativa do visitante — avança a partida (passo manual, ~2 horas simuladas no máx.) até a IA mexer; evento aparece na lista
+    const nIA = await page.evaluate(() => { for (let i = 0; i < 60000; i++) { window.__fm.avancar(0.1); const l = window.__fm.ler(); if (l.eventos.some((e) => e.lado === 1 && (e.tipo === 'substitution' || e.tipo === 'tacticChange'))) return l.eventos.filter((e) => e.tipo === 'substitution' || e.tipo === 'tacticChange').length; if (l.periodo === 'fim') break; } return 0; });
+    ok(nIA > 0, `IA do visitante (bloq=1) fez troca/mudança tática em jogo (${nIA} evento(s))`);
+    await page.waitForTimeout(400);
+    const naLista = await page.locator('[data-testid=eventos] li.ev-substitution, [data-testid=eventos] li.ev-tacticChange').count();
+    ok(naLista > 0, `eventos da IA aparecem na lista (${naLista})`);
+    await page.screenshot({ path: join(shots, '20-ia-adaptativa.png') });
     // atalho de teclado: Espaço inicia e pausa (fora de botões)
     await page.evaluate(() => document.activeElement && document.activeElement.blur());
     await page.keyboard.press('Space');

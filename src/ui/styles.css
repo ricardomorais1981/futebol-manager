@@ -161,3 +161,6 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 /* Fase 9 (reinícios): lateral, tiro de meta e escanteio na lista de eventos */
 .eventos li.ev-throwIn, .eventos li.ev-goalKick, .eventos li.ev-corner { color: #9ad0ff; font-style: italic; }
+.eventos li small.origem { opacity: .8; font-size: .85em; }
+.eventos li.ev-tacticChange { color: #ffb86b; font-weight: 600; }
+.eventos li.ev-substitution { color: #b8f0b8; }

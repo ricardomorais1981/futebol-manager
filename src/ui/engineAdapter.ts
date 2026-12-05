@@ -1,6 +1,7 @@
 // Converte o MatchState do motor (src/game-engine) para o PartidaView da interface.
 // Motor: origem no canto inferior esquerdo (y para cima). Tela: y para baixo → y' = 68 - y.
-import { autoTeamSetup, createDemoClubs, aiTeamSetup, withFormationWithoutBall, createMatch, setPossession, step, validateTeamSetup, defaultCollectiveInstructions, validateCollectiveInstructions, setCollectiveInstructions, giveBall, shortPass, setPlayerIndividualInstructions, setAutoPlay, substitute, looseBallChasersOf, LOOSE_BALL_CHASERS_MAX, setLooseBallChasers } from '../game-engine/index';
+import { autoTeamSetup, createDemoClubs, aiTeamSetup, withFormationWithoutBall, createMatch, setPossession, step, validateTeamSetup, defaultCollectiveInstructions, validateCollectiveInstructions, setCollectiveInstructions, giveBall, shortPass, setPlayerIndividualInstructions, setAutoPlay, substitute, looseBallChasersOf, LOOSE_BALL_CHASERS_MAX, setLooseBallChasers, aiManagerInit, aiManagerReview } from '../game-engine/index';
+import type { AiManagerMemory } from '../game-engine/index';
 import type { Club, FormationId, IndividualInstructions, MatchConfig, MatchState, TeamSetup } from '../game-engine/types';
 import { PITCH_WIDTH } from '../game-engine/types';
 import type { FontePartida, SituacaoSubstituicoes } from './fonte';
@@ -108,7 +109,7 @@ function eventosView(evs: MatchState['events']): EventoView[] {
   return evs.map((e) => {
     let v = cacheEventos.get(e);
     if (!v) {
-      v = { segundos: e.t, texto: e.text, tipo: e.type, ...(e.side ? { lado: e.side === 'home' ? 0 as const : 1 as const } : {}) };
+      v = { segundos: e.t, texto: e.text, tipo: e.type, ...(e.origin ? { origem: e.origin } : {}), ...(e.side ? { lado: e.side === 'home' ? 0 as const : 1 as const } : {}) };
       cacheEventos.set(e, v);
     }
     return v;
@@ -184,6 +185,9 @@ export function criarFonteMotor(seed = 1, duracaoTempo?: number, automatico = fa
   let estado: MatchState = createMatch(casa, fora, config);
   let anterior: MatchState = estado; // para interpolar entre passos fixos (movimento suave a 60 fps)
   let acumulado = 0;
+  // Fase 8: IA adaptativa do visitante (só com o adversário bloqueado); memória nova a cada partida
+  let memoriaIA: AiManagerMemory | null = adversarioIA ? aiManagerInit(estado, 'away') : null;
+  const novaMemoriaIA = () => { memoriaIA = adversarioIA ? aiManagerInit(estado, 'away') : null; };
   let posse: [number, number] = [0, 0]; // segundos de posse contados pela interface
   // substituições: "marcha" muda sempre que o jogo anda; trocas na mesma marcha = mesma parada
   let marcha = 0;
@@ -205,7 +209,7 @@ export function criarFonteMotor(seed = 1, duracaoTempo?: number, automatico = fa
   };
   return {
     nome: 'motor',
-    reiniciar() { estado = createMatch(casa, fora, config); anterior = estado; acumulado = 0; posse = [0, 0]; subs = [novaSub(), novaSub()]; marcha++; intervaloPendente = false; },
+    reiniciar() { estado = createMatch(casa, fora, config); novaMemoriaIA(); anterior = estado; acumulado = 0; posse = [0, 0]; subs = [novaSub(), novaSub()]; marcha++; intervaloPendente = false; },
     avancar(dt) {
       acumulado += dt;
       if (acumulado >= PASSO_SIM && !estado.finished) marcha++;
@@ -215,6 +219,7 @@ export function criarFonteMotor(seed = 1, duracaoTempo?: number, automatico = fa
         contarPosse(estado, PASSO_SIM);
         const periodoAntes = estado.period;
         estado = step(estado, PASSO_SIM);
+        if (memoriaIA) { const r = aiManagerReview(estado, 'away', fora, memoriaIA); estado = r.state; memoriaIA = r.memory; }
         acumulado -= PASSO_SIM;
         // resp. 5 (01/12): para no instante do intervalo; a interface pausa (trocas ali não contam como parada)
         if (periodoAntes === 1 && estado.period === 2) { intervaloPendente = true; acumulado = 0; break; }
@@ -231,7 +236,7 @@ export function criarFonteMotor(seed = 1, duracaoTempo?: number, automatico = fa
         const erros = validateTeamSetup(lado === 0 ? casa : fora, setup);
         if (erros.length) return erros;
         config = lado === 0 ? { ...config, homeSetup: setup } : { ...config, awaySetup: setup };
-        estado = createMatch(casa, fora, config); anterior = estado; acumulado = 0; posse = [0, 0]; subs = [novaSub(), novaSub()]; marcha++;
+        estado = createMatch(casa, fora, config); novaMemoriaIA(); anterior = estado; acumulado = 0; posse = [0, 0]; subs = [novaSub(), novaSub()]; marcha++;
         return [];
       },
     },

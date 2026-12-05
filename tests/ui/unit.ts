@@ -7,6 +7,7 @@ import { criarPartidaDemo } from '../../src/ui/demoState';
 import { aiTeamSetup, createDemoClubs, createMatch, autoTeamSetup, validateTeamSetup, withFormationWithoutBall } from '../../src/game-engine/index';
 import { escolherTitular, trocarSemPosse } from '../../src/ui/Escalacao';
 import { definirIndividual, normalizarIndividual } from '../../src/ui/InstrucoesIndividuais';
+import { origemEscanteio } from '../../src/ui/i18n';
 import { percentualPosse, faixaEnergia, eventoRecente, golRecente, opacidadeChute, DESTAQUE_CHUTE_S } from '../../src/ui/viewModel';
 
 assert.equal(formatarRelogio(0), '00:00');
@@ -238,6 +239,13 @@ assert.deepEqual(normalizarIndividual({ withBall: {}, withoutBall: { dropBack: 3
   assert.equal(v.reinicio, undefined);
   (st.ball as { restart?: unknown }).restart = { type: 'corner', side: 'away' };
   assert.deepEqual(paraView(st, c1, c2).reinicio, { tipo: 'corner', lado: 1 });
+  { // origem do escanteio (MatchEvent.origin) chega à view e ao rótulo
+    st.events.push({ t: 5, type: 'corner', side: 'home', text: 'Escanteio: casa', origin: 'save' } as (typeof st.events)[number]);
+    const ev = paraView(st, c1, c2).eventos!.at(-1)!;
+    assert.equal(ev.origem, 'save');
+    assert.equal(origemEscanteio('save'), 'após defesa');
+    assert.equal(origemEscanteio(undefined), '');
+  }
 }
 // ficha: experiência por posição só aparece quando o motor preenche positionExperience
 void (async () => {
@@ -256,6 +264,15 @@ void (async () => {
     eventos: [{ segundos: 61, texto: 'GOL! Fulano', tipo: 'goal', lado: 0 as const }, { segundos: 90, texto: 'Falta', tipo: 'foul' }] };
   const html = renderToStaticMarkup(createElement(ResumoFinal, { partida: pv }));
   assert.ok(html.includes('2 – 1') && html.includes('GOL! Fulano') && !html.includes('Falta'));
+  { // Fase 8: IA adaptativa do visitante gera eventos 'tacticChange'/'substitution' só com o adversário bloqueado
+    const run = (ia: boolean) => { const f = criarFonteMotor(11, undefined, true, ia); for (let k = 0; k < 5400 && !f.terminou(); k++) f.avancar(1); return f.ler().eventos ?? []; };
+    const comIA = run(true), semIA = run(false);
+    const ia = comIA.filter((e) => e.tipo === 'tacticChange' || e.tipo === 'substitution');
+    assert.ok(semIA.every((e) => e.tipo !== 'tacticChange' && e.tipo !== 'substitution'), 'sem IA, sem mudança tática nem troca');
+    assert.ok(ia.every((e) => e.lado === 1), 'IA só age no visitante');
+    console.log(`  IA adaptativa (semente 11, 90 min): ${ia.length} ações (${ia.map((e) => e.texto).slice(0, 3).join(' | ')})`);
+    assert.ok(ia.length > 0, 'a IA fez ao menos uma mudança/troca em 90 min');
+  }
   console.log('unit UI OK');
 })();
 

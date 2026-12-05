@@ -419,7 +419,7 @@ export interface BallState {
   chaserIds?: string[];
 }
 
-export type MatchEventType = 'kickoff' | 'possessionChange' | 'halfTime' | 'fullTime' | 'pass' | 'reception' | 'tackle' | 'interception' | 'shot' | 'goal' | 'save' | 'substitution' | 'shotOffTarget' | 'shotBlocked' | 'throwIn' | 'goalKick' | 'corner';
+export type MatchEventType = 'kickoff' | 'possessionChange' | 'halfTime' | 'fullTime' | 'pass' | 'reception' | 'tackle' | 'interception' | 'shot' | 'goal' | 'save' | 'substitution' | 'shotOffTarget' | 'shotBlocked' | 'throwIn' | 'goalKick' | 'corner' | 'tacticChange';
 
 /** Fase 9: tipo de reinício de bola parada (por ora: lateral, tiro de meta, escanteio). */
 export type RestartType = 'throwIn' | 'goalKick' | 'corner';
