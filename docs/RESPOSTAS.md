@@ -69,3 +69,6 @@ Ainda abertas (STATUS.md): xG livre × marcado, compactação na largura, posiç
 
 ## 04/12/2026 — resposta do Ricardo sobre escanteios (pergunta 3)
 3. **Escanteio:** testar com defesa do goleiro que vira escanteio = 20% e corte/bloqueio de defensor que vira escanteio = 30% (estimativa derivada, sem fonte direta; meta ~10 escanteios por jogo no total). DEFINIDO como PROVISÓRIO (calibrar os dois juntos; no MOTOR).
+
+## 05/12/2026 — resposta do Ricardo sobre escanteios de outras origens
+Manter como está (probabilidades 0,20 nas novas origens; ~8,7 escanteios/jogo, chutes ~27, gols ~3,5). Não baixar para 0,15 e não implementar cruzamentos/cobrança específica por enquanto. DEFINIDO (PROVISÓRIO).
