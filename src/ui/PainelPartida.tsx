@@ -90,7 +90,7 @@ export function PainelPartida({ partida }: { partida: PartidaView }) {
             <li key={`${e.segundos}-${i}`} data-tipo={e.tipo}
               className={`ev-${e.tipo ?? 'outro'}${e.lado !== undefined ? ` lado-${e.lado}` : ''}${eventoRecente(e.segundos, partida.segundos) ? ' recente' : ''}`}>
               {e.lado !== undefined && <i className="cor" style={{ background: partida.clubes[e.lado].cores.camisa }} />}
-              <span className="min">{formatarRelogio(e.segundos)}</span> {e.texto}{e.tipo === 'corner' && origemEscanteio(e.origem) && <small className="origem" data-testid="origem-escanteio"> ({origemEscanteio(e.origem)})</small>}</li>
+              <span className="min">{formatarRelogio(e.segundos)}</span> {e.texto}{e.ia && <b className="marca-ia" data-testid="marca-ia" title={t('iaMarcaDica')}> {t('iaMarca')}</b>}{e.tipo === 'corner' && origemEscanteio(e.origem) && <small className="origem" data-testid="origem-escanteio"> ({origemEscanteio(e.origem)})</small>}</li>
           ))}
         </ol>
       </section>

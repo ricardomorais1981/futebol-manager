@@ -119,3 +119,37 @@ test('Fase 8 (IA em jogo): determinística e IA × IA de 90 min roda; ações de
   }
   assert.ok(r1.state.substitutions!.home <= 5 && r1.state.substitutions!.away <= 5);
 });
+
+test('Fase 8 (IA em jogo, 06/12): quem acabou de entrar não sai de novo antes de minOnPitchSeconds', () => {
+  const { h, s } = setupMatch();
+  let st = step(s, 1000);
+  st = { ...st, players: st.players.map((p) => (p.side === 'home' ? { ...p, energy: 20 } : p)) };
+  const todos = aiChooseSubstitutions(st, 'home', h, false, 10);
+  assert.ok(todos.length >= 2);
+  const recem: Record<string, number> = {};
+  for (const p of st.players) recem[p.playerId] = st.timeSeconds - 60; // todos "entraram" há 1 min
+  assert.equal(aiChooseSubstitutions(st, 'home', h, false, 10, recem).length, 0);
+  const antigo: Record<string, number> = {};
+  for (const p of st.players) antigo[p.playerId] = st.timeSeconds - AI_MANAGER_PARAMS.minOnPitchSeconds;
+  assert.equal(aiChooseSubstitutions(st, 'home', h, false, 10, antigo).length, todos.length);
+  // pela revisão: o instante da entrada fica na memória
+  const r = aiManagerReview(st, 'home', h, { ...aiManagerInit(st, 'home'), nextReviewT: 0 });
+  assert.ok(r.actions.some((a) => a.kind === 'substitution'));
+  assert.equal(Object.keys(r.memory.enteredAt ?? {}).length, r.actions.filter((a) => a.kind === 'substitution').length);
+});
+
+test('Fase 8 (IA em jogo, 06/12): tempos de revisão acompanham a duração da partida (tempos curtos)', () => {
+  const [h, a] = createDemoClubs(2026);
+  const curto = createMatch(h, a, { seed: 3, autoPlay: true, halfLengthSeconds: 450, homeSetup: aiTeamSetup(h), awaySetup: aiTeamSetup(a) });
+  const m = aiManagerInit(curto, 'away');
+  // 1ª revisão = 15 min de 90 = 1/6 do jogo (150 s numa partida de 2 x 450 s)
+  assert.equal(m.nextReviewT, AI_MANAGER_PARAMS.firstReviewSeconds * (900 / 5400));
+  const normal = createMatch(h, a, { seed: 3, autoPlay: true, homeSetup: aiTeamSetup(h), awaySetup: aiTeamSetup(a) });
+  assert.equal(aiManagerInit(normal, 'away').nextReviewT, AI_MANAGER_PARAMS.firstReviewSeconds);
+  // perdendo no tempo curto: reage na 1ª revisão, sem esperar 15 min absolutos
+  const antes = step(curto, 151);
+  assert.ok(antes.timeSeconds >= m.nextReviewT, `t=${antes.timeSeconds} rev=${m.nextReviewT}`);
+  const perdendo = { ...antes, score: { home: 3, away: 0 } };
+  const r = aiManagerReview(perdendo, 'away', a, m);
+  assert.ok(r.actions.some((x) => x.kind === 'tactic'));
+});

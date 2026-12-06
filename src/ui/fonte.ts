@@ -28,6 +28,8 @@ export interface FontePartida {
   /** instruções coletivas (Fase 4) — alteração durante a partida. Só existe com o motor. */
   taticas?: {
     ler(lado: 0 | 1): CollectiveInstructions;
+    /** instruções do início da partida (a IA muda só o estado, não isto): serve para destacar o que mudou */
+    inicial?(lado: 0 | 1): CollectiveInstructions;
     /** valida e aplica no estado atual (setCollectiveInstructions); devolve os erros */
     aplicar(lado: 0 | 1, ins: CollectiveInstructions): string[];
     /** "Bola livre" (resp. 5): quantos jogadores de linha buscam a bola livre (TeamSetup.looseBallChasers, 1–10) */

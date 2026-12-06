@@ -16,9 +16,11 @@ type Tat = NonNullable<FontePartida['taticas']>;
 const GRUPOS_COM: [ChaveTexto, number, number][] = [['ataque', 0, 9], ['meioCampo', 9, 18], ['defesa', 18, 27]];
 const GRUPOS_SEM: [ChaveTexto, number, number][] = [['ataque', 0, 4], ['meioCampo', 4, 8], ['defesa', 8, 12]];
 
-function Coluna({ titulo, chaves, grupos, valores, mudar, prefixo }: {
+function Coluna({ titulo, chaves, grupos, valores, mudar, prefixo, inicial }: {
   titulo: string; chaves: readonly string[]; grupos: [ChaveTexto, number, number][];
   valores: Record<string, number>; mudar: (k: string, v: number) => void; prefixo: string;
+  /** valores do início da partida: o que for diferente é destacado (painel da IA) */
+  inicial?: Record<string, number>;
 }) {
   return (
     <section>
@@ -27,12 +29,12 @@ function Coluna({ titulo, chaves, grupos, valores, mudar, prefixo }: {
         <div key={g} className="tat-grupo">
           <h4>{t(g)}</h4>
           {chaves.slice(a, b).map((k) => (
-            <label key={k} className="tat-linha">
+            <label key={k} className={`tat-linha${inicial && inicial[k] !== valores[k] ? ' mudou' : ''}`} data-mudou={inicial && inicial[k] !== valores[k] ? '1' : undefined}>
               <span className="rot">{(INSTRUCTION_LABELS_PT as Record<string, string>)[k] ?? k}
                 {k === 'pressDirection' && <small className="dica-escala">{t('escalaDirecao')}</small>}</span>
               <input type="range" min={0} max={10} step={1} value={valores[k]} data-testid={`${prefixo}-${k}`}
                 onChange={(e: { target: { value: string } }) => mudar(k, Number(e.target.value))} />
-              <span className="val">{valores[k]}</span>
+              <span className="val">{valores[k]}{inicial && inicial[k] !== valores[k] && <small className="era" data-testid={`${prefixo}-${k}-era`}> ({inicial[k]})</small>}</span>
             </label>
           ))}
         </div>
@@ -52,6 +54,11 @@ export function Tatica({ tat, nomes, aoAplicar, esc, ind, aoAlterarEmJogo, bloqu
   const [bolaLivre, setBolaLivre] = useState<[number, number]>(() => [tat.bolaLivre?.ler(0) ?? 1, tat.bolaLivre?.ler(1) ?? 1]);
   const ins = rascunhos[lado];
   const soLeitura = bloqueado?.(lado) ?? false;
+  // painel da IA: no lado bloqueado compara a tática atual com a do início da partida
+  const inicial = soLeitura ? tat.inicial?.(lado) : undefined;
+  const nMudou = inicial
+    ? (['withBall', 'withoutBall'] as const).reduce((n, g) => n + Object.keys(ins[g]).filter((k) => (ins[g] as Record<string, number>)[k] !== (inicial[g] as Record<string, number>)[k]).length, 0)
+    : 0;
   const mudar = (grupo: 'withBall' | 'withoutBall') => (k: string, v: number) => {
     const r: [CollectiveInstructions, CollectiveInstructions] = [...rascunhos] as [CollectiveInstructions, CollectiveInstructions];
     r[lado] = { ...ins, [grupo]: { ...ins[grupo], [k]: v } } as CollectiveInstructions;
@@ -74,6 +81,11 @@ export function Tatica({ tat, nomes, aoAplicar, esc, ind, aoAlterarEmJogo, bloqu
         <button className="aplicar" data-testid="tat-aplicar" onClick={aplicar} disabled={soLeitura}>{t('aplicarTatica')}</button>
         {msg && <span className={msg.ok ? 'ok' : 'erro'} data-testid={msg.ok ? 'tat-ok' : 'tat-erros'}>{msg.texto}</span>}
       </div>
+      {inicial && (
+        <p className={`ia-resumo${nMudou ? ' mudou' : ''}`} data-testid="ia-resumo" role="status">
+          <b>{t('iaTaticaAtual')}.</b> {nMudou ? t('iaMudou').replace('{n}', String(nMudou)) : t('iaSemMudancas')}
+        </p>
+      )}
       <fieldset className="tat-bloco" disabled={soLeitura}>
       {tat.bolaLivre && (
         <label className="tat-linha bola-livre">
@@ -84,8 +96,8 @@ export function Tatica({ tat, nomes, aoAplicar, esc, ind, aoAlterarEmJogo, bloqu
         </label>
       )}
       <div className="tat-colunas">
-        <Coluna titulo={t('comPosse')} chaves={WITH_BALL_INSTRUCTION_KEYS} grupos={GRUPOS_COM} valores={ins.withBall} mudar={mudar('withBall')} prefixo="tat-com" />
-        <Coluna titulo={t('semPosse')} chaves={WITHOUT_BALL_INSTRUCTION_KEYS} grupos={GRUPOS_SEM} valores={ins.withoutBall} mudar={mudar('withoutBall')} prefixo="tat-sem" />
+        <Coluna titulo={t('comPosse')} chaves={WITH_BALL_INSTRUCTION_KEYS} grupos={GRUPOS_COM} valores={ins.withBall} mudar={mudar('withBall')} prefixo="tat-com" inicial={inicial?.withBall} />
+        <Coluna titulo={t('semPosse')} chaves={WITHOUT_BALL_INSTRUCTION_KEYS} grupos={GRUPOS_SEM} valores={ins.withoutBall} mudar={mudar('withoutBall')} prefixo="tat-sem" inicial={inicial?.withoutBall} />
       </div>
       <p className="nota">{t('notaTatica')}</p>
       {esc && <div key={lado}><InstrucoesIndividuais esc={esc} ind={ind} lado={lado} aoAplicar={aoAplicar} aoAlterarEmJogo={aoAlterarEmJogo} /></div>}

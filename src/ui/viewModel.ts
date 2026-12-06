@@ -23,7 +23,7 @@ export interface PartidaView {
   posse?: 0 | 1 | null;
   periodo?: 'primeiro' | 'intervalo' | 'segundo' | 'fim';
   /** eventos do motor (texto já em português), do mais antigo ao mais recente */
-  eventos?: { segundos: number; texto: string; tipo?: string; lado?: 0 | 1; origem?: string }[];
+  eventos?: { segundos: number; texto: string; tipo?: string; lado?: 0 | 1; origem?: string; /** decisão da IA do adversário (troca ou mudança tática) */ ia?: boolean }[];
   /** segundos de jogo com a posse de cada lado (contados pela interface; TODO: vir do motor na Fase 9, item 142) */
   posseSegundos?: [number, number];
   /** id do jogador com a bola dominada (Fase 6), se houver */

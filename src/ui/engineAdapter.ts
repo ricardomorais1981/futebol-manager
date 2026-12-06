@@ -105,18 +105,23 @@ type EventoView = NonNullable<PartidaView['eventos']>[number];
 // Cache: a lista de eventos cresce a partida toda (milhares com autoPlay) e paraView roda a cada quadro.
 // Os objetos de evento do motor são imutáveis, então cada um é convertido uma vez só.
 const cacheEventos = new WeakMap<MatchState['events'][number], EventoView>();
-function eventosView(evs: MatchState['events']): EventoView[] {
+const cacheEventosIA = new WeakMap<MatchState['events'][number], EventoView>();
+/** decisões da IA da Fase 8: trocas e mudanças táticas do visitante quando ele é controlado pela IA */
+const TIPOS_IA = ['substitution', 'tacticChange'];
+function eventosView(evs: MatchState['events'], marcarIA = false): EventoView[] {
+  const cache = marcarIA ? cacheEventosIA : cacheEventos;
   return evs.map((e) => {
-    let v = cacheEventos.get(e);
+    let v = cache.get(e);
     if (!v) {
-      v = { segundos: e.t, texto: e.text, tipo: e.type, ...(e.origin ? { origem: e.origin } : {}), ...(e.side ? { lado: e.side === 'home' ? 0 as const : 1 as const } : {}) };
-      cacheEventos.set(e, v);
+      v = { segundos: e.t, texto: e.text, tipo: e.type, ...(e.origin ? { origem: e.origin } : {}), ...(e.side ? { lado: e.side === 'home' ? 0 as const : 1 as const } : {}),
+        ...(marcarIA && e.side === 'away' && TIPOS_IA.includes(e.type) ? { ia: true as const } : {}) };
+      cache.set(e, v);
     }
     return v;
   });
 }
 
-export function paraView(s: MatchState, casa: Club, fora: Club, posseSegundos?: [number, number]): PartidaView {
+export function paraView(s: MatchState, casa: Club, fora: Club, posseSegundos?: [number, number], marcarIA = false): PartidaView {
   return {
     jogadores: s.players.map((p) => ({
       id: p.playerId,
@@ -152,7 +157,7 @@ export function paraView(s: MatchState, casa: Club, fora: Club, posseSegundos?: 
       resultado: s.lastShot.outcome,
     } } : {}),
     automatico: s.autoPlay ?? false,
-    eventos: eventosView(s.events),
+    eventos: eventosView(s.events, marcarIA),
     estatisticas: estatisticasView(s),
     // posse: do motor (stats.possessionSeconds) quando existir; senão a contada pela interface
     ...(s.stats ? { posseSegundos: [s.stats.home.possessionSeconds, s.stats.away.possessionSeconds] as [number, number] } : posseSegundos ? { posseSegundos } : {}),
@@ -225,7 +230,7 @@ export function criarFonteMotor(seed = 1, duracaoTempo?: number, automatico = fa
         if (periodoAntes === 1 && estado.period === 2) { intervaloPendente = true; acumulado = 0; break; }
       }
     },
-    ler: () => interpolar(paraView(anterior, casa, fora), paraView(estado, casa, fora, posse), acumulado / PASSO_SIM),
+    ler: () => interpolar(paraView(anterior, casa, fora), paraView(estado, casa, fora, posse, !!memoriaIA), acumulado / PASSO_SIM),
     terminou: () => estado.finished,
     consumirIntervalo() { const v = intervaloPendente; intervaloPendente = false; return v; },
     escalacao: {
@@ -242,6 +247,8 @@ export function criarFonteMotor(seed = 1, duracaoTempo?: number, automatico = fa
     },
     taticas: {
       ler: (lado) => structuredClone((lado === 0 ? estado.homeSetup : estado.awaySetup).instructions ?? defaultCollectiveInstructions()),
+      // tática do início da partida (para destacar o que a IA mudou); o config não é alterado pela IA
+      inicial: (lado) => structuredClone((lado === 0 ? config.homeSetup : config.awaySetup)?.instructions ?? defaultCollectiveInstructions()),
       aplicar(lado, ins) {
         const erros = validateCollectiveInstructions(ins);
         if (erros.length) return erros;

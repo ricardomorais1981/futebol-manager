@@ -270,6 +270,15 @@ void (async () => {
     const ia = comIA.filter((e) => e.tipo === 'tacticChange' || e.tipo === 'substitution');
     assert.ok(semIA.every((e) => e.tipo !== 'tacticChange' && e.tipo !== 'substitution'), 'sem IA, sem mudança tática nem troca');
     assert.ok(ia.every((e) => e.lado === 1), 'IA só age no visitante');
+    assert.ok(ia.every((e) => e.ia === true), 'eventos da IA vêm marcados (ia) com o adversário bloqueado');
+    assert.ok(semIA.every((e) => !e.ia), 'sem IA, nenhum evento marcado');
+    { // painel da tática da IA: `inicial` é a do começo; ler() reflete as mudanças em jogo
+      const f = criarFonteMotor(11, undefined, true, true);
+      assert.deepEqual(f.taticas!.inicial!(1), f.taticas!.ler(1), 'no início, tática atual = inicial');
+      const ini = f.taticas!.inicial!(1);
+      for (let k = 0; k < 5400 && !f.terminou(); k++) f.avancar(1);
+      assert.deepEqual(f.taticas!.inicial!(1), ini, 'inicial não muda durante a partida');
+    }
     console.log(`  IA adaptativa (semente 11, 90 min): ${ia.length} ações (${ia.map((e) => e.texto).slice(0, 3).join(' | ')})`);
     assert.ok(ia.length > 0, 'a IA fez ao menos uma mudança/troca em 90 min');
   }

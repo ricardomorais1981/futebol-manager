@@ -566,7 +566,38 @@ try {
     await page.waitForTimeout(400);
     const naLista = await page.locator('[data-testid=eventos] li.ev-substitution, [data-testid=eventos] li.ev-tacticChange').count();
     ok(naLista > 0, `eventos da IA aparecem na lista (${naLista})`);
+    const marcasIA = await page.locator('[data-testid=eventos] [data-testid=marca-ia]').count();
+    ok(marcasIA > 0, `marcador "IA" nos eventos da IA (${marcasIA})`);
     await page.screenshot({ path: join(shots, '20-ia-adaptativa.png') });
+    // painel da tática da IA (visitante somente leitura) com resumo e destaque do que mudou
+    await page.click('[data-testid=aba-tatica]');
+    await page.click('[data-testid=tat-lado-1]');
+    const resumoIA = await page.textContent('[data-testid=ia-resumo]');
+    const nDest = await page.locator('.tat-linha.mudou').count();
+    ok(!!resumoIA && (nDest > 0) === /mudou \d+/.test(resumoIA), `painel da tática da IA: resumo coerente com o destaque (${nDest} linha(s) destacadas)`);
+    await page.click('[data-testid=tat-lado-0]');
+    ok((await page.locator('[data-testid=ia-resumo]').count()) === 0, 'painel da IA só no lado bloqueado');
+    // semente 1: a IA muda a tática em jogo -> linhas destacadas com o valor inicial
+    await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?bloq=1&seed=1');
+    await page.waitForSelector('canvas#campo');
+    const mudouTat = await page.evaluate(() => { for (let i = 0; i < 60000; i++) { window.__fm.avancar(0.1); const l = window.__fm.ler(); if (l.eventos.some((e) => e.tipo === 'tacticChange')) return true; if (l.periodo === 'fim') break; } return false; });
+    ok(mudouTat, 'semente 1 (bloq=1): IA mudou a tática em jogo');
+    await page.click('[data-testid=aba-tatica]');
+    await page.click('[data-testid=tat-lado-1]');
+    const nDest2 = await page.locator('.tat-linha.mudou').count();
+    const resumo2 = await page.textContent('[data-testid=ia-resumo]');
+    ok(nDest2 > 0 && /mudou \d+/.test(resumo2) && (await page.locator('.tat-linha.mudou .era').count()) === nDest2, `painel da IA destaca ${nDest2} instrução(ões) mudadas, com o valor inicial`);
+    await page.screenshot({ path: join(shots, '21-ia-tatica.png') });
+    // celular (390 px): sem rolagem horizontal em nenhuma aba
+    const vp = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 800 });
+    for (const aba of ['aba-tatica', 'aba-escalacao', 'aba-partida']) {
+      await page.click(`[data-testid=${aba}]`);
+      const larg = await page.evaluate(() => document.documentElement.scrollWidth);
+      ok(larg <= 390, `390 px: sem rolagem horizontal na aba ${aba} (largura ${larg})`);
+    }
+    await page.setViewportSize(vp);
+    await page.click('[data-testid=aba-partida]');
     // atalho de teclado: Espaço inicia e pausa (fora de botões)
     await page.evaluate(() => document.activeElement && document.activeElement.blur());
     await page.keyboard.press('Space');

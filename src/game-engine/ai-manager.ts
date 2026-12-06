@@ -44,14 +44,21 @@ export const AI_MANAGER_PARAMS = {
   /** níveis mudados por reação tática */
   stepLevels: 2,
   /** deslocamento máximo acumulado (em níveis) de cada instrução em relação ao início */
-  maxShift: 4,
+  maxShift: 2,
   maxStops: 3,
   maxSubs: 5,
   maxSubsPerStop: 2,
   tiredEnergy: 45,
   tiredEnergyUrgent: 65,
   subSuitabilityTolerance: 10,
+  /** quem entrou numa troca só pode sair (pela IA) depois de tanto tempo em campo (evita "entra e sai logo") */
+  minOnPitchSeconds: 20 * 60,
 } as const;
+
+/** Fator de escala dos tempos da IA para partidas com tempos diferentes de 45 min (padrão = 1). */
+function timeScale(state: MatchState): number {
+  return (state.halfLengthSeconds * 2) / 5400;
+}
 
 export type AiManagerReason = 'losing' | 'planFailingLowPossession' | 'planFailingFewShots';
 
@@ -72,6 +79,8 @@ export interface AiManagerMemory {
   initial: CollectiveInstructions;
   stops: number;
   subs: number;
+  /** instante em que cada reserva entrou por troca da IA (opcional; memórias antigas não têm) */
+  enteredAt?: Record<string, number>;
   log: AiManagerAction[];
 }
 
@@ -81,7 +90,7 @@ export function aiManagerInit(state: MatchState, side: Side): AiManagerMemory {
   const setup = side === 'home' ? state.homeSetup : state.awaySetup;
   const opp = side === 'home' ? 'away' : 'home';
   return {
-    nextReviewT: AI_MANAGER_PARAMS.firstReviewSeconds,
+    nextReviewT: AI_MANAGER_PARAMS.firstReviewSeconds * timeScale(state),
     lastChangeT: 0,
     base: { own: snap(state.stats?.[side]), opp: snap(state.stats?.[opp]) },
     initial: structuredClone(setup.instructions ?? defaultCollectiveInstructions()),
@@ -111,8 +120,10 @@ type Delta = { withBall?: Partial<Record<keyof CollectiveInstructions['withBall'
 
 /** Postura ofensiva (perdendo): em níveis, multiplicados por `stepLevels`/2. */
 const DELTA_ATTACK: Delta = {
-  withBall: { attackVerticality: 1, attackDepth: 1, shotFrequency: 1, attackMobility: 0.5 },
-  withoutBall: { blockHeight: 1, defensiveLineHeight: 0.5, counterPress: 1 },
+  // Calibração (06/12): shotFrequency e mobilidade FORA — a Frequência de finalizações (10%/ponto no limite
+  // de decisão) dobrava os chutes e, com as duas IAs reagindo, a partida passava de 15 gols. Ver STATUS.md.
+  withBall: { attackVerticality: 1, attackDepth: 1 },
+  withoutBall: { blockHeight: 1, counterPress: 1 },
 };
 /** Postura reativa (posse baixa e plano falhando). */
 const DELTA_REACTIVE: Delta = {
@@ -146,12 +157,12 @@ export function aiTacticReaction(state: MatchState, side: Side, mem: AiManagerMe
   const diff = state.score[side] - state.score[side === 'home' ? 'away' : 'home'];
   if (diff < 0) return 'losing';
   const plan = aiPlanScore(state, side, mem);
-  if (plan.windowSeconds < AI_MANAGER_PARAMS.minWindowSeconds || plan.score >= AI_MANAGER_PARAMS.planFailScore) return null;
+  if (plan.windowSeconds < AI_MANAGER_PARAMS.minWindowSeconds * timeScale(state) || plan.score >= AI_MANAGER_PARAMS.planFailScore) return null;
   return plan.possessionShare < AI_MANAGER_PARAMS.lowPossessionShare ? 'planFailingLowPossession' : 'planFailingFewShots';
 }
 
 /** Escolhe trocas: titulares cansados → melhor reserva do setor. Devolve pares [sai, entra]. */
-export function aiChooseSubstitutions(state: MatchState, side: Side, club: Club, urgent: boolean, maxCount: number): Array<[string, Player]> {
+export function aiChooseSubstitutions(state: MatchState, side: Side, club: Club, urgent: boolean, maxCount: number, enteredAt: Record<string, number> = {}): Array<[string, Player]> {
   const P = AI_MANAGER_PARAMS;
   const setup = side === 'home' ? state.homeSetup : state.awaySetup;
   const slots = FORMATIONS[setup.formationWithBall].slots;
@@ -163,6 +174,8 @@ export function aiChooseSubstitutions(state: MatchState, side: Side, club: Club,
     .filter((ps) => ps.side === side && ps.energy < limit)
     .map((ps) => ({ ps, idx: setup.slotsWithBall.indexOf(ps.playerId) }))
     .filter((x) => x.idx >= 0 && slots[x.idx]!.role !== 'GK')
+    // quem acabou de entrar não sai de novo logo depois
+    .filter((x) => enteredAt[x.ps.playerId] === undefined || state.timeSeconds - enteredAt[x.ps.playerId]! >= P.minOnPitchSeconds * timeScale(state))
     .sort((a, b) => a.ps.energy - b.ps.energy || (a.ps.playerId < b.ps.playerId ? -1 : 1));
   const result: Array<[string, Player]> = [];
   for (const { ps, idx } of tired) {
@@ -194,7 +207,10 @@ export function aiManagerReview(state: MatchState, side: Side, club: Club, memor
   const P = AI_MANAGER_PARAMS;
   if (state.finished || state.timeSeconds < memory.nextReviewT) return { state, memory, actions: [] };
   const mem: AiManagerMemory = structuredClone(memory);
-  mem.nextReviewT = (Math.floor((state.timeSeconds - P.firstReviewSeconds) / P.reviewIntervalSeconds) + 1) * P.reviewIntervalSeconds + P.firstReviewSeconds;
+  const sc = timeScale(state);
+  const first = P.firstReviewSeconds * sc;
+  const interval = P.reviewIntervalSeconds * sc;
+  mem.nextReviewT = (Math.floor((state.timeSeconds - first) / interval) + 1) * interval + first;
   let s = state;
   const actions: AiManagerAction[] = [];
   const t = state.timeSeconds;
@@ -220,12 +236,13 @@ export function aiManagerReview(state: MatchState, side: Side, club: Club, memor
 
   const subsMade = s.substitutions?.[side] ?? 0;
   if (mem.stops < P.maxStops && subsMade < P.maxSubs) {
-    const urgent = diff < 0 && t >= P.lateSeconds;
-    const pairs = aiChooseSubstitutions(s, side, club, urgent, Math.min(P.maxSubsPerStop, P.maxSubs - subsMade));
+    const urgent = diff < 0 && t >= P.lateSeconds * sc;
+    const pairs = aiChooseSubstitutions(s, side, club, urgent, Math.min(P.maxSubsPerStop, P.maxSubs - subsMade), mem.enteredAt);
     if (pairs.length) {
       for (const [outId, inP] of pairs) {
         const text = `Substituição da IA (${side === 'home' ? 'casa' : 'visitante'}): ${s.roster[outId]?.name ?? outId} → ${inP.name} (cansaço)`;
         s = substitute(s, side, outId, inP);
+        mem.enteredAt = { ...(mem.enteredAt ?? {}), [inP.id]: t };
         actions.push({ t, kind: 'substitution', reason: 'tired', text });
       }
       mem.stops += 1;

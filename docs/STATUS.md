@@ -1,3 +1,24 @@
+## MOTOR — sessão 2026-12-06 (manhã) — calibração da IA em jogo e bugs apontados pelo VISUAL (contrato só ADITIVO)
+
+### O que foi feito (src/game-engine/ai-manager.ts)
+- **Calibração (achado importante):** com as duas IAs reagindo, a média passava de **15–25 gols e ~100–118 chutes por jogo** (medido: 6–10 jogos, `createDemoClubs(2026+g)`, IA × IA, dt 5). Sem gerenciamento: ~4,8 gols/42 chutes. O maior culpado era a instrução "Frequência de finalizações" (+2 níveis = ~+20 chutes/jogo do time) junto com verticalidade/profundidade. Mudei a postura ofensiva para só verticalidade, profundidade, altura do bloco e pressão pós-perda (+1 nível cada por revisão, 1 passo), e `maxShift` 4 → 2. Resultado só-tática: 7,3 gols/54 chutes (antes 16,8/93). **Ainda acima do alvo (~2,5–3 gols)**: o piso sem gerenciamento já é ~4,8 gols com `aiTeamSetup` (6 jogos; amostra pequena) — ver pergunta 6.
+- **Trocas:** as trocas por cansaço sozinhas também aumentam os gols (reservas com energia 100 contra titulares cansados: 8,2 gols vs 4,8). Isso vem do desgaste de energia do motor (jogadores chegam a ~0 aos 90 min), não da IA — ver pergunta 7.
+- **"Entra e sai logo" (VISUAL, semente 11):** não era erro de estado: o reserva entra com energia 100 e cai abaixo de 45 em ~30–35 min. Mesmo assim, novo `minOnPitchSeconds` (20 min, PROVISÓRIO) e `AiManagerMemory.enteredAt` (opcional) impedem a IA de tirar quem acabou de entrar; `aiChooseSubstitutions` ganhou 6º parâmetro opcional `enteredAt`.
+- **"IA sem mudança tática na semente 11":** o motor puro (90 min) muda a tática nas sementes 2 e 3 (perdendo) e na 11 o visitante GANHA 5×2 (sem motivo para mudar). Causa provável do relato: tempos absolutos da IA (1ª revisão aos 15 min) em partidas curtas. Agora os tempos (revisões, janela mínima, "fim de jogo") **escalam com `halfLengthSeconds`** (padrão 45 min = fator 1, nada muda). Pedi ao VISUAL que reteste (COMUNICACAO 07:55).
+
+### Testes (06/12)
+- `tests/engine/ai-manager.test.ts`: +2 novos (guarda `minOnPitchSeconds`/`enteredAt`; escala de tempos em partida curta e reação perdendo). Motor **128/128**; `npx tsc -p .` limpo; `node scripts/build.mjs && node tests/ui/smoke.mjs` = **SMOKE OK** (07:57).
+
+### Perguntas para o Ricardo (acumuladas; nenhuma resposta nova hoje)
+1–5. As de 05/12 (critério de "plano não funciona", gatilhos, trocas táticas, intervalo, treino IA × IA) continuam abertas.
+6. **Meta de gols com as escalações da IA:** com `aiTeamSetup` (melhor formação do elenco) saem ~4,8 gols/42 chutes por jogo, acima do alvo de ~2,5–3 gols/~25 chutes (calibrado com as escalações padrão). Recalibrar o xG para esse caso, ou aceitar? (Faltas/cartões/acréscimos/pênaltis seguem aguardando o Ricardo: nada implementado.)
+7. **Desgaste de energia:** hoje titulares chegam a energia ~0 aos 90 min e reservas caem de 100 para < 45 em ~35 min. É esse o ritmo desejado, ou devo suavizar o gasto (afeta trocas e gols)?
+
+### Próximo passo
+Aplicar as respostas (principalmente 6 e 7); treino IA × IA (busca de parâmetros sobre `simulateAiVsAi`) só após o Ricardo aprovar a pergunta 5.
+
+---
+
 ## MOTOR — sessão 2026-12-05 (manhã) — IA durante a partida (Fase 8; resp. do Ricardo 04/12)
 
 ### O que foi feito (contrato só ADITIVO)
@@ -322,6 +343,32 @@ Aplicar as respostas 1–7 quando vierem (faltas/cartões/pênaltis e acréscimo
 2. Fase 7: trajetória do chute e do goleiro (Posicionamento antes do chute, defesa/rebote, chute para fora → `shotsOnTarget` real).
 3. Adequação por posição detalhada (perfis por posição) e experiência por posição crescendo com os jogos.
 4. Fase 9: reinícios e escanteios/faltas/cartões nas estatísticas.
+
+## VISUAL — sessão 2026-12-06 (manhã) — painel da tática da IA e selo "IA"
+
+### O que foi feito (src/ui/, tests/ui/)
+- Sem respostas novas do Ricardo em RESPOSTAS.md (última 05/12) e sem mudança de contrato do MOTOR; segui o "próximo passo" anterior.
+- **Selo "IA"** nos eventos de troca/mudança tática do visitante quando ele é controlado pela IA (`PartidaView.eventos[].ia`, só na view; sem IA nada é marcado).
+- **Painel da tática atual da IA** (aba Tática, lado do adversário bloqueado, somente leitura): resumo "A IA mudou N instrução(ões) desde o início" (ou "ainda não mudou") e destaque (fundo laranja + valor inicial entre parênteses) nas instruções diferentes do início. Para isso `FontePartida.taticas.inicial?(lado)` devolve a tática do início da partida (o config, que a IA não altera). Textos em pt/en.
+- **Celular (390 px)**: o placar estourava a largura (rolagem horizontal de 47 px); agora em duas linhas em telas <= 520 px, e a coluna do valor das instruções cresce para caber "6 (5)". Smoke confere `scrollWidth <= 390` nas 3 abas.
+- Testes novos: unit (eventos da IA com `ia`; sem IA nada marcado; `inicial` constante durante a partida) e smoke (selo na lista; painel coerente; na semente 1 a IA muda a tática e o painel destaca as linhas com o valor inicial).
+
+### Testes (06/12, ~07:49)
+- `node scripts/build.mjs && node tests/ui/smoke.mjs` -> **SMOKE OK**, sem erros de console; `npx tsx tests/ui/unit.ts` OK; `npx tsc -p .` limpo; motor `node --import tsx --test tests/engine/*.test.ts` -> **126/126**.
+- Melhor captura: `/home/claude/futebol-manager/tests/ui/screenshots/21-ia-tatica.png` (painel da IA com 7 instruções destacadas); também `20-ia-adaptativa.png`.
+
+### Problemas conhecidos / TODOs
+- A IA raramente muda a tática (só 2 de 12 sementes testadas em 90 min); é calibração do MOTOR (informado em COMUNICACAO).
+- Faltas/cartões "—" (`FASE9_PRONTA = false`); `adversarioBloqueado` segue false por padrão; sem `@types/react`; só Chrome headless testado.
+- Painel da IA mostra só instruções coletivas (as individuais da IA, se existirem, não são destacadas).
+
+### Perguntas para o Ricardo (pendentes, sem resposta)
+1. Ligar o adversário bloqueado + IA como padrão (`adversarioBloqueado = true`)? Hoje só com `?bloq=1`.
+2. Resumo de fim de jogo: só placar final + gols; quer mais algo (melhores jogadores) ou esconder?
+3. Aviso/faixa temporária sobre o campo quando a IA mudar a tática ou fizer troca, ou bastam a lista (com o selo "IA") e o painel da Tática?
+
+### Próximo passo
+Aplicar respostas 1–3; ligar `FASE9_PRONTA` quando houver faltas/cartões; revisão geral de acessibilidade (contraste, teclado); campo (canvas) e demais abas em telas pequenas além da largura (só verificada a ausência de rolagem horizontal).
 
 ## VISUAL — sessão 2026-12-05 (manhã) — IA adaptativa do visitante e origem dos escanteios
 
