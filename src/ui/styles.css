@@ -42,7 +42,7 @@ html, body { margin: 0; height: 100%; background: #14181d; color: #e8ecef; font-
 .estat th { font-weight: 400; color: #9aa7b2; padding: 4px 0; }
 .eventos { list-style: none; margin: 0; padding: 0; font-size: 12.5px; display: flex; flex-direction: column; gap: 3px; }
 .eventos .min { color: #9aa7b2; font-variant-numeric: tabular-nums; margin-right: 4px; }
-.eventos .vazio { color: #6c7883; }
+.eventos .vazio { color: #8a97a3; }
 @media (max-width: 900px) { .painel { grid-template-columns: 1fr; } }
 .abas { display: flex; gap: 6px; }
 .abas button, .esc-topo button { background: #2a333d; color: #e8ecef; border: 1px solid #3a4652; border-radius: 6px; padding: 6px 14px; font-size: 14px; cursor: pointer; }
@@ -62,7 +62,7 @@ html, body { margin: 0; height: 100%; background: #14181d; color: #e8ecef; font-
 .esc-slots .pos { color: #9aa7b2; font-size: 11.5px; }
 .esc-reservas { list-style: none; margin: 0; padding: 0; font-size: 12.5px; display: flex; flex-direction: column; gap: 3px; }
 .esc-reservas .num { display: inline-block; width: 22px; text-align: right; color: #9aa7b2; }
-.esc-reservas .idade { color: #6c7883; font-size: 11px; }
+.esc-reservas .idade { color: #8a97a3; font-size: 11px; }
 .escalacao .nota { color: #9aa7b2; font-size: 12px; line-height: 1.4; }
 @media (max-width: 900px) { .esc-colunas { grid-template-columns: 1fr; } }
 .esc-colunas section:first-child .esc-slots li { grid-template-columns: 60px 20px 1fr; }
@@ -97,12 +97,12 @@ html, body { margin: 0; height: 100%; background: #14181d; color: #e8ecef; font-
 .adeq.alta { background: #2e7d3255; color: #8fe093; }
 .adeq.media { background: #d9a82633; color: #f0cf72; }
 .adeq.baixa { background: #c6282833; color: #ff9a92; }
-.tat-linha .dica-escala { display: block; color: #6c7883; font-size: 10.5px; }
+.tat-linha .dica-escala { display: block; color: #8a97a3; font-size: 10.5px; }
 .mini-campo { max-width: 520px; margin-left: auto; margin-right: auto; }
 .individuais { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #2a333d; padding-top: 10px; }
 .individuais .rotulo { color: #c9d3db; font-size: 14px; font-weight: 600; }
 .tat-linha.ind { grid-template-columns: 18px 1fr 120px 22px; }
-.tat-linha.desativada .rot { color: #6c7883; }
+.tat-linha.desativada .rot { color: #8a97a3; }
 .individuais h4 { margin: 2px 0 6px; font-size: 13px; color: #c9d3db; }
 .individuais select { background: #0e1216; color: #e8ecef; border: 1px solid #3a4652; border-radius: 4px; padding: 3px 6px; font-size: 13px; }
 /* eventos: cor do time, destaque dos recentes (3 s de jogo) e início/intervalo/fim em itálico (gol: TODO quando o motor tiver o evento) */
@@ -180,3 +180,11 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   .tat-linha .rot { min-width: 0; overflow-wrap: anywhere; }
   .tat-linha:not(.ind) { grid-template-columns: 1fr 100px minmax(22px, auto); }
 }
+/* acessibilidade (07/12): contraste do texto sobre o verde ativo e alvos de toque maiores em telas de toque */
+.controles button.ativo, .abas button.ativo, .esc-topo button.ativo { color: #fff; }
+@media (pointer: coarse) {
+  .controles button, .abas button, .esc-topo button, .substituicoes button { min-height: 40px; }
+  .escalacao select, .individuais select { min-height: 36px; }
+  .escalacao .info { width: 32px; height: 32px; }
+}
+.eventos li.recente .min { color: #d5dfc4; }

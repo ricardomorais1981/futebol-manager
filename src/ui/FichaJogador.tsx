@@ -1,5 +1,6 @@
 // Fase 2, item 116: ficha individual do jogador (57 atributos, 4 antropométricas, Profissionalismo).
 // Só exibe dados do motor; rótulos em português vêm de ATTRIBUTE_LABELS_PT.
+import { useEffect } from 'react';
 import { ATTRIBUTE_LABELS_PT, DETAILED_POSITIONS, DETAILED_POSITION_LABELS_PT, GOALKEEPER_ATTRIBUTE_LABELS_PT, GOALKEEPER_KEYS, MENTAL_KEYS, PHYSICAL_KEYS, TECHNICAL_KEYS } from '../game-engine/index';
 import type { Player } from '../game-engine/types';
 import { t } from './i18n';
@@ -49,8 +50,14 @@ const num = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 
 
 export function FichaJogador({ jogador, aoFechar }: { jogador: Player; aoFechar: () => void }) {
   const a = jogador.anthropometrics;
+  // teclado: Esc fecha a ficha
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') aoFechar(); };
+    window.addEventListener('keydown', f);
+    return () => window.removeEventListener('keydown', f);
+  }, [aoFechar]);
   return (
-    <div className="ficha" data-testid="ficha-jogador">
+    <div className="ficha" data-testid="ficha-jogador" role="region" aria-label={jogador.name}>
       <header>
         <h3>{jogador.shirtNumber} · {jogador.name}</h3>
         <button onClick={aoFechar} data-testid="ficha-fechar" aria-label={t('fechar')}>×</button>

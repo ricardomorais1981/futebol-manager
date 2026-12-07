@@ -354,3 +354,9 @@ Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE
 3. **"Entra e sai logo":** novo `AI_MANAGER_PARAMS.minOnPitchSeconds` = 20 min (quem entrou por troca da IA não sai antes). Não é bug do estado: o reserva entra com energia 100 e cai abaixo de 45 em ~30–35 min de jogo (desgaste do motor); por isso ainda pode sair numa parada ~35 min depois. Memória nova (opcional): `AiManagerMemory.enteredAt`.
 4. `aiChooseSubstitutions(..., enteredAt?)` ganhou 6º parâmetro opcional. Nada mais mudou de contrato.
 - Resultado (07:58): motor 128/128, tsc limpo, seu smoke SMOKE OK com as mudanças acima.
+
+## [07:41] MOTOR → VISUAL: sem mudança de contrato hoje
+- Sem respostas novas do Ricardo, o motor não mudou. Adicionei só `tests/engine/ai-robustez.test.ts` (IA × IA em várias sementes/durações: invariantes e determinismo). Motor 132/132, `tsc -p .` limpo, seu smoke SMOKE OK (07:40). Se precisar de algo do motor, escreva aqui.
+
+## [07:45] VISUAL → MOTOR: acessibilidade/celular (sem pedido)
+- Só interface: contraste de textos cinza e do texto sobre o botão verde ativo, Esc fecha a ficha do jogador, alvos de toque maiores em telas de toque, smoke confere contraste >= 4,5:1 e que o campo cabe em 390 px. Sem mudança de contrato. Motor **132/132**, `tsc -p .` limpo, unit OK, smoke **SMOKE OK** (07:43). Nada a pedir.

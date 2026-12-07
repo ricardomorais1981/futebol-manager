@@ -197,7 +197,8 @@ try {
     const fichaGk = await page.evaluate(() => ({ n: document.querySelectorAll('[data-testid=ficha-atributo]').length, txt: document.querySelector('[data-testid=ficha-jogador]').textContent }));
     ok(/Reflexos/.test(fichaGk.txt) && /Elasticidade/.test(fichaGk.txt) && !/Finalização/.test(fichaGk.txt), `ficha do goleiro: atributos de goleiro no lugar dos técnicos (${fichaGk.n})`);
     await page.screenshot({ path: join(shots, '17-ficha-goleiro.png'), fullPage: true });
-    await page.click('[data-testid=ficha-fechar]');
+    await page.keyboard.press('Escape');
+    ok((await page.$('[data-testid=ficha-jogador]')) === null, 'Esc fecha a ficha do jogador (teclado)');
     await page.screenshot({ path: join(shots, '05-escalacao.png'), fullPage: true });
     await page.click('[data-testid=esc-aplicar]');
     const aplicou = await page.$('[data-testid=esc-ok]');
@@ -595,7 +596,27 @@ try {
       await page.click(`[data-testid=${aba}]`);
       const larg = await page.evaluate(() => document.documentElement.scrollWidth);
       ok(larg <= 390, `390 px: sem rolagem horizontal na aba ${aba} (largura ${larg})`);
+      if (aba === 'aba-partida') {
+        const cv = await page.evaluate(() => { const r = document.getElementById('campo').getBoundingClientRect(); return { w: r.width, h: r.height }; });
+        ok(cv.w >= 300 && cv.w <= 390 && cv.h >= 180, `390 px: campo cabe na tela (${Math.round(cv.w)}x${Math.round(cv.h)})`);
+        await page.screenshot({ path: join(shots, '22-celular-partida.png'), fullPage: true });
+      }
     }
+    // contraste (WCAG AA 4,5:1) do texto cinza secundário sobre o fundo dos painéis
+    const cont = await page.evaluate(() => {
+      const lum = (c) => { const [r, g, b] = c.match(/\d+/g).slice(0, 3).map((v) => { v = v / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+      const razao = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+      const pior = { r: 99, sel: '' };
+      for (const el of document.querySelectorAll('.painel section *, .controles *, .abas button')) {
+        if (!el.childNodes.length || ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+        let bg = el, fundo = 'rgba(0, 0, 0, 0)';
+        while (bg && /rgba\(0, 0, 0, 0\)|transparent/.test(fundo)) { fundo = getComputedStyle(bg).backgroundColor; bg = bg.parentElement; }
+        const r = razao(getComputedStyle(el).color, fundo);
+        if (r < pior.r) { pior.r = r; pior.sel = el.className || el.tagName; }
+      }
+      return pior;
+    });
+    ok(cont.r >= 4.5, `contraste mínimo do texto na partida >= 4,5:1 (pior ${cont.r.toFixed(2)} em ${cont.sel})`);
     await page.setViewportSize(vp);
     await page.click('[data-testid=aba-partida]');
     // atalho de teclado: Espaço inicia e pausa (fora de botões)

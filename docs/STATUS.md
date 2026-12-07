@@ -1,3 +1,23 @@
+## MOTOR — sessão 2026-12-07 (manhã) — sem respostas novas; robustez da IA em jogo
+
+### O que foi feito
+- `docs/RESPOSTAS.md`: nenhuma resposta nova desde 05/12; as perguntas abertas 1–7 (STATUS de 05/12 e 06/12) continuam sem resposta. Por isso NÃO foi implementado nada que dependa delas (faltas/cartões/acréscimos/pênaltis, trocas táticas, intervalo da IA, treino IA × IA, recalibração do xG para as escalações da IA, suavização do desgaste de energia).
+- Trabalho dentro do já definido: novo `tests/engine/ai-robustez.test.ts` (4 testes) — IA × IA em 4 sementes/durações (90 min, 10 min, 30 min, 2 min): sem NaN, jogadores dentro do campo, energia 0–100, trocas <= `maxSubs`, sem jogador duplicado por lado, e determinismo (placar, `rngState` e nº de eventos idênticos em 2 execuções). Nenhum defeito encontrado; código do motor não alterado.
+
+### Testes (07/12)
+- Motor: 128/128 antes + 4 novos em `ai-robustez.test.ts` = **132/132** passando (a suíte completa leva ~2 min); `npx tsc -p .` limpo; `node scripts/build.mjs && node tests/ui/smoke.mjs` = **SMOKE OK** (07:40).
+
+### Perguntas para o Ricardo (pendentes; todas as anteriores continuam abertas)
+1–5. IA (Fase 8): critério de "plano não funciona", gatilhos (1º gol sofrido / fim de jogo / proteger resultado), trocas táticas, IA no intervalo, treino IA × IA.
+6. Meta de gols com as escalações da IA (~4,8 gols/42 chutes com `aiTeamSetup` vs alvo ~2,5–3/~25): recalibrar o xG ou aceitar?
+7. Desgaste de energia (titulares ~0 aos 90 min; reservas < 45 em ~35 min): é o ritmo desejado ou suavizo?
+- Faltas, cartões, acréscimos e pênaltis (Fase 9 restante) aguardam definição do Ricardo.
+
+### Próximo passo
+Aplicar as respostas (6 e 7 primeiro); depois treino IA × IA (só após aprovação da pergunta 5).
+
+---
+
 ## MOTOR — sessão 2026-12-06 (manhã) — calibração da IA em jogo e bugs apontados pelo VISUAL (contrato só ADITIVO)
 
 ### O que foi feito (src/game-engine/ai-manager.ts)
@@ -343,6 +363,33 @@ Aplicar as respostas 1–7 quando vierem (faltas/cartões/pênaltis e acréscimo
 2. Fase 7: trajetória do chute e do goleiro (Posicionamento antes do chute, defesa/rebote, chute para fora → `shotsOnTarget` real).
 3. Adequação por posição detalhada (perfis por posição) e experiência por posição crescendo com os jogos.
 4. Fase 9: reinícios e escanteios/faltas/cartões nas estatísticas.
+
+## VISUAL — sessão 2026-12-07 (manhã) — acessibilidade (contraste, teclado, toque) e campo no celular
+
+### O que foi feito (src/ui/, tests/ui/)
+- Sem respostas novas em RESPOSTAS.md (última 05/12) nem mudança de contrato do MOTOR; segui o "próximo passo" anterior (revisão de acessibilidade; celular).
+- **Contraste (WCAG AA 4,5:1)**: cinza `#6c7883` (3,4:1 nos painéis) trocado por `#8a97a3` (5,1:1); texto dos botões verdes ativos agora branco (5,1:1 em vez de 4,3:1); minuto dos eventos "recentes" (fundo verde-oliva) clareado (era 3,9:1).
+- **Teclado**: Esc fecha a ficha do jogador (+ `role="region"` e rótulo com o nome). Já existiam foco visível, Espaço = iniciar/pausar e `aria-*` nas abas/botões.
+- **Toque** (`pointer: coarse`): botões e selects com altura mínima 40/36 px; botão "i" 32 px.
+- **Celular (390 px)**: confirmado que o campo (canvas) cabe (cerca de 360x232) e a página não rola na horizontal; captura nova.
+- Testes novos no smoke: Esc fecha a ficha; contraste mínimo >= 4,5:1 na aba Partida (calculado no navegador); campo cabe em 390 px.
+
+### Testes (07/12, ~07:44)
+- `node scripts/build.mjs && node tests/ui/smoke.mjs` -> **SMOKE OK**, sem erros de console; `npx tsx tests/ui/unit.ts` OK; `npx tsc -p .` limpo; motor `node --import tsx --test tests/engine/*.test.ts` -> **132/132**.
+- Melhor captura: `/home/claude/futebol-manager/tests/ui/screenshots/22-celular-partida.png` (aba Partida a 390 px com selo "IA"); também `21-ia-tatica.png`.
+
+### Problemas conhecidos / TODOs
+- Contraste só medido na aba Partida (Escalação/Tática foram só revisadas pelos valores de cor, não por teste automático). Leitor de tela não testado; o campo (canvas) tem só um rótulo geral, os jogadores não são navegáveis por teclado (TODO se o Ricardo quiser).
+- Faltas/cartões "—" (`FASE9_PRONTA = false`); `adversarioBloqueado` false por padrão; sem `@types/react`; só Chrome headless.
+
+### Perguntas para o Ricardo (pendentes, sem resposta; mesmas de 06/12)
+1. Ligar o adversário bloqueado + IA como padrão (`adversarioBloqueado = true`)? Hoje só com `?bloq=1`.
+2. Resumo de fim de jogo: só placar final + gols; quer mais algo (melhores jogadores) ou esconder?
+3. Aviso/faixa temporária sobre o campo quando a IA mudar a tática ou fizer troca, ou bastam a lista (selo "IA") e o painel da Tática?
+4. (nova) Acessibilidade: quer suporte a leitor de tela/teclado no campo (escolher jogador sem mouse), ou basta o que há?
+
+### Próximo passo
+Aplicar respostas 1–4; ligar `FASE9_PRONTA` quando houver faltas/cartões; estender o teste de contraste às abas Escalação e Tática.
 
 ## VISUAL — sessão 2026-12-06 (manhã) — painel da tática da IA e selo "IA"
 
