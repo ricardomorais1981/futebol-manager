@@ -29,8 +29,13 @@ export {
   shotInputsFor,
   thirdOf,
   DECISION_INSTRUCTION_PARAMS,
+  DESCRIBED_INSTRUCTION_PARAMS,
+  COLLECTIVE_INSTRUCTIONS_WITH_EFFECT,
+  INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT,
+  progressionDeltaOf,
+  tryClearance,
 } from './decisions';
-export { BALL_PARAMS, RESTART_PARAMS, ballOutOfPlay, launchSpeedFor, maxControlSpeedOf, carrySpeedFactorOf } from './ball';
+export { BALL_PARAMS, PASS_PARAMS, RESTART_PARAMS, applyLongBall, ballOutOfPlay, launchSpeedFor, maxControlSpeedOf, carrySpeedFactorOf } from './ball';
 export {
   applyCollectiveInstructions,
   defaultCollectiveInstructions,

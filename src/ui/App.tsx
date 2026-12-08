@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FootballField } from './FootballField';
-import { PainelPartida } from './PainelPartida';
+import { PainelPartida, ResumoFinal } from './PainelPartida';
 import { Escalacao } from './Escalacao';
 import { Tatica } from './Tatica';
 import type { FontePartida } from './fonte';
@@ -36,7 +36,7 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
   useEffect(() => {
     window.__fm = { ler: () => fonte.ler(), fonte: fonte.nome, rodando: () => rodandoRef.current,
       // passo manual (só para testes: avança o motor sem o relógio e redesenha)
-      avancar: (dt) => { fonte.avancar(dt); setPartida(fonte.ler()); } };
+      avancar: (dt) => { fonte.avancar(dt); fonte.consumirIntervalo?.(); setPartida(fonte.ler()); } };
   }, [fonte]);
 
   // laço de animação: tempo real × velocidade
@@ -85,6 +85,7 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
   const [casa, fora] = partida.clubes;
   const gol = golRecente(partida);
   const periodo = partida.periodo === 'fim' ? t('fimDeJogo')
+    : partida.noIntervalo ? t('intervalo')
     : partida.periodo === 'segundo' ? t('segundoTempo')
     : partida.periodo === 'intervalo' ? t('intervalo') : t('primeiroTempo');
 
@@ -122,8 +123,18 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
         <Escalacao esc={fonte.escalacao} aoAplicar={() => { setPartida(fonte.ler()); setIniciado(false); setErro(null); }}
           subs={fonte.substituicoes} emAndamento={partida.segundos > 0 && !fonte.terminou()} bloqueado={bloqueado}
           emCampo={(l) => fonte.ler().jogadores.filter((j) => j.lado === l).map((j) => j.id)}
+          energiaDe={(l, id) => fonte.ler().jogadores.find((j) => j.lado === l && j.id === id)?.energia}
           aoSubstituir={() => setPartida(fonte.ler())} />
       ) : (<>
+      {partida.noIntervalo && (
+        <div className="faixa-intervalo" data-testid="faixa-intervalo" role="status">
+          <span><b>{t('intervalo')}.</b> {t('faixaIntervalo')}</span>
+          <button className="principal" data-testid="int-continuar" onClick={() => { setRodando(true); setIniciado(true); }}>{t('continuar')}</button>
+          {fonte.substituicoes && <button data-testid="int-subs" onClick={() => setAba('escalacao')}>{t('substituicoes')}</button>}
+          {fonte.taticas && <button data-testid="int-tatica" onClick={() => setAba('tatica')}>{t('abaTatica')}</button>}
+        </div>
+      )}
+      {partida.periodo === 'fim' && <ResumoFinal partida={partida} />}
       <FootballField partida={partida} analise={analise} />
 
       <footer className="controles">

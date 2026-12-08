@@ -230,7 +230,8 @@ export function criarFonteMotor(seed = 1, duracaoTempo?: number, automatico = fa
         if (periodoAntes === 1 && estado.period === 2) { intervaloPendente = true; acumulado = 0; break; }
       }
     },
-    ler: () => interpolar(paraView(anterior, casa, fora), paraView(estado, casa, fora, posse, !!memoriaIA), acumulado / PASSO_SIM),
+    ler: () => ({ ...interpolar(paraView(anterior, casa, fora), paraView(estado, casa, fora, posse, !!memoriaIA), acumulado / PASSO_SIM),
+      ...(noIntervalo() && !estado.finished ? { noIntervalo: true } : {}) }),
     terminou: () => estado.finished,
     consumirIntervalo() { const v = intervaloPendente; intervaloPendente = false; return v; },
     escalacao: {

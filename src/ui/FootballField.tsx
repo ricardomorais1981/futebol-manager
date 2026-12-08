@@ -31,7 +31,7 @@ export function FootballField({ partida, analise = true }: { partida: PartidaVie
     if (!caixa || !canvas) return;
     const ajustar = () => {
       const largura = caixa.clientWidth;
-      const alturaMax = window.innerHeight - 140;
+      const alturaMax = window.innerHeight - 160;
       let w = largura, h = largura / PROPORCAO;
       if (h > alturaMax && alturaMax > 100) { h = alturaMax; w = h * PROPORCAO; }
       const dpr = window.devicePixelRatio || 1;

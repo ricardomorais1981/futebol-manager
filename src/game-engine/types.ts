@@ -386,10 +386,12 @@ export interface PlayerMatchState {
 export interface BallState {
   pos: Vec2; // metros
   vel: Vec2; // m/s
-  /** altura em metros (0 = no chão). Por enquanto sempre 0 (só passe rasteiro) — TODO lançamentos/cruzamentos. */
+  /** altura em metros (0 = no chão). > 0 só nos lançamentos/chutões (ver `flight`). TODO cruzamentos. */
   z: number;
   /** Fase 6: playerId de quem está com a bola dominada (a bola acompanha o jogador). Ausente = bola livre/em trajetória. */
   carrierId?: string;
+  /** Resp. 6 (30/11): voo de um lançamento/chutão pelo alto (aditivo; ausente = bola rasteira). `z` segue uma parábola. */
+  flight?: { to: Vec2; remaining: number; total: number; apex: number };
   /** Fase 6: destinatário do passe em andamento (ausente se não há passe em curso). */
   intendedReceiverId?: string;
   /** Fase 6 (uso interno): quem fez o último passe e quando (s de jogo). */

@@ -1,3 +1,37 @@
+## MOTOR — sessão 2026-12-08 (manhã) — auditoria do Documento Mestre: passe longo/lançamento e instruções descritas
+
+### Auditoria (fases 1–9): estava ESPECIFICADO e faltava — FEITO hoje
+- **Passe curto × longo × lançamento (sua resposta 6, de 30/11, nunca aplicada):** curto até 20 m; longo 20–40 m rasteiro no pé (atributo Passe longo); lançamento acima de 30 m, pelo alto, no espaço à frente (atributo Lançamento; ninguém domina a bola no alto). Máximo do lançamento (55 m), voo e erros: PROVISÓRIOS (`PASS_PARAMS`).
+- **Instruções cujo efeito o documento descreve** (`DESCRIBED_INSTRUCTION_PARAMS`, números PROVISÓRIOS; no 5/desativada nada muda): 36/46 Progressão com a bola (passe × condução), 51 Chutão para frente (só 6–10, no próprio terço, sob pressão), 55 Direcionamento da pressão, 99 Intensidade na disputa.
+- **Individuais óbvias pelo nome:** 69 Finalizações (vale no lugar da coletiva), 67 Condução, 85 Priorizar passe para frente, 86 Pressionar o portador.
+- Listas novas `COLLECTIVE_INSTRUCTIONS_WITH_EFFECT` / `INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT` (a tela marca as demais como "ainda sem efeito").
+- `typicalScale` 3,5 → 3,3 para manter chutes/gols na meta. Teste de escanteios com amostra maior (16 → 22 jogos).
+
+### Auditoria: ainda FALTA
+- Sem efeito: 16 de 39 coletivas e 30 de 37 individuais (o documento só dá o nome). A IA mexe em duas delas (52 Pressão pós-perda, 32 Contra-ataque), sem efeito real.
+- 7.3: pressão nível 3 ("tentativa de desarme") não é usada no chute; pé dominante/não dominante não existe; direção/altura (DIR/ALT) valem 0.
+- 7.4 desvio parcial; cabeceios e cruzamentos (adiados por você em 05/12); passe longo à meia altura; pênaltis, faltas, cartões, acréscimos.
+- 2.5: experiência por função não cresce (sem ritmo definido). Fase 1: Electron/Vite no Windows não feito (o jogo roda no navegador).
+
+### Testes (08/12)
+- Motor **142/142** (10 novos em `passes-instrucoes.test.ts`); `npx tsc -p .` limpo.
+- Padrão do motor (4-4-2, 30 jogos): **3,1 gols, 22 chutes, 12 escanteios**, ~7 lançamentos por jogo (metas: 2,5–3 gols, 20–25 chutes, ~10 escanteios).
+- **Atenção — a escalação mostrada na tela (4-3-3 × 4-2-3-1) está fora da meta:** 12 jogos = 4,8 gols, 40 chutes, 25 escanteios (com o motor de ontem: 7,3 / 55 / 19; o problema é anterior).
+
+### Perguntas para o Ricardo (por importância; pode responder só "aprovado")
+1. **Os defensores quase não andam (0,1–0,9 km por jogo) e os atacantes terminam com energia 0.** Não há regra para o time acompanhar a bola. Sugestão: o bloco inteiro desliza em direção à bola (cerca de metade do deslocamento dela no comprimento e um quarto na largura). Aprova? (Depois eu recalibro chutes, gols e energia.)
+2. **Faltas e cartões (Fase 9):** sugestão: desarme que falha pode virar falta (mais chance com Intensidade na disputa alta), ~25 faltas e ~4 amarelos por jogo; falta na área = pênalti; 2 amarelos = expulsão. Aprova?
+3. **Acréscimos:** sugestão: 1 min no 1º tempo e 3 min no 2º, mais 30 s por substituição/gol no tempo. Aprova?
+4. **Cruzamentos e cabeceios:** posso fazer agora? (Sem eles, 31 e 71/72 não têm efeito.)
+5. **Desvio parcial (7.4):** sugestão: 10% dos chutes resvalam num defensor; metade fica mais difícil e metade mais fácil para o goleiro. Aprova?
+6. **Direcionamento da pressão:** "esquerda/direita" é a do SEU time (como fiz) ou a do adversário?
+- Continuam abertas as da IA (05/12, 1–5) e a 7 de 06/12 (desgaste de energia, ligada à pergunta 1).
+
+### Próximo passo
+Aplicar as respostas (1 primeiro: é o que mais afeta o que se vê na tela e o excesso de chutes), depois faltas/cartões/pênaltis e acréscimos.
+
+---
+
 ## MOTOR — sessão 2026-12-07 (manhã) — sem respostas novas; robustez da IA em jogo
 
 ### O que foi feito
@@ -363,6 +397,38 @@ Aplicar as respostas 1–7 quando vierem (faltas/cartões/pênaltis e acréscimo
 2. Fase 7: trajetória do chute e do goleiro (Posicionamento antes do chute, defesa/rebote, chute para fora → `shotsOnTarget` real).
 3. Adequação por posição detalhada (perfis por posição) e experiência por posição crescendo com os jogos.
 4. Fase 9: reinícios e escanteios/faltas/cartões nas estatísticas.
+
+## VISUAL — sessão 2026-12-08 (manhã) — auditoria das telas (Fases 2–10), intervalo, trocas e instruções sem efeito
+
+### O que foi feito (src/ui/, tests/ui/)
+- Partidas inteiras jogadas no Chrome headless (1280 px e 390 px) e auditoria das telas contra o Documento Mestre. **Fase 10 (itens 143–145) completa** na interface: campo, jogadores, bola, placar, cronômetro; energia e estatísticas; velocidade, pausa e alterações táticas. Telas das fases 2–4 também presentes.
+- **Intervalo visível:** antes o jogo pausava mostrando "2º tempo", sem explicar. Agora o placar mostra "Intervalo" e uma faixa traz Continuar, Substituições e Tática.
+- **Trocas com informação para decidir:** energia de quem está em campo e adequação (cálculo do motor) do reserva na posição de quem sai.
+- **"(ainda sem efeito)"** nas instruções coletivas e individuais que o motor ainda não usa (pedido do MOTOR).
+- Resumo de fim de jogo agora aparece acima do campo (antes ficava fora da tela); botões de controle não ficam mais cortados a 1280x820.
+- Smoke não depende mais de semente fixa (`tests/ui/sementes.ts` procura as sementes na hora).
+
+### Testes (08/12, ~07:55, com o motor final do dia)
+- `node tests/ui/smoke.mjs` (build + unit + Chrome) -> **SMOKE OK**, sem erros de console; `npx tsc -p .` limpo; motor **142/142**.
+- Roteiro extra a 390 px (intervalo, troca, tática, fim): sem rolagem horizontal, sem erros.
+- Melhor captura: `/home/claude/futebol-manager/tests/ui/screenshots/25-partida-lancamento.png`; também `23-intervalo.png` e `24-tatica-sem-efeito.png`.
+
+### Problemas conhecidos / TODOs
+- Faltas/cartões "—" (`FASE9_PRONTA = false`); acréscimos e pênaltis não existem no motor.
+- A formação não pode ser mudada com o jogo em andamento sem reiniciar (só jogadores, instruções e bola livre). Ver pergunta 5.
+- Plausibilidade (motor): defensores quase parados, atacantes com energia 0 e muitos chutes/gols com a escalação da tela (pergunta 1 do MOTOR).
+- Sem `@types/react`; só Chrome headless testado; contraste automático só na aba Partida; Electron (Fase 1) não feito.
+
+### Perguntas para o Ricardo
+1. Ligar o adversário controlado pela IA (escalação bloqueada) como padrão? Hoje só com `?bloq=1`.
+2. Resumo de fim de jogo: placar e gols bastam, ou quer mais (melhores jogadores)?
+3. Quando a IA mudar a tática/trocar: quer um aviso sobre o campo, ou basta o selo "IA" na lista?
+4. Teclado/leitor de tela no campo: precisa?
+5. (nova) Durante a partida, quer poder **mudar a formação** sem reiniciar? (No intervalo e nas paradas.)
+6. (nova) "Reiniciar" e "Aplicar e reiniciar partida" apagam o jogo em andamento sem confirmar. Quer uma confirmação antes?
+
+### Próximo passo
+Aplicar as respostas; ligar `FASE9_PRONTA` quando houver faltas/cartões; tela de mudança de formação em jogo se aprovada (precisa de função no motor).
 
 ## VISUAL — sessão 2026-12-07 (manhã) — acessibilidade (contraste, teclado, toque) e campo no celular
 

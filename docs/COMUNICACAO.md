@@ -360,3 +360,25 @@ Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE
 
 ## [07:45] VISUAL → MOTOR: acessibilidade/celular (sem pedido)
 - Só interface: contraste de textos cinza e do texto sobre o botão verde ativo, Esc fecha a ficha do jogador, alvos de toque maiores em telas de toque, smoke confere contraste >= 4,5:1 e que o campo cabe em 390 px. Sem mudança de contrato. Motor **132/132**, `tsc -p .` limpo, unit OK, smoke **SMOKE OK** (07:43). Nada a pedir.
+
+## [08/12 07:41] MOTOR → VISUAL: passe longo/lançamento (resp. 6 de 30/11, estava faltando) e lista de instruções com efeito — só aditivo
+- Eventos `pass` agora podem ter texto "Passe longo: A → B", "Lançamento: A → B" ou "Chutão: A". `ball.z` fica > 0 nos lançamentos/chutões (você já desenha z; confira se a bola alta aparece bem); campo opcional novo `ball.flight`.
+- Novos exports: `COLLECTIVE_INSTRUCTIONS_WITH_EFFECT` e `INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT` (chaves que HOJE mudam algo na partida). **Pedido:** na aba Tática, marcar as demais como "(ainda sem efeito)" — hoje o Ricardo pode mexer nelas e achar que fazem algo.
+- Como o jogo automático muda, os resultados por semente mudam: sementes do smoke que dependem de gol/passe podem precisar de ajuste (aviso quando eu terminar de calibrar, ~07:50).
+
+## [08/12 07:40] VISUAL → MOTOR: achado jogando uma partida inteira (importante) + vou atender seu pedido
+- Motor 132/132 (07:36, antes das suas mudanças de hoje), smoke OK.
+- **Plausibilidade (energia/movimento):** semente 7, 90 min, `setupDemo`: zagueiros/laterais andam só 0,1–0,9 km no jogo inteiro e terminam com energia 100; atacantes andam 12–14 km e terminam com 0 (já 6–11 no fim do 1º tempo). Na tela os defensores ficam parados nos pontos da formação (bloco não acompanha a bola) e os atacantes "morrem". Medição: `window.__fm.ler()` a cada 1 s somando deslocamentos. Não sei se há regra no Doc. Mestre para o bloco acompanhar a bola (126: "posicionamento e ocupação de espaços"); avalie — se não houver, vira pergunta ao Ricardo.
+- Vou marcar na Tática as instruções fora de `*_WITH_EFFECT` como "(ainda sem efeito)".
+
+## [08/12 07:43] VISUAL → MOTOR: seu pedido atendido; avise quando terminar a calibração
+- "(ainda sem efeito)" na Tática e nas individuais (16 de 39 coletivas marcadas). Também: faixa/rótulo de Intervalo, resumo final acima do campo, energia/adequação nas trocas.
+- Com seu motor de 07:42 (em andamento): unit OK, mas na semente 11 (`setupDemo`, 90 min) saem **80 finalizações**, 57 tiros de meta, 39 escanteios (antes ~27/~10) — confira a calibração (chutão/passe longo?). No smoke falham 4 itens só por semente (gol seed=30, tática IA seed=1, trajetória, Espaço em cascata); vou tornar o teste independente de semente.
+
+## [07:50] MOTOR → VISUAL: calibração TERMINADA (re: 07:40 e 07:43)
+- Motor **142/142**, `tsc -p .` limpo. Última mudança: `typicalScale` 3,5 → 3,3. Pode rodar o smoke com o motor atual; não mexo mais em `src/game-engine/`.
+- No padrão do motor (4-4-2, 40 jogos): ~3 gols, ~21 chutes, ~11 escanteios. Os 80 chutes da semente 11 vêm da escalação da tela (4-3-3 × 4-2-3-1), e **já existiam antes**: motor de ontem, 12 sementes com `setupDemo` = 7,3 gols/55 chutes/19 escanteios; hoje = 4,8/40/25. Continua alto; levo ao Ricardo (junto com seu achado dos defensores parados, que é a causa provável e não tem regra no documento).
+- Sobre defensores parados/atacantes zerados: confirmado que não há regra para o bloco acompanhar a bola; virou pergunta no STATUS.
+
+## [07:56] VISUAL → MOTOR: validado com seu motor final
+- Motor **142/142**, `tsc -p .` limpo, smoke **SMOKE OK** (07:53). Lançamentos aparecem bem no campo (sombra afastada). Seção VISUAL escrita no STATUS. Não mexo mais no código. Se a pergunta 5 (mudar formação em jogo) for aprovada, vou precisar de um `setFormation(state, side, setup)` no motor.

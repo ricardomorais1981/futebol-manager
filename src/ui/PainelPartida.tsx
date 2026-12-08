@@ -66,7 +66,6 @@ export function PainelPartida({ partida }: { partida: PartidaView }) {
   const fmt = (v: number | null, suf = '') => (v === null ? t('semDados') : `${Math.round(v)}${suf}`);
   return (
     <>
-    {partida.periodo === 'fim' && <ResumoFinal partida={partida} />}
     <div className="painel">
       <ListaEnergia partida={partida} lado={0} />
       <section className="painel-centro">

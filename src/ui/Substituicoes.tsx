@@ -9,10 +9,14 @@ import { t } from './i18n';
 
 type Subs = NonNullable<FontePartida['substituicoes']>;
 
-export function Substituicoes({ subs, clube, lado, emCampo, aoSubstituir, posicaoDe }: {
+export function Substituicoes({ subs, clube, lado, emCampo, aoSubstituir, posicaoDe, energiaDe, adequacaoDe }: {
   subs: Subs; clube: Club; lado: 0 | 1; emCampo: string[]; aoSubstituir: () => void;
   /** nome da posição detalhada atual do jogador em campo (formação com posse), se houver */
   posicaoDe?: (id: string) => string | undefined;
+  /** energia atual de quem está em campo */
+  energiaDe?: (id: string) => number | undefined;
+  /** adequação (cálculo do motor) do reserva na posição de quem sai */
+  adequacaoDe?: (saiId: string, entraId: string) => number | undefined;
 }) {
   const sit = subs.situacao(lado);
   const disponivel = subs.disponivel();
@@ -41,12 +45,12 @@ export function Substituicoes({ subs, clube, lado, emCampo, aoSubstituir, posica
       </p>
       <label>{t('sai')}
         <select data-testid="sub-sai" value={saiId} onChange={(e: { target: { value: string } }) => setSai(e.target.value)}>
-          {saem.map((id) => <option key={id} value={id}>{nome(id)}{posicaoDe?.(id) ? ` (${posicaoDe(id)})` : ''}</option>)}
+          {saem.map((id) => <option key={id} value={id}>{nome(id)}{posicaoDe?.(id) ? ` (${posicaoDe(id)})` : ''}{energiaDe?.(id) !== undefined ? ` · ${t('energia')} ${Math.floor(energiaDe(id)!)}` : ''}</option>)}
         </select>
       </label>
       <label>{t('entra')}
         <select data-testid="sub-entra" value={entraId} onChange={(e: { target: { value: string } }) => setEntra(e.target.value)}>
-          {entram.map((id) => <option key={id} value={id}>{nome(id)}</option>)}
+          {entram.map((id) => <option key={id} value={id}>{nome(id)}{adequacaoDe?.(saiId, id) !== undefined ? ` · ${t('adequacaoCurta')} ${adequacaoDe(saiId, id)}` : ''}</option>)}
         </select>
       </label>
       <button data-testid="sub-confirmar" disabled={!disponivel || esgotado || !saiId || !entraId} onClick={substituir}>{t('substituir')}</button>

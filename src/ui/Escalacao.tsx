@@ -90,10 +90,11 @@ function Adequacao({ jogador, papel, contexto, pos }: { jogador?: Player; papel:
   return <span className={`adeq ${v >= 70 ? 'alta' : v >= 50 ? 'media' : 'baixa'}`} title={t('adequacao')} data-testid="esc-adequacao">{v}</span>;
 }
 
-export function Escalacao({ esc, aoAplicar, subs, emCampo, emAndamento = false, bloqueado, aoSubstituir }: {
+export function Escalacao({ esc, aoAplicar, subs, emCampo, energiaDe, emAndamento = false, bloqueado, aoSubstituir }: {
   esc: Esc; aoAplicar: () => void;
   /** substituições em jogo (resp. 11) e ids em campo de cada lado */
   subs?: NonNullable<FontePartida['substituicoes']>; emCampo?: (lado: 0 | 1) => string[];
+  energiaDe?: (lado: 0 | 1, id: string) => number | undefined;
   /** partida já começou (relógio > 0 e não terminou): mostra as substituições */
   emAndamento?: boolean;
   /** lado só leitura (resp. 14: adversário bloqueado quando a IA da Fase 8 existir) */
@@ -122,6 +123,13 @@ export function Escalacao({ esc, aoAplicar, subs, emCampo, emAndamento = false, 
   const posCom = posicoesDetalhadas(s.formationWithBall);
   const posSem = posicoesDetalhadas(s.formationWithoutBall);
   const reservas = clube.squad.filter((p) => !titulares.has(p.id));
+  // posição que cada jogador ocupa AGORA na partida (não o rascunho ainda não aplicado)
+  const naPartida = atuais()[lado];
+  const slotAtual = (id: string) => {
+    const i = naPartida.slotsWithBall.indexOf(id);
+    if (i < 0) return undefined;
+    return { papel: FORMATIONS[naPartida.formationWithBall].slots[i]!.role, pos: posicoesDetalhadas(naPartida.formationWithBall)[i] };
+  };
   const aplicar = () => {
     const e = esc.aplicar(lado, s);
     setErros(e);
@@ -144,7 +152,9 @@ export function Escalacao({ esc, aoAplicar, subs, emCampo, emAndamento = false, 
       </div>
       {emAndamento && subs && emCampo && !soLeitura && (
         <div key={lado}><Substituicoes subs={subs} clube={clube} lado={lado} emCampo={emCampo(lado)}
-          posicaoDe={(id) => { const i = s.slotsWithBall.indexOf(id); const pos = i >= 0 ? posCom[i] : undefined; return pos ? DETAILED_POSITION_LABELS_PT[pos] : undefined; }}
+          posicaoDe={(id) => { const pos = slotAtual(id)?.pos; return pos ? DETAILED_POSITION_LABELS_PT[pos] : undefined; }}
+          energiaDe={(id) => energiaDe?.(lado, id)}
+          adequacaoDe={(saiId, entraId) => { const sl = slotAtual(saiId); const p = jogador(entraId); return sl && p ? Math.round(computeRoleSuitability(p, sl.papel, 'withBall', sl.pos)) : undefined; }}
           aoSubstituir={() => { setRascunhos(atuais()); aoSubstituir?.(); }} /></div>
       )}
       <fieldset className="esc-colunas" disabled={soLeitura}>

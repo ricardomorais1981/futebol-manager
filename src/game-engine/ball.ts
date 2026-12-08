@@ -37,6 +37,105 @@ export const BALL_PARAMS = {
   passerIgnoreSeconds: 0.5,
 } as const;
 
+/**
+ * Resp. 6 do Ricardo (30/11), DEFINIDO: passe curto = rasteiro até ~20 m; passe longo = rasteiro ou
+ * meia altura, 20–40 m, no pé; lançamento = pelo alto, acima de ~30 m, no espaço à frente do
+ * companheiro. As distâncias abaixo são as definidas; os demais números são PROVISÓRIOS.
+ * (Passe longo: só a versão rasteira por enquanto.)
+ */
+export const PASS_PARAMS = {
+  shortMaxDistance: 20,
+  longMaxDistance: 40,
+  launchMinDistance: 30,
+  /** PROVISÓRIO: o documento/resposta não dá o máximo do lançamento */
+  launchMaxDistance: 55,
+  longArrivalSpeed: 3.5,
+  /** lançamento: metros à frente do companheiro (no sentido do ataque) */
+  launchLeadMeters: 6,
+  /** tempo de voo (s) = base + distância ÷ velocidade */
+  flightBaseSeconds: 0.8,
+  flightSpeed: 25,
+  /** altura máxima (m) = base + k × distância */
+  apexBase: 2,
+  apexPerMeter: 0.08,
+  /** acima desta altura (m) ninguém domina nem desvia a bola */
+  controlHeight: 1.8,
+  /** velocidade rasteira (m/s) com que a bola segue depois de cair */
+  landingSpeed: 3.5,
+  /** erro de direção (graus) e de distância (relativo) para o atributo 1 e 100 */
+  angleSdMax: 9,
+  angleSdMin: 1.5,
+  distanceSdMax: 0.15,
+  distanceSdMin: 0.03,
+} as const;
+
+/** Chuta a bola pelo alto até `target` (com erro conforme `attr`). Altera `s`. */
+export function launchBall(s: MatchState, from: PlayerMatchState, target: Vec2, attr: number, receiverId?: string): void {
+  const P = PASS_PARAMS;
+  const rng = createRng(s.rngState);
+  const angErr = (nextGaussian(rng) * lerp(P.angleSdMax, P.angleSdMin, attr) * Math.PI) / 180;
+  const distErr = 1 + nextGaussian(rng) * lerp(P.distanceSdMax, P.distanceSdMin, attr);
+  s.rngState = rng.state;
+  const dx = target.x - s.ball.pos.x;
+  const dy = target.y - s.ball.pos.y;
+  const ang = Math.atan2(dy, dx) + angErr;
+  const d = Math.hypot(dx, dy) * distErr;
+  const total = P.flightBaseSeconds + d / P.flightSpeed;
+  const to = { x: s.ball.pos.x + Math.cos(ang) * d, y: s.ball.pos.y + Math.sin(ang) * d };
+  s.ball = {
+    pos: { ...s.ball.pos },
+    vel: { x: (to.x - s.ball.pos.x) / total, y: (to.y - s.ball.pos.y) / total },
+    z: 0,
+    flight: { to, remaining: total, total, apex: P.apexBase + P.apexPerMeter * d },
+    ...(receiverId ? { intendedReceiverId: receiverId } : {}),
+    passerId: from.playerId,
+    passTime: s.timeSeconds,
+    lastTouchSide: from.side,
+  };
+}
+
+/** Ponto visado por um lançamento: à frente do companheiro, dentro do campo. */
+export function launchTargetFor(s: MatchState, to: PlayerMatchState): Vec2 {
+  const dir = (to.side === 'home') === (s.period === 1) ? 1 : -1;
+  return {
+    x: Math.max(3, Math.min(PITCH_LENGTH - 3, to.pos.x + dir * PASS_PARAMS.launchLeadMeters)),
+    y: Math.max(2, Math.min(PITCH_WIDTH - 2, to.pos.y)),
+  };
+}
+
+/** Passe longo (rasteiro, no pé; atributo Passe longo) ou lançamento (pelo alto, no espaço; atributo Lançamento). Altera `s`. */
+export function applyLongBall(s: MatchState, fromId: string, toId: string, kind: 'long' | 'launch'): void {
+  if (s.ball.carrierId !== fromId) throw new Error('passe: só o portador da bola pode passar');
+  const from = s.players.find((p) => p.playerId === fromId)!;
+  const to = s.players.find((p) => p.playerId === toId);
+  if (!to || to.side !== from.side || to.playerId === fromId) throw new Error('passe: destinatário deve ser um companheiro');
+  const passer = s.roster[fromId]!;
+  if (kind === 'launch') {
+    launchBall(s, from, launchTargetFor(s, to), passer.attributes.technical.launching, toId);
+    s.events.push({ t: s.timeSeconds, type: 'pass', side: from.side, text: `Lançamento: ${passer.name} → ${s.roster[toId]!.name}` });
+    return;
+  }
+  const dx = to.pos.x - s.ball.pos.x;
+  const dy = to.pos.y - s.ball.pos.y;
+  const attr = passer.attributes.technical.longPassing;
+  const rng = createRng(s.rngState);
+  const angErr = (nextGaussian(rng) * lerp(BALL_PARAMS.shortPassAngleSdMax, BALL_PARAMS.shortPassAngleSdMin, attr) * Math.PI) / 180;
+  const speedErr = 1 + nextGaussian(rng) * lerp(BALL_PARAMS.shortPassSpeedSdMax, BALL_PARAMS.shortPassSpeedSdMin, attr);
+  s.rngState = rng.state;
+  const ang = Math.atan2(dy, dx) + angErr;
+  const v0 = launchSpeedFor(Math.hypot(dx, dy), PASS_PARAMS.longArrivalSpeed) * speedErr;
+  s.ball = {
+    pos: { ...s.ball.pos },
+    vel: { x: Math.cos(ang) * v0, y: Math.sin(ang) * v0 },
+    z: 0,
+    intendedReceiverId: toId,
+    passerId: fromId,
+    passTime: s.timeSeconds,
+    lastTouchSide: from.side,
+  };
+  s.events.push({ t: s.timeSeconds, type: 'pass', side: from.side, text: `Passe longo: ${passer.name} → ${s.roster[toId]!.name}` });
+}
+
 /** Fase 9: medidas oficiais dos reinícios (m). Metade da largura do gol = 3,66 m. */
 export const RESTART_PARAMS = {
   /** distância do tiro de meta à linha de fundo (borda da pequena área) */
@@ -234,7 +333,34 @@ export function advanceBall(s: MatchState, dt: number): PlayerMatchState | undef
     return undefined;
   }
   const sp = Math.hypot(b.vel.x, b.vel.y);
-  if (sp > 0) {
+  if (b.flight) {
+    // bola no ar: velocidade horizontal constante, altura em parábola
+    const f = b.flight;
+    const h = Math.min(dt, f.remaining);
+    b.pos = { x: b.pos.x + b.vel.x * h, y: b.pos.y + b.vel.y * h };
+    f.remaining -= h;
+    const u = 1 - f.remaining / f.total;
+    b.z = Math.max(0, 4 * f.apex * u * (1 - u));
+    if (f.remaining <= 1e-9) {
+      const k = sp > 0 ? PASS_PARAMS.landingSpeed / sp : 0;
+      b.vel = { x: b.vel.x * k, y: b.vel.y * k };
+      b.z = 0;
+      delete b.flight;
+    }
+    const out = b.pos.x <= 0 || b.pos.x >= PITCH_LENGTH || b.pos.y <= 0 || b.pos.y >= PITCH_WIDTH;
+    if (out && s.autoPlay) {
+      const last = b.lastTouchSide ?? 'home';
+      ballOutOfPlay(s, { x: b.pos.x, y: b.pos.y }, last, b.cornerOrigin ?? 'loose');
+      return s.ball.carrierId ? s.players.find((p) => p.playerId === s.ball.carrierId) : undefined;
+    }
+    if (out) {
+      b.pos = { x: Math.max(0, Math.min(PITCH_LENGTH, b.pos.x)), y: Math.max(0, Math.min(PITCH_WIDTH, b.pos.y)) };
+      b.vel = { x: 0, y: 0 };
+      b.z = 0;
+      delete b.flight;
+    }
+    if (b.z > PASS_PARAMS.controlHeight) return undefined; // alta demais para dominar/desviar
+  } else if (sp > 0) {
     const nsp = Math.max(0, sp - BALL_PARAMS.rollingDecel * dt);
     const avgSp = (sp + nsp) / 2;
     b.pos = { x: b.pos.x + (b.vel.x / sp) * avgSp * dt, y: b.pos.y + (b.vel.y / sp) * avgSp * dt };
@@ -252,7 +378,7 @@ export function advanceBall(s: MatchState, dt: number): PlayerMatchState | undef
       b.vel = { x: 0, y: 0 };
     }
   }
-  if (s.autoPlay && b.intendedReceiverId && b.passerId && !b.deflectChecked) {
+  if (s.autoPlay && b.intendedReceiverId && b.passerId && !b.deflectChecked && !b.flight) {
     const deflected = tryPassDeflection(s);
     if (deflected) return undefined;
   }

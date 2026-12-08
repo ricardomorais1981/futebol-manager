@@ -188,3 +188,11 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   .escalacao .info { width: 32px; height: 32px; }
 }
 .eventos li.recente .min { color: #d5dfc4; }
+/* 08/12: faixa do intervalo, instruções sem efeito e selects longos de substituição */
+.faixa-intervalo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #1f262e; border-left: 4px solid #ffe14d; border-radius: 8px; padding: 8px 12px; font-size: 14px; }
+.faixa-intervalo button { background: #2a333d; color: #e8ecef; border: 1px solid #3a4652; border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+.sem-efeito { color: #ffb86b; font-size: 11px; }
+.substituicoes label { min-width: 0; max-width: 100%; }
+.substituicoes select { max-width: 100%; min-width: 0; }
+@media (pointer: coarse) { .faixa-intervalo button { min-height: 40px; } }
+.faixa-intervalo button.principal { background: #2e7d32; border-color: #3fa046; color: #fff; font-weight: 600; }

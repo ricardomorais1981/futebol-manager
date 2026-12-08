@@ -12,11 +12,11 @@
  * define fórmulas: TODOS os números em DECISION_PARAMS são PROVISÓRIOS.
  * Ainda não usam as instruções coletivas (circulação, verticalidade…) — TODO.
  */
-import { BALL_PARAMS, RESTART_PARAMS, applyShortPass, attachBall, ballOutOfPlay } from './ball';
+import { BALL_PARAMS, PASS_PARAMS, RESTART_PARAMS, applyLongBall, applyShortPass, attachBall, ballOutOfPlay, launchBall, launchTargetFor } from './ball';
 import { wideShareOf, gkPositioningZOffset, SHOOTING_PARAMS, SHOT_TRAJECTORY_PARAMS, shotTargetPoint, shotBlocker, reboundVelocity, goalkeeperParryChance, typicalXg, goalkeeperReachOf, chanceQuality, goalkeeperCoverage, finisherRating, geometricInputs, goalProbability, goalkeeperRating } from './shooting';
 import { maxSpeedOf } from './movement';
 import { createRng, nextFloat, nextGaussian } from './rng';
-import { PITCH_LENGTH, PITCH_WIDTH, type TeamSetup, type MatchState, type Player, type PlayerMatchState, type ShotOutcome, type Side, type Vec2, type WithBallInstructionKey, type WithoutBallInstructionKey } from './types';
+import { PITCH_LENGTH, PITCH_WIDTH, type TeamSetup, type IndividualInstructions, type IndividualWithBallKey, type IndividualWithoutBallKey, type MatchState, type Player, type PlayerMatchState, type ShotOutcome, type Side, type Vec2, type WithBallInstructionKey, type WithoutBallInstructionKey } from './types';
 
 export const DECISION_PARAMS = {
   /** tempo (s) com a bola antes de decidir, para Tomada de decisão 1 e 100 */
@@ -106,6 +106,51 @@ export const DECISION_INSTRUCTION_PARAMS = {
   pressPerLevel: 0.12,
 } as const;
 
+/**
+ * Instruções cujo efeito o documento/respostas descrevem. Todos os números PROVISÓRIOS; no valor
+ * neutro (coletiva 5) ou desativada (individual) não há efeito.
+ */
+export const DESCRIBED_INSTRUCTION_PARAMS = {
+  /** 36/46 e 67: nota mínima para passar + k·(nível−5) (0 = prioriza passe; 10 = prioriza conduzir) */
+  progressionMinScorePerLevel: 0.25,
+  /** 36/46 e 67: tempo máximo segurando a bola × (1 + k·(nível−5)) */
+  progressionHoldPerLevel: 0.1,
+  /** 55: pressionador se desloca de lado (m por ponto) para fechar o lado oposto ao desejado */
+  pressDirectionMetersPerLevel: 0.3,
+  /** 55: bônus na nota do passe para o lado desejado, por ponto, com o portador pressionado na saída */
+  pressDirectionScorePerLevel: 0.12,
+  /** 51: sob pressão (adversário a até `clearanceRadius` m) no próprio terço, chance de chutão = k·(nível−5) */
+  clearanceChancePerLevel: 0.12,
+  clearanceRadius: 3,
+  clearanceDistance: 45,
+  /** 85: peso da progressão × (1 + k·intensidade) */
+  preferForwardPerLevel: 0.1,
+  /** 86: tempo "percebido" para chegar × (1 − k·intensidade) */
+  pressCarrierPerLevel: 0.05,
+  /** 99: tentativas de desarme × (1 + k·(intensidade−5)) */
+  duelIntensityPerLevel: 0.15,
+  /** risco na nota: passe longo (por 10 m acima de 30 m) e lançamento; teto do ganho de campo do lançamento (÷10 m) */
+  longPassPenalty: 1.5,
+  launchPenalty: 0.2,
+  longProgressCap: 2,
+} as const;
+
+/** Lista das instruções que HOJE têm algum efeito no motor (para a interface marcar as demais). */
+export const COLLECTIVE_INSTRUCTIONS_WITH_EFFECT: readonly (WithBallInstructionKey | WithoutBallInstructionKey)[] = [
+  'attackWidth', 'attackDepth', 'attackCirculationSpeed', 'attackVerticality', 'shotFrequency',
+  'midOffensiveSupport', 'midCompactness', 'midBallProgression', 'midCirculationSpeed',
+  'defOffensiveSupport', 'defWidth', 'defBallProgression', 'defCirculationSpeed', 'defLongClearance',
+  'pressOnDefenders', 'blockHeight', 'pressDirection', 'compactness', 'midPressIntensity', 'midfieldHeight',
+  'defensiveLineHeight', 'defPressIntensity', 'lineWidth',
+];
+export const INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT: readonly (IndividualWithBallKey | IndividualWithoutBallKey)[] = [
+  'ballCarrying', 'shotFrequency', 'stayForward', 'preferForwardPass', 'pressCarrier', 'dropToDefend', 'duelIntensity',
+];
+
+function individualOf(s: MatchState, ps: PlayerMatchState): IndividualInstructions | undefined {
+  return (ps.side === 'home' ? s.homeSetup : s.awaySetup).individualInstructions?.[ps.playerId];
+}
+
 /** Terço do campo em que o portador está, do ponto de vista do time dele: 0 defensivo, 1 meio, 2 ofensivo. */
 export function thirdOf(s: MatchState, ps: PlayerMatchState): 0 | 1 | 2 {
   const dir = attackDirection(ps.side, s.period);
@@ -144,32 +189,60 @@ function distToSegment(p: Vec2, a: Vec2, b: Vec2): number {
 export interface PassOption {
   receiverId: string;
   score: number; // nota "real" (sem ruído)
+  /** resp. 6: curto (≤ 20 m), longo (20–40 m, no pé) ou lançamento (> 30 m, pelo alto, no espaço) */
+  kind: 'short' | 'long' | 'launch';
 }
 
-/** Avalia as opções de passe curto do portador (sem ruído). Exportada para testes/calibração. */
+/** Avalia as opções de passe (curto, longo, lançamento) do portador (sem ruído). Exportada para testes/calibração. */
 export function evaluatePassOptions(s: MatchState, carrier: PlayerMatchState): PassOption[] {
   const dir = attackDirection(carrier.side, s.period);
   const opponents = s.players.filter((p) => p.side !== carrier.side);
   const out: PassOption[] = [];
+  const K = DESCRIBED_INSTRUCTION_PARAMS;
+  const fwdLevel = individualOf(s, carrier)?.withBall?.preferForwardPass ?? 0;
+  const vert = Math.max(0, 1 + DECISION_INSTRUCTION_PARAMS.verticalityPerLevel * withBallLevel(s, carrier.side, 'attackVerticality')) * (1 + K.preferForwardPerLevel * fwdLevel);
+  const pd = pressDirectionOf(s, carrier.side === 'home' ? 'away' : 'home');
+  const sideBias = s.ball.presserId && thirdOf(s, carrier) < 2 ? K.pressDirectionScorePerLevel * pd.delta * pd.rightY : 0;
   for (const mate of s.players) {
     if (mate.side !== carrier.side || mate.playerId === carrier.playerId) continue;
     const d = dist(mate.pos, s.ball.pos);
-    if (d < DECISION_PARAMS.minPassDistance || d > BALL_PARAMS.shortPassMaxDistance) continue;
-    let laneMin = Infinity;
-    let open = Infinity;
-    for (const o of opponents) {
-      laneMin = Math.min(laneMin, distToSegment(o.pos, s.ball.pos, mate.pos));
-      open = Math.min(open, dist(o.pos, mate.pos));
+    if (d < DECISION_PARAMS.minPassDistance || d > PASS_PARAMS.launchMaxDistance) continue;
+    const forward = (mate.pos.x - carrier.pos.x) * dir;
+    const kinds: PassOption['kind'][] = [];
+    if (d <= PASS_PARAMS.shortMaxDistance) kinds.push('short');
+    else if (d <= PASS_PARAMS.longMaxDistance) kinds.push('long');
+    if (d > PASS_PARAMS.launchMinDistance && forward > 0 && !mate.isGoalkeeper) kinds.push('launch');
+    for (const kind of kinds) {
+      const target = kind === 'launch' ? launchTargetFor(s, mate) : mate.pos;
+      let laneMin = Infinity;
+      let open = Infinity;
+      for (const o of opponents) {
+        laneMin = Math.min(laneMin, distToSegment(o.pos, s.ball.pos, target));
+        open = Math.min(open, dist(o.pos, target));
+      }
+      // lançamento vai por cima: a linha de passe não conta
+      const lane = kind === 'launch' ? 0 : Math.min(1, laneMin / DECISION_PARAMS.laneMargin);
+      let progress = ((target.x - carrier.pos.x) * dir) / 10;
+      if (kind === 'launch') progress = Math.min(progress, K.longProgressCap);
+      const openness = Math.min(2, open / 5);
+      // 20–30 m no pé pesa como antes; o risco do passe longo cresce só acima de 30 m
+      const risk = kind === 'long' ? (K.longPassPenalty * Math.max(0, d - PASS_PARAMS.launchMinDistance)) / 10 : kind === 'launch' ? K.launchPenalty : 0;
+      let score = DECISION_PARAMS.weightProgress * vert * progress + DECISION_PARAMS.weightOpenness * openness + DECISION_PARAMS.weightLane * lane - risk;
+      // 55: pressionado na saída, o lado que o adversário deixa aberto fica mais atraente
+      if (sideBias !== 0) score += sideBias * Math.sign(target.y - carrier.pos.y);
+      out.push({ receiverId: mate.playerId, score, kind });
     }
-    const lane = Math.min(1, laneMin / DECISION_PARAMS.laneMargin);
-    const progress = ((mate.pos.x - carrier.pos.x) * dir) / 10;
-    const openness = Math.min(2, open / 5);
-    const vert = Math.max(0, 1 + DECISION_INSTRUCTION_PARAMS.verticalityPerLevel * withBallLevel(s, carrier.side, 'attackVerticality'));
-    const score =
-      DECISION_PARAMS.weightProgress * vert * progress + DECISION_PARAMS.weightOpenness * openness + DECISION_PARAMS.weightLane * lane;
-    out.push({ receiverId: mate.playerId, score });
   }
   return out;
+}
+
+/**
+ * 55 Direcionamento da pressão do time `defSide`: nível − 5 (negativo = para a esquerda, positivo =
+ * direita) e o sinal do eixo y correspondente à DIREITA do time que pressiona (PROVISÓRIO: o
+ * documento não diz de quem é a esquerda/direita).
+ */
+function pressDirectionOf(s: MatchState, defSide: Side): { delta: number; rightY: 1 | -1 } {
+  return { delta: withoutBallLevel(s, defSide, 'pressDirection'), rightY: attackDirection(defSide, s.period) > 0 ? -1 : 1 };
 }
 
 /**
@@ -187,6 +260,7 @@ export function carrierDecision(s: MatchState, carrier: PlayerMatchState): strin
   }
   if (s.timeSeconds + 1e-9 < b.nextDecisionAt) return undefined;
   if (tryShot(s, carrier)) return undefined;
+  if (tryClearance(s, carrier)) return undefined;
   const options = evaluatePassOptions(s, carrier);
   const rng = createRng(s.rngState);
   const sd = lerp(DECISION_PARAMS.perceptionSdMax, DECISION_PARAMS.perceptionSdMin, pl.attributes.technical.vision);
@@ -201,12 +275,46 @@ export function carrierDecision(s: MatchState, carrier: PlayerMatchState): strin
   }
   s.rngState = rng.state;
   const held = s.timeSeconds - (b.carrierSince ?? s.timeSeconds);
-  if (best && (bestPerceived >= DECISION_PARAMS.minScore || held >= DECISION_PARAMS.forcePassAfterSeconds)) {
-    applyShortPass(s, carrier.playerId, best.receiverId);
+  const prog = progressionDeltaOf(s, carrier);
+  const minScore = DECISION_PARAMS.minScore + DESCRIBED_INSTRUCTION_PARAMS.progressionMinScorePerLevel * prog;
+  const maxHold = DECISION_PARAMS.forcePassAfterSeconds * (1 + DESCRIBED_INSTRUCTION_PARAMS.progressionHoldPerLevel * prog);
+  if (best && (bestPerceived >= minScore || held >= maxHold)) {
+    if (best.kind === 'short') applyShortPass(s, carrier.playerId, best.receiverId);
+    else applyLongBall(s, carrier.playerId, best.receiverId, best.kind);
     return best.receiverId;
   }
   b.nextDecisionAt = s.timeSeconds + DECISION_PARAMS.recheckSeconds;
   return undefined;
+}
+
+/** 36/46 (progressão do terço do portador) ou 67 individual (tem prioridade): nível − 5. O goleiro não conduz. */
+export function progressionDeltaOf(s: MatchState, carrier: PlayerMatchState): number {
+  if (carrier.isGoalkeeper) return 0;
+  const own = individualOf(s, carrier)?.withBall?.ballCarrying;
+  if (own !== undefined) return own - 5;
+  const third = thirdOf(s, carrier);
+  return third === 2 ? 0 : withBallLevel(s, carrier.side, third === 0 ? 'defBallProgression' : 'midBallProgression');
+}
+
+/**
+ * 51 Chutão para frente: preferência por afastar a bola sob pressão (no próprio terço). PROVISÓRIO:
+ * como o neutro (5) mantém o jogo como antes, só níveis 6–10 produzem chutões.
+ */
+export function tryClearance(s: MatchState, carrier: PlayerMatchState): boolean {
+  const K = DESCRIBED_INSTRUCTION_PARAMS;
+  const delta = withBallLevel(s, carrier.side, 'defLongClearance');
+  if (delta <= 0 || thirdOf(s, carrier) !== 0) return false;
+  if (!s.players.some((p) => p.side !== carrier.side && dist(p.pos, carrier.pos) <= K.clearanceRadius)) return false;
+  const rng = createRng(s.rngState);
+  const draw = nextFloat(rng);
+  s.rngState = rng.state;
+  if (draw >= K.clearanceChancePerLevel * delta) return false;
+  const dir = attackDirection(carrier.side, s.period);
+  const target = { x: Math.max(3, Math.min(PITCH_LENGTH - 3, carrier.pos.x + dir * K.clearanceDistance)), y: carrier.pos.y };
+  const pl = s.roster[carrier.playerId]!;
+  launchBall(s, carrier, target, pl.attributes.technical.launching);
+  s.events.push({ t: s.timeSeconds, type: 'pass', side: carrier.side, text: `Chutão: ${pl.name}` });
+  return true;
 }
 
 /** Ponto-alvo do portador que conduz: à frente, rumo ao gol adversário, sem passar do limite. PROVISÓRIO. */
@@ -220,6 +328,8 @@ export function carryTarget(s: MatchState, carrier: PlayerMatchState): Vec2 {
 /** Posição prevista da bola livre daqui a `t` s (rolando com desaceleração). */
 export function predictBall(s: MatchState, t: number): Vec2 {
   const b = s.ball;
+  // bola no ar: o ponto de encontro é onde ela cai (ninguém a alcança antes)
+  if (b.flight) return { x: Math.max(0, Math.min(PITCH_LENGTH, b.flight.to.x)), y: Math.max(0, Math.min(PITCH_WIDTH, b.flight.to.y)) };
   const sp = Math.hypot(b.vel.x, b.vel.y);
   if (sp <= 0) return { ...b.pos };
   const tt = Math.min(t, sp / BALL_PARAMS.rollingDecel);
@@ -312,19 +422,26 @@ export function choosePressers(s: MatchState, carrier: PlayerMatchState): { id: 
   const pkey = (['pressOnDefenders', 'midPressIntensity', 'defPressIntensity'] as const)[thirdOf(s, carrier)];
   const delta = withoutBallLevel(s, defSide, pkey); // nível − 5
   const n = maxPressersForLevel(delta + 5);
-  if (n <= 0) return [];
+  const own = (ps: PlayerMatchState) => individualOf(s, ps)?.withoutBall?.pressCarrier ?? 0;
+  const forced = s.players.some((p) => p.side === defSide && !p.isGoalkeeper && own(p) > 0);
+  if (n <= 0 && !forced) return [];
   const reach = DECISION_PARAMS.pressMaxDistance * Math.max(0, 1 + DECISION_INSTRUCTION_PARAMS.pressPerLevel * delta);
   const cands: { ps: PlayerMatchState; t: number }[] = [];
   for (const ps of s.players) {
     if (ps.side === carrier.side || ps.isGoalkeeper) continue;
     if (dist(ps.pos, carrier.pos) > reach) continue;
-    cands.push({ ps, t: dist(ps.pos, carrier.pos) / Math.max(1, maxSpeedOf(s.roster[ps.playerId]!, ps.energy)) });
+    if (n <= 0 && own(ps) <= 0) continue; // time não pressiona: só quem tem a instrução individual 86
+    const t = dist(ps.pos, carrier.pos) / Math.max(1, maxSpeedOf(s.roster[ps.playerId]!, ps.energy));
+    cands.push({ ps, t: t * (1 - DESCRIBED_INSTRUCTION_PARAMS.pressCarrierPerLevel * own(ps)) });
   }
   cands.sort((a, b) => a.t - b.t);
   const dir = attackDirection(carrier.side, s.period);
-  return cands.slice(0, n).map((c, i) => ({
+  // 55: o 1º pressionador fecha o lado oposto ao que o time quer que o adversário use (saída: terços 0 e 1)
+  const pd = pressDirectionOf(s, defSide);
+  const offY = thirdOf(s, carrier) < 2 ? -DESCRIBED_INSTRUCTION_PARAMS.pressDirectionMetersPerLevel * pd.delta * pd.rightY : 0;
+  return cands.slice(0, Math.max(1, n)).map((c, i) => ({
     id: c.ps.playerId,
-    target: i === 0 ? { x: carrier.pos.x + dir * DECISION_PARAMS.pressStandOffMeters, y: carrier.pos.y } : { ...carrier.pos },
+    target: i === 0 ? { x: carrier.pos.x + dir * DECISION_PARAMS.pressStandOffMeters, y: carrier.pos.y + offY } : { ...carrier.pos },
   }));
 }
 
@@ -349,7 +466,9 @@ export function tackleChance(defender: Player, carrier: Player): number {
 export function tryTackle(s: MatchState, carrier: PlayerMatchState, presser: PlayerMatchState, dt: number): boolean {
   if (dist(carrier.pos, presser.pos) > DECISION_PARAMS.tackleRange) return false;
   const rng = createRng(s.rngState);
-  const attempt = nextFloat(rng) < DECISION_PARAMS.tackleAttemptsPerSecond * dt;
+  const duel = individualOf(s, presser)?.withoutBall?.duelIntensity;
+  const intensity = duel === undefined ? 1 : Math.max(0, 1 + DESCRIBED_INSTRUCTION_PARAMS.duelIntensityPerLevel * (duel - 5));
+  const attempt = nextFloat(rng) < DECISION_PARAMS.tackleAttemptsPerSecond * intensity * dt;
   let ok = false;
   if (attempt) ok = nextFloat(rng) < tackleChance(s.roster[presser.playerId]!, s.roster[carrier.playerId]!) * tackleFatigueFactor(presser.energy);
   s.rngState = rng.state;
@@ -431,7 +550,9 @@ export function tryShot(s: MatchState, carrier: PlayerMatchState): ShotOutcome |
     st.chancesCreated++;
   }
   const value = shotDecisionValue(shooter, carrier.energy, inp.distance, pOpDecision);
-  if (!(value > shotDecisionThreshold(withBallLevel(s, carrier.side, 'shotFrequency') + 5))) return undefined;
+  // 5.5: a instrução individual 69, se ativada, vale no lugar da coletiva 33 para este jogador
+  const level = individualOf(s, carrier)?.withBall?.shotFrequency ?? withBallLevel(s, carrier.side, 'shotFrequency') + 5;
+  if (!(value > shotDecisionThreshold(level))) return undefined;
   const A = finisherRating(shooter, { header: false, distance: inp.distance });
   const G = goalkeeperRating(s.roster[inp.gk.playerId]!);
   const rng = createRng(s.rngState);

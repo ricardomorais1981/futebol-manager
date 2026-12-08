@@ -52,7 +52,7 @@ test('autoPlay: saída entrega a bola ao time da casa; a partida joga sozinha (p
   const passes = s.events.filter((e) => e.type === 'pass');
   assert.ok(passes.length >= 30, `passes em 10 min: ${passes.length}`);
   assert.ok(seen.has('home') && seen.has('away'), 'os dois times tiveram a posse');
-  assert.ok(passes.every((e) => e.text.startsWith('Passe curto: ')));
+  assert.ok(passes.every((e) => /^(Passe curto|Passe longo|Lançamento): /.test(e.text)));
 });
 
 test('autoPlay: determinístico com a mesma semente', () => {

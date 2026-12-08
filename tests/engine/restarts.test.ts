@@ -132,7 +132,7 @@ test('Escanteio após defesa/bloqueio: semente fixa gera escanteios (> 0), deter
 
 test('Escanteio após defesa/bloqueio: em amostra grande as frações ficam perto de 20% das defesas e 30% dos bloqueios', () => {
   let saves = 0, saveCorners = 0, blocks = 0, blockCorners = 0;
-  for (let seed = 1; seed <= 16; seed++) {
+  for (let seed = 1; seed <= 22; seed++) {
     const [home, away] = createDemoClubs(2026);
     let s = createMatch(home, away, { seed, autoPlay: true });
     for (let i = 0; i < 54000 && !s.finished; i += 10) s = step(s, 1);

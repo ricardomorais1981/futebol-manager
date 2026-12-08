@@ -22,6 +22,8 @@ export interface PartidaView {
   segundos: number; // tempo de jogo decorrido
   posse?: 0 | 1 | null;
   periodo?: 'primeiro' | 'intervalo' | 'segundo' | 'fim';
+  /** o jogo está parado no intervalo (antes de começar o 2º tempo) */
+  noIntervalo?: boolean;
   /** eventos do motor (texto já em português), do mais antigo ao mais recente */
   eventos?: { segundos: number; texto: string; tipo?: string; lado?: 0 | 1; origem?: string; /** decisão da IA do adversário (troca ou mudança tática) */ ia?: boolean }[];
   /** segundos de jogo com a posse de cada lado (contados pela interface; TODO: vir do motor na Fase 9, item 142) */

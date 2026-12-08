@@ -4,7 +4,7 @@
 // Alteração em jogo (item 145): "Aplicar na partida" muda os jogadores alterados com
 // setPlayerIndividualInstructions (tempo de reação do motor), sem reiniciar.
 import { useState } from 'react';
-import { INDIVIDUAL_INSTRUCTION_LABELS_PT, INDIVIDUAL_WITH_BALL_KEYS, INDIVIDUAL_WITHOUT_BALL_KEYS, FORMATIONS } from '../game-engine/index';
+import { INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT, INDIVIDUAL_INSTRUCTION_LABELS_PT, INDIVIDUAL_WITH_BALL_KEYS, INDIVIDUAL_WITHOUT_BALL_KEYS, FORMATIONS } from '../game-engine/index';
 import type { IndividualInstructions, TeamSetup } from '../game-engine/types';
 import type { FontePartida } from './fonte';
 import { t } from './i18n';
@@ -74,7 +74,8 @@ export function InstrucoesIndividuais({ esc, ind, lado, aoAplicar, aoAlterarEmJo
             <label key={k} className={`tat-linha ind ${ativa ? '' : 'desativada'}`}>
               <input type="checkbox" checked={ativa} data-testid={`ind-${grupo}-${k}-ativa`}
                 onChange={() => mudar(grupo, k, ativa ? null : 5)} />
-              <span className="rot">{(INDIVIDUAL_INSTRUCTION_LABELS_PT as Record<string, string>)[k] ?? k}</span>
+              <span className="rot">{(INDIVIDUAL_INSTRUCTION_LABELS_PT as Record<string, string>)[k] ?? k}
+                {!(INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT as readonly string[]).includes(k) && <small className="sem-efeito" data-testid="sem-efeito-ind">{t('semEfeito')}</small>}</span>
               <input type="range" min={0} max={10} step={1} value={ativa ? vals[k] : 5} disabled={!ativa} data-testid={`ind-${grupo}-${k}`}
                 onChange={(e: { target: { value: string } }) => mudar(grupo, k, Number(e.target.value))} />
               <span className="val">{ativa ? vals[k] : '—'}</span>

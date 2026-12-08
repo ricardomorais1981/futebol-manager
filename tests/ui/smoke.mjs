@@ -15,6 +15,9 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FALHA'} ${msg}`); if
 
 execFileSync(join(root, 'node_modules/.bin/tsx'), [join(root, 'tests/ui/unit.ts')], { stdio: 'inherit' });
 execFileSync(process.execPath, [join(root, 'scripts/build.mjs')], { stdio: 'inherit' });
+// sementes escolhidas na hora, para o teste não quebrar a cada recalibração do motor
+const sementes = JSON.parse(execFileSync(join(root, 'node_modules/.bin/tsx'), [join(root, 'tests/ui/sementes.ts')]).toString().trim());
+console.log('sementes do teste:', JSON.stringify(sementes));
 
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
 try {
@@ -54,6 +57,9 @@ try {
     return r;
   });
   for (const [nome, branco] of Object.entries(brancos)) ok(branco, `linha desenhada em ${nome}`);
+
+  const baseControles = await page.$eval('[data-testid=btn-iniciar]', (b) => b.getBoundingClientRect().bottom);
+  ok(baseControles <= 820, `controles visíveis sem rolar a 1280x820 (base ${Math.round(baseControles)})`);
 
   // redimensionamento
   await page.setViewportSize({ width: 800, height: 700 });
@@ -327,8 +333,8 @@ try {
 
   // Fase 7: gol destacado no placar e na lista (semente 9: o motor marca um gol aos ~23 s de jogo)
   if (fonte === 'motor') {
-    // semente 30: 1º gol aos ~43 s de jogo (motor de 05/12, novas origens de escanteio; a calibração muda → trocar a semente)
-    await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?seed=30');
+    // semente com o 1º gol cedo (tests/ui/sementes.ts)
+    await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + `?seed=${sementes.gol}`);
     await page.waitForSelector('canvas#campo');
     await page.click('[data-testid=vel-4]');
     await page.click('[data-testid=btn-iniciar]');
@@ -350,7 +356,7 @@ try {
       } else console.log('AVISO motor sem lastShot (trajetória do chute): nada a desenhar');
       await page.screenshot({ path: join(shots, '12-gol.png'), fullPage: true });
     } else {
-      ok(false, '[motor] gol não apareceu em 40 s com ?seed=30 (o motor mudou? atualizar a semente do teste)');
+      ok(false, `[motor] gol não apareceu em 40 s com ?seed=${sementes.gol}`);
     }
   }
 
@@ -387,6 +393,21 @@ try {
     const noInt = await page.evaluate(() => ({ p: window.__fm.ler().periodo, s: window.__fm.ler().segundos, r: window.__fm.rodando() }));
     ok(noInt.p === 'segundo' && !noInt.r && Math.abs(noInt.s - 6) < 0.3, `[motor] pausa sozinho no intervalo (relógio ${noInt.s.toFixed(2)} s, rodando=${noInt.r})`);
     ok(/Continuar/.test(await page.textContent('[data-testid=btn-iniciar]') ?? ''), 'botão vira "Continuar" no intervalo');
+    // 08/12: o intervalo é indicado no placar e numa faixa com atalhos para trocas e tática
+    ok((await page.textContent('.periodo')) === 'Intervalo' && (await page.locator('[data-testid=faixa-intervalo]').count()) === 1, 'placar mostra "Intervalo" e a faixa do intervalo aparece');
+    await page.screenshot({ path: join(shots, '23-intervalo.png') });
+    await page.click('[data-testid=int-subs]');
+    const opSai = await page.$$eval('[data-testid=sub-sai] option', (l) => l.map((o) => o.textContent));
+    const opEntra = await page.$$eval('[data-testid=sub-entra] option', (l) => l.map((o) => o.textContent));
+    ok(opSai.length === 11 && opSai.every((x) => /Energia \d+/.test(x)) && opEntra.every((x) => /adeq\. \d+/.test(x)), 'substituição mostra energia de quem sai e adequação de quem entra');
+    await page.click('[data-testid=aba-partida]');
+    ok((await page.locator('[data-testid=int-continuar]').count()) === 1, 'faixa do intervalo tem o botão Continuar');
+    await page.click('[data-testid=int-tatica]');
+    const semEf = await page.locator('[data-testid=sem-efeito]').count();
+    const { colet } = await page.evaluate(() => ({ colet: document.querySelectorAll('input[data-testid^=tat-com-], input[data-testid^=tat-sem-]').length }));
+    ok(semEf > 0 && semEf < colet, `Tática marca as instruções ainda sem efeito (${semEf} de ${colet})`);
+    await page.screenshot({ path: join(shots, '24-tatica-sem-efeito.png') });
+    await page.click('[data-testid=aba-partida]');
     await page.click('[data-testid=btn-iniciar]');
     await page.waitForFunction(() => window.__fm.ler().periodo === 'fim', null, { timeout: 10000 }).catch(() => {});
     const fim = await page.evaluate(() => window.__fm.ler());
@@ -400,6 +421,7 @@ try {
     ok(resumo !== null && resumo.includes(`${fim.placar[0]} – ${fim.placar[1]}`), 'resumo de fim de jogo com o placar final');
     const nGolsResumo = await page.$$eval('[data-testid=resumo-gols] li:not(.vazio)', (l) => l.length);
     ok(nGolsResumo === fim.placar[0] + fim.placar[1], `resumo lista todos os gols (${nGolsResumo})`);
+    ok(await page.evaluate(() => document.querySelector('[data-testid=resumo-final]').getBoundingClientRect().top < document.getElementById('campo').getBoundingClientRect().top), 'resumo de fim de jogo aparece acima do campo');
     ok((await page.getAttribute('[data-testid=eventos]', 'role')) === 'log' && (await page.getAttribute('[data-testid=gols]', 'aria-live')) === 'polite', 'eventos (role=log) e placar (aria-live) acessíveis');
     ok((await page.getAttribute('[data-testid=vel-4]', 'aria-pressed')) === 'true', 'velocidade ativa com aria-pressed');
     await page.screenshot({ path: join(shots, '04-fim-de-jogo.png'), fullPage: true });
@@ -541,9 +563,9 @@ try {
 
   // resp. 9 (01/12): trajetória do chute só com o Modo análise; resp. 14: escalação do adversário vem da IA (aiTeamSetup)
   if (fonte === 'motor') {
-    await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?seed=45');
+    await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + `?seed=${sementes.gol}`);
     await page.waitForSelector('canvas#campo');
-    const t = await page.evaluate(() => { for (let i = 0; i < 3000; i++) { window.__fm.avancar(0.1); if (window.__fm.ler().ultimoChute) return window.__fm.ler().ultimoChute.segundos; } return null; });
+    const t = await page.evaluate(() => { for (let i = 0; i < 3000; i++) { window.__fm.avancar(0.1); if (window.__fm.ler().ultimoChute?.resultado === 'goal') return window.__fm.ler().ultimoChute.segundos; } return null; });
     ok(t !== null, `chute alcançado por passo manual (aos ${t} s)`);
     const amarelo = () => page.$eval('canvas#campo', (c) => {
       const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
@@ -578,11 +600,11 @@ try {
     ok(!!resumoIA && (nDest > 0) === /mudou \d+/.test(resumoIA), `painel da tática da IA: resumo coerente com o destaque (${nDest} linha(s) destacadas)`);
     await page.click('[data-testid=tat-lado-0]');
     ok((await page.locator('[data-testid=ia-resumo]').count()) === 0, 'painel da IA só no lado bloqueado');
-    // semente 1: a IA muda a tática em jogo -> linhas destacadas com o valor inicial
-    await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?bloq=1&seed=1');
+    // semente em que a IA muda a tática em jogo -> linhas destacadas com o valor inicial
+    await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + `?bloq=1&seed=${sementes.tatica}`);
     await page.waitForSelector('canvas#campo');
     const mudouTat = await page.evaluate(() => { for (let i = 0; i < 60000; i++) { window.__fm.avancar(0.1); const l = window.__fm.ler(); if (l.eventos.some((e) => e.tipo === 'tacticChange')) return true; if (l.periodo === 'fim') break; } return false; });
-    ok(mudouTat, 'semente 1 (bloq=1): IA mudou a tática em jogo');
+    ok(mudouTat, `semente ${sementes.tatica} (bloq=1): IA mudou a tática em jogo`);
     await page.click('[data-testid=aba-tatica]');
     await page.click('[data-testid=tat-lado-1]');
     const nDest2 = await page.locator('.tat-linha.mudou').count();

@@ -3,7 +3,7 @@
 // setCollectiveInstructions do motor (alteração tática). Validação: validateCollectiveInstructions.
 // Rótulos em português: INSTRUCTION_LABELS_PT (do motor).
 import { useState } from 'react';
-import { LOOSE_BALL_CHASERS_LABEL_PT, LOOSE_BALL_CHASERS_MAX, INSTRUCTION_LABELS_PT, WITH_BALL_INSTRUCTION_KEYS, WITHOUT_BALL_INSTRUCTION_KEYS } from '../game-engine/index';
+import { COLLECTIVE_INSTRUCTIONS_WITH_EFFECT, LOOSE_BALL_CHASERS_LABEL_PT, LOOSE_BALL_CHASERS_MAX, INSTRUCTION_LABELS_PT, WITH_BALL_INSTRUCTION_KEYS, WITHOUT_BALL_INSTRUCTION_KEYS } from '../game-engine/index';
 import type { CollectiveInstructions } from '../game-engine/types';
 import type { FontePartida } from './fonte';
 import { t } from './i18n';
@@ -31,6 +31,7 @@ function Coluna({ titulo, chaves, grupos, valores, mudar, prefixo, inicial }: {
           {chaves.slice(a, b).map((k) => (
             <label key={k} className={`tat-linha${inicial && inicial[k] !== valores[k] ? ' mudou' : ''}`} data-mudou={inicial && inicial[k] !== valores[k] ? '1' : undefined}>
               <span className="rot">{(INSTRUCTION_LABELS_PT as Record<string, string>)[k] ?? k}
+                {!(COLLECTIVE_INSTRUCTIONS_WITH_EFFECT as readonly string[]).includes(k) && <small className="sem-efeito" data-testid="sem-efeito">{t('semEfeito')}</small>}
                 {k === 'pressDirection' && <small className="dica-escala">{t('escalaDirecao')}</small>}</span>
               <input type="range" min={0} max={10} step={1} value={valores[k]} data-testid={`${prefixo}-${k}`}
                 onChange={(e: { target: { value: string } }) => mudar(k, Number(e.target.value))} />

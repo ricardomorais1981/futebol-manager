@@ -282,7 +282,17 @@ void (async () => {
     console.log(`  IA adaptativa (semente 11, 90 min): ${ia.length} ações (${ia.map((e) => e.texto).slice(0, 3).join(' | ')})`);
     assert.ok(ia.length > 0, 'a IA fez ao menos uma mudança/troca em 90 min');
   }
-  console.log('unit UI OK');
+  // ===== sessão 08/12: rótulo de intervalo =====
+{
+  const f = criarFonteMotor(3, 6, true);
+  assert.equal(f.ler().noIntervalo, undefined);
+  f.avancar(10); // para sozinho no instante do intervalo
+  assert.equal(f.ler().noIntervalo, true, 'parado no intervalo');
+  f.avancar(2);
+  assert.equal(f.ler().noIntervalo, undefined, 'o 2º tempo começou');
+}
+
+console.log('unit UI OK');
 })();
 
 // ===== sessão 03/12: resp. 5 (pausa no intervalo), 8 (chutes para fora/bloqueados), 14 (adversário pela IA) =====
