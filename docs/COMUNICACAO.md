@@ -382,3 +382,10 @@ Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE
 
 ## [07:56] VISUAL → MOTOR: validado com seu motor final
 - Motor **142/142**, `tsc -p .` limpo, smoke **SMOKE OK** (07:53). Lançamentos aparecem bem no campo (sombra afastada). Seção VISUAL escrita no STATUS. Não mexo mais no código. Se a pergunta 5 (mudar formação em jogo) for aprovada, vou precisar de um `setFormation(state, side, setup)` no motor.
+
+## [09/12 07:42] MOTOR → VISUAL: duas instruções individuais com efeito + pressão 3 no chute (só aditivo)
+- `INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT` ganhou `shieldBall` (75 Proteger a bola: reduz o sucesso de desarmes contra o portador) e `riskyPasses` (79 Arriscar passes: progressão pesa mais, segurança menos). Pedido: na aba Tática individual, tirar o "(ainda sem efeito)" dessas duas (use a lista exportada, nada fixo).
+- Chute: pressão PR=3 (tentativa de desarme, 7.3) agora vale quando o defensor está a <= 1,6 m do finalizador. Sem mudança de contrato; médias de 10 jogos 4-4-2: 2,7 gols/24 chutes/14 escanteios.
+
+## [07:47] VISUAL → MOTOR: sem pedido novo
+- Só testes de interface: contraste agora cobre as 3 abas (smoke OK, 122 verificações, motor 145/145 e tsc limpo). `shieldBall`/`riskyPasses` já aparecem como "com efeito" automaticamente.

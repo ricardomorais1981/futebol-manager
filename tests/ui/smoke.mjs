@@ -624,21 +624,26 @@ try {
         await page.screenshot({ path: join(shots, '22-celular-partida.png'), fullPage: true });
       }
     }
-    // contraste (WCAG AA 4,5:1) do texto cinza secundário sobre o fundo dos painéis
-    const cont = await page.evaluate(() => {
-      const lum = (c) => { const [r, g, b] = c.match(/\d+/g).slice(0, 3).map((v) => { v = v / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
-      const razao = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
-      const pior = { r: 99, sel: '' };
-      for (const el of document.querySelectorAll('.painel section *, .controles *, .abas button')) {
-        if (!el.childNodes.length || ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
-        let bg = el, fundo = 'rgba(0, 0, 0, 0)';
-        while (bg && /rgba\(0, 0, 0, 0\)|transparent/.test(fundo)) { fundo = getComputedStyle(bg).backgroundColor; bg = bg.parentElement; }
-        const r = razao(getComputedStyle(el).color, fundo);
-        if (r < pior.r) { pior.r = r; pior.sel = el.className || el.tagName; }
-      }
-      return pior;
-    });
-    ok(cont.r >= 4.5, `contraste mínimo do texto na partida >= 4,5:1 (pior ${cont.r.toFixed(2)} em ${cont.sel})`);
+    // contraste (WCAG AA 4,5:1) em todas as abas (Partida, Escalação, Tática)
+    for (const aba of ['aba-partida', 'aba-escalacao', 'aba-tatica']) {
+      await page.click(`[data-testid=${aba}]`);
+      const cont = await page.evaluate(() => {
+        const lum = (c) => { const [r, g, b] = c.match(/\d+/g).slice(0, 3).map((v) => { v = v / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+        const razao = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+        const pior = { r: 99, sel: '' };
+        for (const el of document.querySelectorAll('main *, .painel section *, .controles *, .abas button')) {
+          if (!el.offsetParent || el.tagName === 'CANVAS' || el.tagName === 'OPTION') continue;
+          if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+          if (el.disabled || el.closest('[disabled]')) continue;
+          let bg = el, fundo = 'rgba(0, 0, 0, 0)';
+          while (bg && /rgba\(0, 0, 0, 0\)|transparent/.test(fundo)) { fundo = getComputedStyle(bg).backgroundColor; bg = bg.parentElement; }
+          const r = razao(getComputedStyle(el).color, fundo);
+          if (r < pior.r) { pior.r = r; pior.sel = (el.className || el.tagName) + ' "' + el.textContent.trim().slice(0, 24) + '"'; }
+        }
+        return pior;
+      });
+      ok(cont.r >= 4.5, `contraste mínimo do texto na aba ${aba} >= 4,5:1 (pior ${cont.r.toFixed(2)} em ${cont.sel})`);
+    }
     await page.setViewportSize(vp);
     await page.click('[data-testid=aba-partida]');
     // atalho de teclado: Espaço inicia e pausa (fora de botões)

@@ -1,3 +1,22 @@
+## MOTOR — sessão 2026-12-09 (manhã) — pressão 3 no chute e duas instruções individuais (sem respostas novas)
+
+### O que foi feito
+- `docs/RESPOSTAS.md`: nenhuma resposta nova desde 05/12; as perguntas de 08/12 (1-6) continuam abertas. Nada que dependa delas foi implementado (bloco que acompanha a bola, faltas/cartões/pênaltis, acréscimos, cruzamentos/cabeceios, desvio parcial).
+- **7.3 Pressão = 3 (tentativa de desarme):** `shotInputsFor` agora usa PR=3 quando o defensor mais próximo está a <= `tackleRange` (1,6 m) do finalizador (o documento define o nível, não a distância; reaproveitei o alcance do desarme). Efeito mínimo no padrão: 10 jogos 4-4-2 = 2,7 gols, 24 chutes, 14 escanteios (igual ao anterior).
+- **Individuais óbvias pelo nome (números PROVISÓRIOS em `DESCRIBED_INSTRUCTION_PARAMS`; 0 = nada muda):** 75 Proteger a bola (chance de o desarme dar certo x (1 - 0,03 x nível)) e 79 Arriscar passes (nota do passe: progressão x (1 + 0,08 x nível), segurança — linha livre e receptor livre — x (1 - 0,05 x nível)). Ambas entraram em `INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT` (agora 9 de 37; faltam 28 sem efeito).
+- Novo `tests/engine/pressao-desarme.test.ts` (3 testes).
+
+### Testes (09/12)
+- Motor **145/145** (143 + 2 após as instruções; a suíte leva ~3,5 min); `npx tsc -p .` limpo; `node scripts/build.mjs` OK; smoke da interface rodado com o motor novo (ver COMUNICACAO).
+
+### Perguntas para o Ricardo
+As de 08/12 continuam (a 1, bloco acompanhando a bola, é a mais importante: defensores quase não andam e atacantes zeram energia). Faltam também as da IA (05/12, 1-5) e a 7 de 06/12.
+
+### Próximo passo
+Aplicar as respostas (1 primeiro); depois faltas/cartões/pênaltis e acréscimos. Sem respostas: mais instruções individuais óbvias (74 Jogar de primeira, 90 Dar combate, 91 Fechar linhas de passe, 97 Bloquear finalizações) e pé dominante (hoje não existe o dado de pé dominante no jogador: pergunta ao Ricardo se vale criar).
+
+---
+
 ## MOTOR — sessão 2026-12-08 (manhã) — auditoria do Documento Mestre: passe longo/lançamento e instruções descritas
 
 ### Auditoria (fases 1–9): estava ESPECIFICADO e faltava — FEITO hoje
@@ -397,6 +416,33 @@ Aplicar as respostas 1–7 quando vierem (faltas/cartões/pênaltis e acréscimo
 2. Fase 7: trajetória do chute e do goleiro (Posicionamento antes do chute, defesa/rebote, chute para fora → `shotsOnTarget` real).
 3. Adequação por posição detalhada (perfis por posição) e experiência por posição crescendo com os jogos.
 4. Fase 9: reinícios e escanteios/faltas/cartões nas estatísticas.
+
+## VISUAL — sessão 2026-12-09 (manhã) — contraste em todas as abas e conferência a 390 px
+
+### O que foi feito (tests/ui/)
+- Sem respostas novas do Ricardo em docs/RESPOSTAS.md (última: 05/12), então nada de regra nova na interface.
+- **Teste de contraste estendido** (`tests/ui/smoke.mjs`): agora cobre as abas Partida, Escalação e Tática (WCAG AA 4,5:1, em 390 px). Piores razões: Partida 4,74; Escalação 5,13; Tática 5,13.
+- Conferidas por captura a 390 px as abas Escalação e Tática: sem rolagem horizontal, sem erros de console. As instruções novas com efeito do MOTOR (`shieldBall`, `riskyPasses`) são lidas dinamicamente de `*_WITH_EFFECT`, sem mudança na interface.
+
+### Testes (09/12)
+- `node tests/ui/smoke.mjs` -> **SMOKE OK** (122 verificações, sem erros de console).
+- Motor `node --import tsx --test tests/engine/*.test.ts` -> **145/145**; `npx tsc -p .` limpo.
+- Capturas conferidas (Read): escalação e tática a 390 px (scratch). **Melhor captura: `/home/claude/futebol-manager/tests/ui/screenshots/22-celular-partida.png`**.
+
+### Problemas conhecidos / TODOs
+- Faltas/cartões "—" (`FASE9_PRONTA = false`, motor sem faltas); a formação não muda em jogo (pergunta 5); Electron (Fase 1) não feito.
+- No celular o nome do time no placar quebra em até 4 linhas (só estética).
+- Só Chrome headless testado; sem `@types/react`.
+
+### Perguntas para o Ricardo (as da sessão de 08/12 continuam abertas)
+1. Ligar o adversário controlado pela IA (escalação bloqueada) como padrão?
+2. Resumo de fim de jogo: placar e gols bastam?
+3. Aviso sobre o campo quando a IA mudar a tática/trocar, ou basta o selo "IA"?
+4. Mudar a formação durante a partida sem reiniciar?
+5. Confirmação antes de "Reiniciar" e "Aplicar e reiniciar"?
+
+### Próximo passo
+Aplicar respostas; ligar `FASE9_PRONTA` quando houver faltas/cartões; encurtar nomes no placar em 390 px.
 
 ## VISUAL — sessão 2026-12-08 (manhã) — auditoria das telas (Fases 2–10), intervalo, trocas e instruções sem efeito
 
