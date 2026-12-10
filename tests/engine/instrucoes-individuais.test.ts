@@ -1,0 +1,96 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT,
+  SHOT_TRAJECTORY_PARAMS,
+  createDemoClubs,
+  createMatch,
+  giveBall,
+  shotBlocker,
+} from '../../src/game-engine';
+import { carrierDecision, looseBallChasers, passReadSecondsOf, tryTackle } from '../../src/game-engine/decisions';
+
+// Sessão 10/12: instruções individuais óbvias pelo nome (74, 90, 91, 97). Números PROVISÓRIOS
+// em DESCRIBED_INSTRUCTION_PARAMS; intensidade 0 (ou desativada) = nada muda.
+
+const [home, away] = createDemoClubs(2026);
+
+function cena() {
+  let s = createMatch(home, away, { seed: 7, autoPlay: false });
+  const carrier = s.players[9]!;
+  s = giveBall(s, carrier.playerId);
+  for (const [i, p] of s.players.entries()) { p.pos = { x: p.side === 'home' ? 2 : 100, y: 2 + (i % 11) }; p.vel = { x: 0, y: 0 }; }
+  const c = s.players.find((p) => p.playerId === carrier.playerId)!;
+  c.pos = { x: 30, y: 34 };
+  s.ball.pos = { ...c.pos };
+  const foe = s.players.find((p) => p.side !== c.side && !p.isGoalkeeper)!;
+  return { s, c, foe };
+}
+
+test('74 jogar de primeira: decide mais rápido depois de dominar; 0 não muda nada', () => {
+  const espera = (nivel: number | undefined) => {
+    const { s, c } = cena();
+    if (nivel !== undefined) s.homeSetup.individualInstructions = { [c.playerId]: { withBall: { oneTouchPlay: nivel } } };
+    s.ball.nextDecisionAt = undefined;
+    carrierDecision(s, c);
+    return s.ball.nextDecisionAt! - s.timeSeconds;
+  };
+  const base = espera(undefined);
+  assert.ok(base > 0);
+  assert.equal(espera(0), base);
+  assert.ok(espera(10) < base * 0.6);
+  assert.ok(espera(10) > 0);
+});
+
+test('90 dar combate: mais desarmes (mais tentativas) contra o portador; 0 não muda nada', () => {
+  const contar = (nivel: number | undefined) => {
+    let n = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const { s, c, foe } = cena();
+      foe.pos = { x: c.pos.x + 1, y: c.pos.y };
+      s.rngState = seed * 104729;
+      if (nivel !== undefined) s.awaySetup.individualInstructions = { [foe.playerId]: { withoutBall: { tackleToWin: nivel } } };
+      for (let i = 0; i < 4; i++) if (tryTackle(s, c, foe, 0.5)) { n++; break; }
+    }
+    return n;
+  };
+  const base = contar(undefined);
+  assert.ok(base > 30);
+  assert.equal(contar(0), base);
+  assert.ok(contar(10) > base);
+});
+
+test('91 fechar linhas de passe: lê o passe adversário mais cedo e parte para cortar; 0 não muda nada', () => {
+  const vaiCortar = (nivel: number | undefined) => {
+    const { s, c, foe } = cena();
+    const mate = s.players.find((p) => p.side === c.side && p.playerId !== c.playerId && !p.isGoalkeeper)!;
+    mate.pos = { x: 50, y: 34 };
+    foe.pos = { x: 40, y: 38 };
+    if (nivel !== undefined) s.awaySetup.individualInstructions = { [foe.playerId]: { withoutBall: { closePassingLanes: nivel } } };
+    const leitura = passReadSecondsOf(s.roster[foe.playerId]!);
+    s.timeSeconds = 10;
+    s.ball = { pos: { x: 33, y: 34 }, vel: { x: 12, y: 0 }, z: 0, passerId: c.playerId, intendedReceiverId: mate.playerId, passTime: 10 - leitura * 0.75 };
+    return looseBallChasers(s).has(foe.playerId);
+  };
+  assert.equal(vaiCortar(undefined), false);
+  assert.equal(vaiCortar(0), false);
+  assert.equal(vaiCortar(10), true);
+});
+
+test('97 bloquear finalizações: alcança a linha do chute de mais longe; sem fator nada muda', () => {
+  const m = SHOT_TRAJECTORY_PARAMS.blockMargin;
+  const from = { x: 80, y: 34 };
+  const to = { x: 105, y: 34 };
+  const d = { pos: { x: 92, y: 34 + m + 0.3 }, nivel: 10 };
+  assert.equal(shotBlocker(from, to, [d]), undefined);
+  assert.equal(shotBlocker(from, to, [d], () => 1), undefined);
+  assert.equal(shotBlocker(from, to, [d], (q) => 1 + 0.04 * q.nivel), d);
+  assert.equal(shotBlocker(from, to, [{ ...d, nivel: 0 }], (q) => 1 + 0.04 * q.nivel), undefined);
+});
+
+test('74, 90, 91 e 97 estão na lista de instruções com efeito', () => {
+  for (const k of ['oneTouchPlay', 'tackleToWin', 'closePassingLanes', 'blockShots'] as const) {
+    assert.ok(INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT.includes(k), k);
+  }
+  assert.equal(INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT.length, 13);
+});

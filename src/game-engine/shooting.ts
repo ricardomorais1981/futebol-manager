@@ -398,7 +398,7 @@ export function shotTargetPoint(attackDir: 1 | -1, onTarget: boolean, u1: number
  * 7.4 — defensor que fecha a trajetória do chute (o mais próximo do finalizador), ou undefined.
  * Considera só quem está entre o finalizador e o ponto visado, a ≤ `blockMargin` da linha.
  */
-export function shotBlocker<T extends { pos: Vec2 }>(from: Vec2, to: Vec2, defenders: T[]): T | undefined {
+export function shotBlocker<T extends { pos: Vec2 }>(from: Vec2, to: Vec2, defenders: T[], marginFactorOf?: (d: T) => number): T | undefined {
   const P = SHOT_TRAJECTORY_PARAMS;
   const vx = to.x - from.x;
   const vy = to.y - from.y;
@@ -410,7 +410,7 @@ export function shotBlocker<T extends { pos: Vec2 }>(from: Vec2, to: Vec2, defen
     const t = ((d.pos.x - from.x) * vx + (d.pos.y - from.y) * vy) / L2;
     if (t <= 0 || t >= 1) continue;
     const dist = Math.hypot(d.pos.x - (from.x + t * vx), d.pos.y - (from.y + t * vy));
-    if (dist > P.blockMargin) continue;
+    if (dist > P.blockMargin * (marginFactorOf ? marginFactorOf(d) : 1)) continue;
     if (Math.hypot(d.pos.x - from.x, d.pos.y - from.y) < P.blockMinDistance) continue;
     if (t < bestT) {
       bestT = t;

@@ -138,6 +138,15 @@ export const DESCRIBED_INSTRUCTION_PARAMS = {
   /** 79 Arriscar passes (0–10): peso da segurança (linha de passe livre e receptor livre) × (1 − k·intensidade) e da progressão × (1 + k·intensidade) */
   riskyPassesSafetyPerLevel: 0.05,
   riskyPassesProgressPerLevel: 0.08,
+  /** 74 Jogar de primeira (0–10): tempo para decidir após dominar × (1 − k·intensidade), mínimo `oneTouchMinFactor` */
+  oneTouchHoldPerLevel: 0.05,
+  oneTouchMinFactor: 0.5,
+  /** 90 Dar combate para recuperar a bola (0–10): tentativas de desarme × (1 + k·intensidade) */
+  tackleToWinPerLevel: 0.08,
+  /** 91 Fechar linhas de passe (0–10): tempo para "ler" o passe adversário e partir para cortar × (1 − k·intensidade) */
+  closePassingLanesPerLevel: 0.05,
+  /** 97 Bloquear finalizações (0–10): distância máx. à linha do chute para bloquear (`blockMargin`) × (1 + k·intensidade) */
+  blockShotsPerLevel: 0.04,
 } as const;
 
 /** Lista das instruções que HOJE têm algum efeito no motor (para a interface marcar as demais). */
@@ -150,6 +159,7 @@ export const COLLECTIVE_INSTRUCTIONS_WITH_EFFECT: readonly (WithBallInstructionK
 ];
 export const INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT: readonly (IndividualWithBallKey | IndividualWithoutBallKey)[] = [
   'ballCarrying', 'shotFrequency', 'stayForward', 'preferForwardPass', 'shieldBall', 'riskyPasses', 'pressCarrier', 'dropToDefend', 'duelIntensity',
+  'oneTouchPlay', 'tackleToWin', 'closePassingLanes', 'blockShots',
 ];
 
 function individualOf(s: MatchState, ps: PlayerMatchState): IndividualInstructions | undefined {
@@ -263,7 +273,10 @@ export function carrierDecision(s: MatchState, carrier: PlayerMatchState): strin
     const third = thirdOf(s, carrier);
     const key = (['defCirculationSpeed', 'midCirculationSpeed', 'attackCirculationSpeed'] as const)[third];
     const f = Math.max(0.2, 1 - DECISION_INSTRUCTION_PARAMS.circulationPerLevel * withBallLevel(s, carrier.side, key));
-    b.nextDecisionAt = s.timeSeconds + decisionHoldSecondsOf(pl) * f;
+    // 74 Jogar de primeira: decide mais rápido depois de dominar
+    const K = DESCRIBED_INSTRUCTION_PARAMS;
+    const oneTouch = Math.max(K.oneTouchMinFactor, 1 - K.oneTouchHoldPerLevel * (individualOf(s, carrier)?.withBall?.oneTouchPlay ?? 0));
+    b.nextDecisionAt = s.timeSeconds + decisionHoldSecondsOf(pl) * f * oneTouch;
   }
   if (s.timeSeconds + 1e-9 < b.nextDecisionAt) return undefined;
   if (tryShot(s, carrier)) return undefined;
@@ -377,6 +390,11 @@ export function looseBallChasersOf(setup: TeamSetup): number {
   return typeof v === 'number' && Number.isInteger(v) && v >= 1 ? Math.min(LOOSE_BALL_CHASERS_MAX, v) : LOOSE_BALL_CHASERS_DEFAULT;
 }
 
+/** 91 Fechar linhas de passe: fator sobre o tempo de leitura do passe adversário (1 = sem instrução). */
+function closeLanesFactor(s: MatchState, ps: PlayerMatchState): number {
+  return Math.max(0, 1 - DESCRIBED_INSTRUCTION_PARAMS.closePassingLanesPerLevel * (individualOf(s, ps)?.withoutBall?.closePassingLanes ?? 0));
+}
+
 export function looseBallChasers(s: MatchState): Map<string, Vec2> {
   const res = new Map<string, Vec2>();
   const b = s.ball;
@@ -391,7 +409,7 @@ export function looseBallChasers(s: MatchState): Map<string, Vec2> {
       if (b.restart && b.restart.side !== side) continue; // Fase 9: bola parada, só o time que cobra busca
       if (ps.playerId === b.passerId && s.timeSeconds - (b.passTime ?? -Infinity) < BALL_PARAMS.passerIgnoreSeconds) continue;
       // passe adversário em curso: só parte para interceptar depois de "ler" o passe (Antecipação)
-      if (passerSide && ps.side !== passerSide && sincePass < passReadSecondsOf(s.roster[ps.playerId]!)) continue;
+      if (passerSide && ps.side !== passerSide && sincePass < passReadSecondsOf(s.roster[ps.playerId]!) * closeLanesFactor(s, ps)) continue;
       const { point, time } = interceptPoint(s, ps);
       const prio = ps.playerId === b.intendedReceiverId ? -1 : time;
       cands.push({ id: ps.playerId, prio, pt: point });
@@ -474,7 +492,9 @@ export function tryTackle(s: MatchState, carrier: PlayerMatchState, presser: Pla
   if (dist(carrier.pos, presser.pos) > DECISION_PARAMS.tackleRange) return false;
   const rng = createRng(s.rngState);
   const duel = individualOf(s, presser)?.withoutBall?.duelIntensity;
-  const intensity = duel === undefined ? 1 : Math.max(0, 1 + DESCRIBED_INSTRUCTION_PARAMS.duelIntensityPerLevel * (duel - 5));
+  const intensity =
+    (duel === undefined ? 1 : Math.max(0, 1 + DESCRIBED_INSTRUCTION_PARAMS.duelIntensityPerLevel * (duel - 5))) *
+    (1 + DESCRIBED_INSTRUCTION_PARAMS.tackleToWinPerLevel * (individualOf(s, presser)?.withoutBall?.tackleToWin ?? 0));
   const attempt = nextFloat(rng) < DECISION_PARAMS.tackleAttemptsPerSecond * intensity * dt;
   let ok = false;
   const shield = Math.max(0, 1 - DESCRIBED_INSTRUCTION_PARAMS.shieldBallPerLevel * (individualOf(s, carrier)?.withBall?.shieldBall ?? 0));
@@ -574,7 +594,13 @@ export function tryShot(s: MatchState, carrier: PlayerMatchState): ShotOutcome |
   const target = shotTargetPoint(dir, onTarget, nextFloat(rng), nextFloat(rng));
   const blocker = goal
     ? undefined
-    : shotBlocker(from, target, s.players.filter((q) => q.side !== carrier.side && !q.isGoalkeeper));
+    : shotBlocker(
+        from,
+        target,
+        s.players.filter((q) => q.side !== carrier.side && !q.isGoalkeeper),
+        // 97 Bloquear finalizações: o defensor alcança a linha do chute de mais longe
+        (q) => 1 + DESCRIBED_INSTRUCTION_PARAMS.blockShotsPerLevel * (individualOf(s, q)?.withoutBall?.blockShots ?? 0),
+      );
   const outcome: ShotOutcome = goal ? 'goal' : blocker ? 'blocked' : onTarget ? 'saved' : 'wide';
   const rb1 = nextFloat(rng);
   const rb2 = nextFloat(rng);

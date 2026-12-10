@@ -1,7 +1,7 @@
 // Teste de fumaça da interface: build → abre dist/index.html no Chrome headless.
 // Uso: node tests/ui/smoke.mjs
 import { execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
@@ -263,6 +263,12 @@ try {
     const ns = await page.$$eval('[data-testid^=ind-withoutBall-][data-testid$=-ativa]', (l) => l.length);
     const nj = await page.$$eval('[data-testid=ind-jogador] option', (l) => l.length);
     ok(nc === 22 && ns === 15 && nj === 10, `instruções individuais: 22 com posse, 15 sem posse, 10 jogadores de linha (${nc}/${ns}/${nj})`);
+    // 10/12: "(ainda sem efeito)" bate exatamente com INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT do motor (lida do código-fonte)
+    const fonteDec = readFileSync(join(root, 'src/game-engine/decisions.ts'), 'utf8');
+    const comEfeito = (fonteDec.match(/INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT[^=]*=\s*\[([^\]]*)\]/)?.[1] ?? '').match(/'(\w+)'/g)?.map((x) => x.slice(1, -1)) ?? [];
+    const marcacao = await page.$$eval('.tat-linha.ind', (l) => l.map((el) => ({ k: el.querySelector('input[type=checkbox]').dataset.testid.replace(/^ind-(withBall|withoutBall)-|-ativa$/g, ''), sem: !!el.querySelector('[data-testid=sem-efeito-ind]') })));
+    const divergentes = marcacao.filter((m) => m.sem === comEfeito.includes(m.k)).map((m) => m.k);
+    ok(comEfeito.length > 0 && marcacao.length === 37 && divergentes.length === 0, `individuais: ${marcacao.filter((m) => !m.sem).length} de ${marcacao.length} sem a marca "(ainda sem efeito)", igual à lista do motor (${comEfeito.length})${divergentes.length ? ' divergentes: ' + divergentes.join(',') : ''}`);
     await page.click('[data-testid=ind-withBall-stayForward-ativa]');
     await page.$eval('[data-testid=ind-withBall-stayForward]', (el) => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '9');
@@ -621,6 +627,9 @@ try {
       if (aba === 'aba-partida') {
         const cv = await page.evaluate(() => { const r = document.getElementById('campo').getBoundingClientRect(); return { w: r.width, h: r.height }; });
         ok(cv.w >= 300 && cv.w <= 390 && cv.h >= 180, `390 px: campo cabe na tela (${Math.round(cv.w)}x${Math.round(cv.h)})`);
+        // 10/12: nome do time no placar em no máximo 2 linhas, nome completo no title
+        const nomes = await page.evaluate(() => ['nome-casa', 'nome-fora'].map((id) => { const el = document.querySelector(`[data-testid=${id}]`); const lh = parseFloat(getComputedStyle(el).lineHeight); return { linhas: Math.round(el.getBoundingClientRect().height / lh), title: el.title, texto: el.textContent }; }));
+        for (const n of nomes) ok(n.linhas <= 2 && n.title === n.texto && n.texto.length > 0, `390 px: nome "${n.texto}" no placar em ${n.linhas} linha(s) (máx. 2), title completo`);
         await page.screenshot({ path: join(shots, '22-celular-partida.png'), fullPage: true });
       }
     }

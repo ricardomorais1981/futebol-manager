@@ -1,3 +1,30 @@
+## MOTOR — sessão 2026-12-10 (manhã) — mais quatro instruções individuais com efeito (sem respostas novas)
+
+### O que foi feito
+- `docs/RESPOSTAS.md`: nenhuma resposta nova desde 05/12; as perguntas de 08/12 (1–6) continuam abertas. Nada que dependa delas foi implementado.
+- **Individuais óbvias pelo nome** (números PROVISÓRIOS em `DESCRIBED_INSTRUCTION_PARAMS`; desativada ou 0 = nada muda; sem instruções o jogo é idêntico ao de 09/12):
+  - **74 Jogar de primeira:** tempo para decidir depois de dominar × (1 − 0,05 × nível), no mínimo metade.
+  - **90 Dar combate para recuperar a bola:** tentativas de desarme × (1 + 0,08 × nível) (soma-se à 99 Intensidade na disputa).
+  - **91 Fechar linhas de passe:** o defensor "lê" o passe adversário mais cedo e parte para cortar (tempo de leitura × (1 − 0,05 × nível)). Testei primeiro como "o adversário evita passar perto dele", mas isso fazia o adversário conduzir e chutar MAIS (12,6 → 22,9 chutes com o time todo no 10); descartado.
+  - **97 Bloquear finalizações:** distância máxima à linha do chute para bloquear (2 m) × (1 + 0,04 × nível). `shotBlocker` ganhou 4º parâmetro opcional (aditivo).
+  - As quatro entraram em `INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT` (agora 13 de 37; faltam 24 sem efeito).
+- Novo `tests/engine/instrucoes-individuais.test.ts` (5 testes).
+
+### Testes e resultados (10/12)
+- Motor **150/150** (145 + 5 novos; ~3,6 min); `npx tsc -p .` limpo; `node scripts/build.mjs` OK. VISUAL conferiu na aba Tática e rodou o smoke com o motor final (**SMOKE OK** 07:47; partida inteira com 74/90/91/97 num defensor, sem erros de console; ver COMUNICACAO).
+- Padrão 4-4-2 (8 jogos, `createDemoClubs(2026+semente)`): **3,3 gols, 25,9 chutes, 12,8 escanteios** (um pouco acima da meta, igual a antes; o motor sem instruções não mudou).
+- Efeito com a instrução no 10 para os 10 jogadores de linha da casa (8 jogos; extremo, só para conferir a direção): 90 → desarmes da casa 56 → 90, placar estável; 91 → chutes da casa 13,3 → 16,0 (mais cortes de passe); 97 → chutes do adversário bloqueados 1,0 → 2,5; 74 → a casa passa rápido demais e finaliza bem menos (13,3 → 5,5 chutes). Num ou dois jogadores o efeito é pequeno.
+
+### Perguntas para o Ricardo (pendentes, por importância)
+1–6. As de 08/12 continuam (a 1, bloco acompanhando a bola, é a mais importante: defensores quase não andam e atacantes zeram energia; 2 faltas/cartões/pênaltis; 3 acréscimos; 4 cruzamentos/cabeceios; 5 desvio parcial; 6 lado do direcionamento da pressão). Também as da IA (05/12, 1–5) e a 7 de 06/12.
+7. **Pé dominante:** o jogador não tem esse dado; o Documento (7.3) usa pé dominante/não dominante no chute. Crio o dado (ex.: direito/esquerdo/ambos, com chute do pé ruim pior)? Sugestão: 75% destros, 20% canhotos, 5% ambidestros.
+8. **74 Jogar de primeira:** se o time todo usa no máximo, ele passa a finalizar muito menos (decide antes de chegar perto do gol). Está bom assim, ou "de primeira" deve valer só para passes (não atrapalhar quem está em posição de chute)?
+
+### Próximo passo
+Aplicar as respostas (1 primeiro); depois faltas/cartões/pênaltis e acréscimos. Sem respostas: mais individuais óbvias pelo nome (89 Antecipar a jogada, 92 Manter a posição, 68 Dribles) — atenção: 89 e 91 mexem no mesmo tempo de leitura do passe.
+
+---
+
 ## MOTOR — sessão 2026-12-09 (manhã) — pressão 3 no chute e duas instruções individuais (sem respostas novas)
 
 ### O que foi feito
@@ -416,6 +443,38 @@ Aplicar as respostas 1–7 quando vierem (faltas/cartões/pênaltis e acréscimo
 2. Fase 7: trajetória do chute e do goleiro (Posicionamento antes do chute, defesa/rebote, chute para fora → `shotsOnTarget` real).
 3. Adequação por posição detalhada (perfis por posição) e experiência por posição crescendo com os jogos.
 4. Fase 9: reinícios e escanteios/faltas/cartões nas estatísticas.
+
+## VISUAL — sessão 2026-12-10 (manhã) — nomes no placar em 2 linhas no celular e conferência automática das instruções com efeito
+
+### O que foi feito (src/ui/, tests/ui/)
+- Sem respostas novas do Ricardo em docs/RESPOSTAS.md (última: 05/12), então nenhuma regra nova.
+- **Placar no celular (390 px):** o nome do time fica num `span.nome-time` com fonte 14 px e corte em no máximo 2 linhas (nome completo no `title`); antes quebrava em 3–4 linhas. O Documento Mestre não define sigla/nome curto, então não inventei abreviação (ver pergunta 6). Desktop sem mudança.
+- **Smoke:** nova verificação de que os nomes no placar ocupam <= 2 linhas a 390 px; nova verificação de que a marca "(ainda sem efeito)" nas instruções individuais bate exatamente com `INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT` (lida de `src/game-engine/decisions.ts`).
+- **Integração com o MOTOR:** as 4 individuais novas de hoje (74 Jogar de primeira, 90 Dar combate, 91 Fechar linhas de passe, 97 Bloquear finalizações) aparecem como "com efeito" (13 de 37) sem mudança na interface. Partida inteira (seed=7) com as quatro ativadas num defensor pela tela: termina normalmente, sem erros.
+
+### Testes (10/12)
+- `node tests/ui/smoke.mjs` -> **SMOKE OK** (rodado de novo às 07:47 com a mudança final do MOTOR, sem erros de console).
+- `npx tsc -p .` limpo; `tests/engine/instrucoes-individuais.test.ts` 5/5.
+- Capturas conferidas (Read): placar a 390 px (2 linhas, sem rolagem horizontal) e aba Tática a 390 px.
+
+### Problemas conhecidos / TODOs
+- Faltas/cartões "—" (`FASE9_PRONTA = false`, motor sem faltas); a formação não muda em jogo (pergunta 4); Electron (Fase 1) não feito.
+- Nome de time muito longo (3+ linhas a 14 px) fica cortado no placar do celular (nome completo no `title`/leitor de tela).
+- O smoke lê a lista de instruções com efeito do código-fonte do motor por regex: se a constante mudar de arquivo, ajustar.
+
+### Perguntas para o Ricardo (1–5 de 08/12 continuam abertas)
+1. Ligar o adversário controlado pela IA (escalação bloqueada) como padrão?
+2. Resumo de fim de jogo: placar e gols bastam?
+3. Aviso sobre o campo quando a IA mudar a tática/trocar, ou basta o selo "IA"?
+4. Mudar a formação durante a partida sem reiniciar?
+5. Confirmação antes de "Reiniciar" e "Aplicar e reiniciar"?
+6. (nova) Os clubes devem ter uma sigla/nome curto (ex.: 3 letras) para o placar no celular? Hoje o nome completo é cortado em 2 linhas.
+
+### Próximo passo
+Aplicar respostas; ligar `FASE9_PRONTA` quando houver faltas/cartões; se aprovada a pergunta 6, usar a sigla no placar em telas estreitas.
+
+### Melhor captura
+`/home/claude/futebol-manager/tests/ui/screenshots/22-celular-partida.png` (celular 390 px, placar novo).
 
 ## VISUAL — sessão 2026-12-09 (manhã) — contraste em todas as abas e conferência a 390 px
 

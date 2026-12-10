@@ -196,3 +196,13 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 .substituicoes select { max-width: 100%; min-width: 0; }
 @media (pointer: coarse) { .faixa-intervalo button { min-height: 40px; } }
 .faixa-intervalo button.principal { background: #2e7d32; border-color: #3fa046; color: #fff; font-weight: 600; }
+/* 10/12: nome do time no placar em telas estreitas — no máximo 2 linhas (nome completo no title) */
+.placar .time { min-width: 0; }
+.placar .nome-time { min-width: 0; }
+@media (max-width: 520px) {
+  .placar .time { font-size: 14px; line-height: 1.2; gap: 5px; }
+  .placar .fora .nome-time { text-align: left; }
+  .placar .casa .nome-time { text-align: right; }
+  .placar .nome-time { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+  .placar .gols { font-size: 24px; padding: 0 4px; }
+}

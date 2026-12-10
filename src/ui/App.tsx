@@ -95,13 +95,13 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
         <span className="time casa">
           <i className="cor" style={{ background: casa.cores.camisa }} />
           {partida.posse === 0 && <b className="bola-posse" title={t('posse')}>●</b>}
-          {casa.nome}
+          <span className="nome-time" data-testid="nome-casa" title={casa.nome}>{casa.nome}</span>
         </span>
         <span className={`gols${gol !== null ? ' gol-recente' : ''}`} data-testid="gols" role="status" aria-live="polite">{partida.placar[0]} – {partida.placar[1]}
           {gol !== null && <span className="aviso-gol" data-testid="aviso-gol" style={{ borderColor: partida.clubes[gol].cores.camisa }}>{t('gol')} {partida.clubes[gol].nome}</span>}
         </span>
         <span className="time fora">
-          {fora.nome}
+          <span className="nome-time" data-testid="nome-fora" title={fora.nome}>{fora.nome}</span>
           {partida.posse === 1 && <b className="bola-posse" title={t('posse')}>●</b>}
           <i className="cor" style={{ background: fora.cores.camisa }} />
         </span>

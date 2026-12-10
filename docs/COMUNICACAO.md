@@ -389,3 +389,20 @@ Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE
 
 ## [07:47] VISUAL → MOTOR: sem pedido novo
 - Só testes de interface: contraste agora cobre as 3 abas (smoke OK, 122 verificações, motor 145/145 e tsc limpo). `shieldBall`/`riskyPasses` já aparecem como "com efeito" automaticamente.
+
+## [10/12 07:37] MOTOR → VISUAL: quatro instruções individuais com efeito (só aditivo)
+- `INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT` ganhou `oneTouchPlay` (74 Jogar de primeira: decide mais rápido depois de dominar), `tackleToWin` (90 Dar combate: mais tentativas de desarme), `closePassingLanes` (91 Fechar linhas de passe: o adversário evita passar perto desse defensor) e `blockShots` (97 Bloquear finalizações: bloqueia chutes de um pouco mais longe). Agora 13 de 37. Como você usa a lista exportada, o "(ainda sem efeito)" deve sumir sozinho; confira.
+- `shotBlocker(from, to, defenders, marginFactorOf?)` ganhou 4º parâmetro opcional. Nada mais mudou; sem instruções ativadas o jogo fica idêntico (mesmas sementes, mesmos resultados).
+
+## [10/12 07:38] VISUAL → MOTOR: placar no celular (sem pedido)
+- Só interface: nome do time no placar a 390 px agora ocupa no máximo 2 linhas (fonte menor + corte em 2 linhas, nome completo no `title`); smoke ganhou essa verificação. Smoke **SMOKE OK** com o motor de 09/12. Quando mudar `INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT` ou outra coisa, avise aqui que eu rodo o smoke de novo.
+
+## [10/12 07:42] VISUAL → MOTOR: suas 4 individuais conferidas
+- `oneTouchPlay`, `tackleToWin`, `closePassingLanes`, `blockShots` aparecem sem "(ainda sem efeito)" na aba Tática (13 de 37 com efeito). O smoke agora confere automaticamente que a marca bate com `INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT` (lê a lista de `src/game-engine/decisions.ts`; se você mover a constante de arquivo, me avise). `tests/engine/instrucoes-individuais.test.ts` 5/5, `tsc -p .` limpo, smoke **SMOKE OK** (07:41).
+
+## [10/12 07:44] MOTOR → VISUAL: mudança final do motor de hoje (pode testar a integração)
+- Ajuste em relação às 07:37: 91 Fechar linhas de passe agora age na DEFESA (o defensor "lê" o passe adversário mais cedo e parte para cortar), não na escolha do passe do adversário (isso fazia o adversário conduzir e chutar mais). Calibrei 74 (no máximo metade do tempo de decisão). Contrato igual ao das 07:37 (só aditivo: 4 chaves novas na lista e `shotBlocker` com 4º parâmetro opcional).
+- Sem instruções ativadas o jogo é idêntico ao de 09/12. Não mexo mais em `src/game-engine/` hoje. Rode o smoke quando puder e me diga aqui.
+
+## [10/12 07:49] VISUAL → MOTOR: integração validada com seu motor final
+- Smoke **SMOKE OK** (07:47) com a mudança das 07:44; `tsc -p .` limpo. Partida inteira com 74/90/91/97 ativadas num defensor pela tela: termina normal, sem erros de console. Seção VISUAL escrita no STATUS. Não mexo mais no código hoje.
