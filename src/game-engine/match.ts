@@ -24,7 +24,7 @@ import { MOVEMENT_PARAMS } from './movement';
 import { applyCollectiveInstructions, individualShiftX, TACTICS_PARAMS, validateCollectiveInstructions, validateIndividualInstructions } from './tactics';
 import { advanceBall, applyShortPass, attachBall, carrySpeedFactorOf } from './ball';
 import { GK_POSITIONING_PARAMS, goalkeeperPositioningOf, goalkeeperPositioningTarget } from './shooting';
-import { carrierDecision, carryTarget, choosePressers, looseBallChasers, tryTackle } from './decisions';
+import { anticipateReactionFactor, carrierDecision, carryTarget, choosePressers, looseBallChasers, tryTackle } from './decisions';
 
 function getPlayer(state: MatchState, id: string): Player {
   const p = state.roster[id];
@@ -239,7 +239,8 @@ export function setPossession(state: MatchState, side: Side | null): MatchState 
 function applyPossession(s: MatchState, side: Side | null) {
   if (s.possession === side) return;
   s.possession = side;
-  for (const ps of s.players) ps.reactionTimer = reactionTimeOf(getPlayer(s, ps.playerId));
+  // 89 Antecipar a jogada: quem fica sem a bola reage mais rápido à transição (1 = sem instrução)
+  for (const ps of s.players) ps.reactionTimer = reactionTimeOf(getPlayer(s, ps.playerId)) * anticipateReactionFactor(s, ps, side);
   s.events.push({
     t: s.timeSeconds,
     type: 'possessionChange',

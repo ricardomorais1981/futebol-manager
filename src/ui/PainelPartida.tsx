@@ -22,7 +22,7 @@ function ListaEnergia({ partida, lado }: { partida: PartidaView; lado: 0 | 1 }) 
               <span className="num">{j.numero}</span>
               <span className="nome">{j.nome ?? '—'}{j.id === partida.portadorId && <b className="marca-bola" title={t('comABola')}> ●</b>}</span>
               <span className="pos">{j.rotulo ?? ''}</span>
-              <span className="barra"><i className={faixaEnergia(e)} style={{ width: `${e}%` }} /></span>
+              <span className="barra" role="meter" aria-label={`${t('energia')} ${j.nome ?? ''}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(e)}><i className={faixaEnergia(e)} style={{ width: `${e}%` }} /></span>
               <span className="valor" data-testid="valor-energia">{Math.floor(e)}</span>
             </li>
           );

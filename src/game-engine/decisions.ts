@@ -147,6 +147,14 @@ export const DESCRIBED_INSTRUCTION_PARAMS = {
   closePassingLanesPerLevel: 0.05,
   /** 97 Bloquear finalizações (0–10): distância máx. à linha do chute para bloquear (`blockMargin`) × (1 + k·intensidade) */
   blockShotsPerLevel: 0.04,
+  /** 89 Antecipar a jogada (0–10): ao perder a posse, tempo de reação da transição × (1 − k·intensidade) */
+  anticipatePerLevel: 0.04,
+  /** 92 Manter a posição (0–10): tempo "percebido" para pressionar o portador ou cortar passe adversário × (1 + k·intensidade); alcance da pressão ÷ (1 + k·intensidade) */
+  holdPositionPerLevel: 0.08,
+  /** 68 Dribles e jogadas individuais (0–10): com adversário a até `dribbleMarkRadius` m, nota mínima para passar + k·intensidade e tempo máx. segurando × (1 + k·intensidade) */
+  dribblingMinScorePerLevel: 0.1,
+  dribblingHoldPerLevel: 0.05,
+  dribbleMarkRadius: 3,
 } as const;
 
 /** Lista das instruções que HOJE têm algum efeito no motor (para a interface marcar as demais). */
@@ -160,6 +168,7 @@ export const COLLECTIVE_INSTRUCTIONS_WITH_EFFECT: readonly (WithBallInstructionK
 export const INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT: readonly (IndividualWithBallKey | IndividualWithoutBallKey)[] = [
   'ballCarrying', 'shotFrequency', 'stayForward', 'preferForwardPass', 'shieldBall', 'riskyPasses', 'pressCarrier', 'dropToDefend', 'duelIntensity',
   'oneTouchPlay', 'tackleToWin', 'closePassingLanes', 'blockShots',
+  'anticipate', 'holdPosition', 'dribbling',
 ];
 
 function individualOf(s: MatchState, ps: PlayerMatchState): IndividualInstructions | undefined {
@@ -296,8 +305,11 @@ export function carrierDecision(s: MatchState, carrier: PlayerMatchState): strin
   s.rngState = rng.state;
   const held = s.timeSeconds - (b.carrierSince ?? s.timeSeconds);
   const prog = progressionDeltaOf(s, carrier);
-  const minScore = DECISION_PARAMS.minScore + DESCRIBED_INSTRUCTION_PARAMS.progressionMinScorePerLevel * prog;
-  const maxHold = DECISION_PARAMS.forcePassAfterSeconds * (1 + DESCRIBED_INSTRUCTION_PARAMS.progressionHoldPerLevel * prog);
+  const drib = dribblingLevelOf(s, carrier);
+  const minScore = DECISION_PARAMS.minScore + DESCRIBED_INSTRUCTION_PARAMS.progressionMinScorePerLevel * prog +
+    DESCRIBED_INSTRUCTION_PARAMS.dribblingMinScorePerLevel * drib;
+  const maxHold = DECISION_PARAMS.forcePassAfterSeconds * (1 + DESCRIBED_INSTRUCTION_PARAMS.progressionHoldPerLevel * prog) *
+    (1 + DESCRIBED_INSTRUCTION_PARAMS.dribblingHoldPerLevel * drib);
   if (best && (bestPerceived >= minScore || held >= maxHold)) {
     if (best.kind === 'short') applyShortPass(s, carrier.playerId, best.receiverId);
     else applyLongBall(s, carrier.playerId, best.receiverId, best.kind);
@@ -305,6 +317,25 @@ export function carrierDecision(s: MatchState, carrier: PlayerMatchState): strin
   }
   b.nextDecisionAt = s.timeSeconds + DECISION_PARAMS.recheckSeconds;
   return undefined;
+}
+
+/** 68 Dribles: intensidade do portador, só quando há adversário de linha a até `dribbleMarkRadius` m (0 = sem efeito). */
+export function dribblingLevelOf(s: MatchState, carrier: PlayerMatchState): number {
+  const n = individualOf(s, carrier)?.withBall?.dribbling ?? 0;
+  if (n <= 0 || carrier.isGoalkeeper) return 0;
+  const r = DESCRIBED_INSTRUCTION_PARAMS.dribbleMarkRadius;
+  return s.players.some((p) => p.side !== carrier.side && !p.isGoalkeeper && dist(p.pos, carrier.pos) <= r) ? n : 0;
+}
+
+/** 89 Antecipar a jogada: fator sobre o tempo de reação da transição de quem fica SEM a bola (1 = sem instrução). */
+export function anticipateReactionFactor(s: MatchState, ps: PlayerMatchState, newPossession: Side | null): number {
+  if (ps.side === newPossession) return 1;
+  return Math.max(0, 1 - DESCRIBED_INSTRUCTION_PARAMS.anticipatePerLevel * (individualOf(s, ps)?.withoutBall?.anticipate ?? 0));
+}
+
+/** 92 Manter a posição: fator sobre o tempo "percebido" para sair da posição (pressionar/cortar passe); 1 = sem instrução. */
+function holdPositionFactor(s: MatchState, ps: PlayerMatchState): number {
+  return 1 + DESCRIBED_INSTRUCTION_PARAMS.holdPositionPerLevel * (individualOf(s, ps)?.withoutBall?.holdPosition ?? 0);
 }
 
 /** 36/46 (progressão do terço do portador) ou 67 individual (tem prioridade): nível − 5. O goleiro não conduz. */
@@ -411,7 +442,7 @@ export function looseBallChasers(s: MatchState): Map<string, Vec2> {
       // passe adversário em curso: só parte para interceptar depois de "ler" o passe (Antecipação)
       if (passerSide && ps.side !== passerSide && sincePass < passReadSecondsOf(s.roster[ps.playerId]!) * closeLanesFactor(s, ps)) continue;
       const { point, time } = interceptPoint(s, ps);
-      const prio = ps.playerId === b.intendedReceiverId ? -1 : time;
+      const prio = ps.playerId === b.intendedReceiverId ? -1 : passerSide && ps.side !== passerSide ? time * holdPositionFactor(s, ps) : time;
       cands.push({ id: ps.playerId, prio, pt: point });
     }
     cands.sort((x, y) => x.prio - y.prio);
@@ -454,10 +485,10 @@ export function choosePressers(s: MatchState, carrier: PlayerMatchState): { id: 
   const cands: { ps: PlayerMatchState; t: number }[] = [];
   for (const ps of s.players) {
     if (ps.side === carrier.side || ps.isGoalkeeper) continue;
-    if (dist(ps.pos, carrier.pos) > reach) continue;
+    if (dist(ps.pos, carrier.pos) > reach / holdPositionFactor(s, ps)) continue; // 92: alcance menor para quem mantém a posição
     if (n <= 0 && own(ps) <= 0) continue; // time não pressiona: só quem tem a instrução individual 86
     const t = dist(ps.pos, carrier.pos) / Math.max(1, maxSpeedOf(s.roster[ps.playerId]!, ps.energy));
-    cands.push({ ps, t: t * (1 - DESCRIBED_INSTRUCTION_PARAMS.pressCarrierPerLevel * own(ps)) });
+    cands.push({ ps, t: t * (1 - DESCRIBED_INSTRUCTION_PARAMS.pressCarrierPerLevel * own(ps)) * holdPositionFactor(s, ps) });
   }
   cands.sort((a, b) => a.t - b.t);
   const dir = attackDirection(carrier.side, s.period);

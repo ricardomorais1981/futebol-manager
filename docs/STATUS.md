@@ -1,3 +1,32 @@
+## MOTOR — sessão 2026-12-11 (manhã) — mais três instruções individuais com efeito: 89, 92, 68 (sem respostas novas)
+
+### O que foi feito
+- `docs/RESPOSTAS.md`: nenhuma resposta nova desde 05/12; nada que dependa das perguntas abertas foi implementado.
+- **Individuais óbvias pelo nome** (números PROVISÓRIOS em `DESCRIBED_INSTRUCTION_PARAMS`; desativada ou 0 = nada muda; sem instruções o jogo é idêntico ao de 10/12, conferido em 6 jogos com o motor anterior e o novo):
+  - **89 Antecipar a jogada:** quando o time perde a bola, o tempo de reação da transição desse jogador × (1 − 0,04 × nível). De propósito NÃO mexi no tempo de leitura do passe (já usado pela 91 Fechar linhas de passe), para as duas não fazerem a mesma coisa — ver pergunta 9.
+  - **92 Manter a posição:** sai menos da posição: o tempo "percebido" para pressionar o portador ou cortar passe adversário × (1 + 0,08 × nível) e o alcance da pressão dele ÷ (1 + 0,08 × nível).
+  - **68 Dribles e jogadas individuais:** com adversário a até 3 m, o portador exige uma nota maior para passar (+0,1 × nível) e segura a bola mais tempo (× (1 + 0,05 × nível)), ou seja, tenta a jogada individual. Não existe ação de "drible" (passar pelo marcador) no motor — ver pergunta 10.
+  - As três entraram em `INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT` (agora 16 de 37; faltam 21 sem efeito). Exports novos (aditivos): `dribblingLevelOf`, `anticipateReactionFactor`.
+- `tests/engine/instrucoes-individuais.test.ts`: +5 testes (10 no arquivo).
+
+### Testes e resultados (11/12)
+- Motor **155/155** (150 + 5 novos; ~3,5 min); `npx tsc -p .` limpo; `node scripts/build.mjs` OK. VISUAL conferiu pela tela (16 de 37 marcadas com efeito; partida inteira com 68/89/92 no 10, sem erros de console; SMOKE OK às 07:39, ver COMUNICACAO).
+- Efeito com a instrução no 10 para os 10 jogadores de linha da casa (6 jogos, `createDemoClubs(2026+g)`, semente 100+g; extremo, só para conferir a direção). Sem instruções: chutes casa 11,2 × visitante 12,0; gols 1,2 × 1,7; desarmes da casa 61.
+  - 68 → casa chuta 20,2 (passa menos: 422 → 358 passes certos) e sofre mais desarmes (57 → 80).
+  - 89 → pouco efeito: chutes casa 13,0, desarmes da casa 63.
+  - 92 → casa pressiona menos (desarmes 61 → 52) e o visitante chuta menos (12,0 → 10,0); casa 15,8 chutes. Antes de reduzir o alcance, com o time inteiro no 10 a 92 não mudava nada (só mudava quem do próprio time pressiona primeiro).
+
+### Perguntas para o Ricardo (pendentes, por importância)
+1–6. As de 08/12 continuam abertas (a 1, bloco acompanhando a bola, é a mais importante: defensores quase não andam e atacantes zeram energia; 2 faltas/cartões/pênaltis; 3 acréscimos; 4 cruzamentos/cabeceios; 5 desvio parcial; 6 lado do direcionamento da pressão). Também as da IA (05/12, 1–5), a 7 de 06/12 (desgaste de energia) e as de 10/12 (7 pé dominante; 8 "Jogar de primeira" valer só para passes).
+9. **89 Antecipar × 91 Fechar linhas de passe:** fiz a 89 agir na reação quando o time perde a bola e a 91 na leitura do passe adversário. Está bom assim, ou a 89 também deve ler o passe mais cedo (somando com a 91)?
+10. **68 Dribles:** hoje não há o lance de "driblar" (passar pelo marcador, Drible × Desarme); a instrução só faz o jogador segurar a bola e conduzir sob marcação em vez de passar. Crio o drible como ação própria? (Afeta chutes e desarmes.)
+
+### Próximo passo
+TODO (achado do VISUAL 07:49): semente 7 com Frequência de finalizações 10 teve um gol 11 s depois da saída de bola; conferir se as posições na saída após gol estão certas.
+Aplicar as respostas (1 primeiro); depois faltas/cartões/pênaltis e acréscimos. Sem respostas: mais individuais óbvias pelo nome (88 Recuar para ajudar na defesa já tem efeito; candidatas: 93 Cobrir o companheiro, 94 Afastar-se da linha defensiva, 80 Aproximar-se da área para finalizar, 70 Recuar para ajudar na construção).
+
+---
+
 ## MOTOR — sessão 2026-12-10 (manhã) — mais quatro instruções individuais com efeito (sem respostas novas)
 
 ### O que foi feito
@@ -443,6 +472,38 @@ Aplicar as respostas 1–7 quando vierem (faltas/cartões/pênaltis e acréscimo
 2. Fase 7: trajetória do chute e do goleiro (Posicionamento antes do chute, defesa/rebote, chute para fora → `shotsOnTarget` real).
 3. Adequação por posição detalhada (perfis por posição) e experiência por posição crescendo com os jogos.
 4. Fase 9: reinícios e escanteios/faltas/cartões nas estatísticas.
+
+## VISUAL — sessão 2026-12-11 (manhã) — teste "decisões diferentes geram comportamentos diferentes" pela tela e barras de energia acessíveis
+
+### O que foi feito (src/ui/, tests/ui/)
+- Sem respostas novas do Ricardo em docs/RESPOSTAS.md (última: 05/12), então nenhuma regra nova.
+- **Doc. Mestre §1 ("Interface que permita observar a partida e testar se decisões diferentes geram comportamentos diferentes"):** o smoke agora joga duas partidas inteiras (semente 7, 90 min) mudando pela aba Tática só a Frequência de finalizações do mandante: 0 -> 0 chutes; 10 -> 48 chutes. Confere também que o painel de Estatísticas mostra o mesmo número do motor.
+- **Acessibilidade (item 144):** cada barra de energia é um medidor (`role="meter"`, nome "Energia <jogador>", `aria-valuenow` = número exibido); o smoke confere.
+- **Integração com o MOTOR:** as 3 individuais novas de hoje (68 Dribles, 89 Antecipar a jogada, 92 Manter a posição) aparecem como "com efeito" (16 de 37) sem mudança na interface. Partida inteira pela tela com as três no 10 nos 10 de linha da casa: termina normal, 0 erros de console (chutes casa 11 -> 25; passes certos visitante 373 -> 516).
+
+### Testes (11/12)
+- `node tests/ui/smoke.mjs` -> **SMOKE OK** (07:47, com a mudança final do MOTOR das 07:45; 129 verificações OK, sem erros de console).
+- `npx tsc -p .` limpo. Roteiro extra (scratch, Playwright) com 68/89/92 pela tela: OK.
+- Capturas conferidas (Read): `26-decisoes-diferentes.png` (fim de jogo, 1280 px).
+
+### Problemas conhecidos / TODOs
+- Faltas/cartões "—" (`FASE9_PRONTA = false`, motor sem faltas); formação não muda em jogo (pergunta 4); Electron (Fase 1) não feito.
+- O teste "decisões diferentes" usa a semente 7 fixa; como Frequência 0 = limite 100% (resp. C de 30/11), deve continuar valendo após recalibrações, mas se falhar, trocar a semente.
+- Observado (motor): semente 7 com Frequência 10 tem gols aos 05:12, 05:23 e 05:53 (avisado ao MOTOR).
+
+### Perguntas para o Ricardo (1–6 de 08/12 e 10/12 continuam abertas; nenhuma nova)
+1. Ligar o adversário controlado pela IA (escalação bloqueada) como padrão?
+2. Resumo de fim de jogo: placar e gols bastam?
+3. Aviso sobre o campo quando a IA mudar a tática/trocar, ou basta o selo "IA"?
+4. Mudar a formação durante a partida sem reiniciar?
+5. Confirmação antes de "Reiniciar" e "Aplicar e reiniciar"?
+6. Os clubes devem ter uma sigla/nome curto para o placar no celular?
+
+### Próximo passo
+Aplicar respostas; ligar `FASE9_PRONTA` quando houver faltas/cartões; estender o teste "decisões diferentes" a uma instrução sem posse (ex.: Altura da linha defensiva -> posição média da defesa ao longo do jogo).
+
+### Melhor captura
+`/home/claude/futebol-manager/tests/ui/screenshots/26-decisoes-diferentes.png` (partida inteira com Frequência de finalizações 10: 48 chutes no painel).
 
 ## VISUAL — sessão 2026-12-10 (manhã) — nomes no placar em 2 linhas no celular e conferência automática das instruções com efeito
 

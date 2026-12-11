@@ -121,6 +121,9 @@ try {
   });
   ok(painel.vals.every((v) => v >= 0 && v <= 100) && painel.larguras.every((w, i) => Math.abs(w - painel.vals[i]) <= 1),
     `barras de energia entre 0 e 100 e coerentes com o valor (mín ${Math.min(...painel.vals)})`);
+  // acessibilidade: cada barra é um medidor (role=meter) com nome e o mesmo valor exibido
+  const medidores = await page.$$eval('[data-testid=linha-energia] .barra', (bs) => bs.map((b) => ({ role: b.getAttribute('role'), nome: b.getAttribute('aria-label') ?? '', v: Number(b.getAttribute('aria-valuenow')), txt: Number(b.parentElement.querySelector('[data-testid=valor-energia]').textContent) })));
+  ok(medidores.length === 22 && medidores.every((m) => m.role === 'meter' && m.nome.length > 8 && m.v === m.txt), `barras de energia acessíveis (role=meter, nome e valor = número exibido)`);
   ok(/Posse de bola/.test(painel.estat) && /Energia média/.test(painel.estat), `estatísticas exibidas (${painel.estat.replace(/\s+/g, ' ')})`);
   if (fonte === 'motor') {
     ok(painel.media < 100, `[motor] energia cai com o esforço (média ${painel.media.toFixed(2)})`);
@@ -664,6 +667,40 @@ try {
     await page.waitForTimeout(150);
     const r2 = await page.evaluate(() => window.__fm.rodando());
     ok(r1 === true && r2 === false, `Espaço inicia e pausa a partida (${r1} -> ${r2})`);
+  }
+
+  // Doc. Mestre §1: "Interface que permita observar a partida e testar se decisões diferentes geram
+  // comportamentos diferentes". Mesma semente, só muda pela tela a Frequência de finalizações do mandante
+  // (0 = limite 100%, quase nunca chuta; 10 = limite 0%, resp. C de 30/11) -> finalizações diferentes no placar de estatísticas.
+  if (fonte === 'motor') {
+    const partidaCom = async (freq) => {
+      await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?seed=7');
+      await page.waitForSelector('canvas#campo');
+      await page.click('[data-testid=aba-tatica]');
+      await page.$eval('[data-testid=tat-com-shotFrequency]', (el, v) => {
+        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+        set.call(el, String(v));
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }, freq);
+      await page.click('[data-testid=tat-aplicar]');
+      const aplicada = !!(await page.$('[data-testid=tat-ok]'));
+      const r = await page.evaluate(() => {
+        for (let i = 0; i < 60000; i++) { window.__fm.avancar(0.1); if (window.__fm.ler().periodo === 'fim') break; }
+        const l = window.__fm.ler();
+        return { fim: l.periodo === 'fim', chutes: l.estatisticas?.finalizacoes?.[0] ?? null, fora: l.estatisticas?.finalizacoes?.[1] ?? null };
+      });
+      await page.click('[data-testid=aba-partida]');
+      // o painel de estatísticas da tela mostra o mesmo número
+      const naTela = await page.$eval('[data-testid=estat-finalizacoes] td', (td) => Number(td.textContent));
+      return { ...r, aplicada, naTela };
+    };
+    const f0 = await partidaCom(0);
+    const f10 = await partidaCom(10);
+    console.log(`  decisões diferentes (semente 7, 90 min, Frequência de finalizações do mandante): 0 -> ${f0.chutes} chutes (visitante ${f0.fora}); 10 -> ${f10.chutes} chutes (visitante ${f10.fora})`);
+    ok(f0.aplicada && f10.aplicada && f0.fim && f10.fim, 'decisões diferentes: tática aplicada pela tela e partida inteira até o fim (2x)');
+    ok(f0.chutes !== null && f10.chutes !== null && f10.chutes > f0.chutes, `decisões diferentes geram comportamentos diferentes: Frequência de finalizações 10 chuta mais que 0 (${f10.chutes} > ${f0.chutes})`);
+    ok(f0.naTela === f0.chutes && f10.naTela === f10.chutes, `painel de estatísticas mostra as finalizações do motor (${f0.naTela}/${f10.naTela})`);
+    await page.screenshot({ path: join(shots, '26-decisoes-diferentes.png'), fullPage: true });
   }
 
   ok(erros.length === 0, `sem erros no console${erros.length ? ': ' + erros.join(' | ') : ''}`);

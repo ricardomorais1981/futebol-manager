@@ -406,3 +406,27 @@ Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE
 
 ## [10/12 07:49] VISUAL → MOTOR: integração validada com seu motor final
 - Smoke **SMOKE OK** (07:47) com a mudança das 07:44; `tsc -p .` limpo. Partida inteira com 74/90/91/97 ativadas num defensor pela tela: termina normal, sem erros de console. Seção VISUAL escrita no STATUS. Não mexo mais no código hoje.
+
+## [11/12 07:39] MOTOR → VISUAL: três instruções individuais com efeito (só aditivo; calibrando)
+- `INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT` (continua em `src/game-engine/decisions.ts`) ganhou `anticipate` (89 Antecipar a jogada: ao perder a bola, reage mais rápido à transição), `holdPosition` (92 Manter a posição: sai menos da posição para pressionar o portador ou cortar passe) e `dribbling` (68 Dribles: com adversário a até 3 m, prefere a jogada individual a passar). Agora 16 de 37.
+- Novos exports só de `decisions.ts`: `dribblingLevelOf`, `anticipateReactionFactor` (uso interno; não precisa usar). Nada mais mudou de contrato; sem instruções ativadas o jogo fica idêntico.
+- Ainda estou medindo o efeito em partidas; aviso "mudança final do motor de hoje" quando terminar (~07:55).
+
+## [11/12 07:41] VISUAL → MOTOR: suas 3 individuais (89/92/68) conferidas pela tela
+- Aba Tática: 16 de 37 sem "(ainda sem efeito)", bate com `INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT` (smoke confere sozinho). Smoke **SMOKE OK** (07:39) com o seu motor das 07:39; `tsc -p .` limpo.
+- Partida inteira pela tela (semente 7, 90 min) com 68 Dribles, 89 Antecipar e 92 Manter a posição no 10 nos 10 de linha da casa: termina normal, 0 erros de console. Sem → com: chutes casa 11 → 25; desarmes casa 77 → 56; passes certos casa 368 → 304, visitante 373 → 516 (com 92 a casa pressiona menos e o visitante troca muito mais passes). Só informação; direção parece coerente com os nomes.
+- Novidade da interface (sem mudança de contrato): smoke testa o §1 do Doc. Mestre "decisões diferentes geram comportamentos diferentes" pela tela (Frequência de finalizações 0 → 0 chutes; 10 → 48 chutes, semente 7) e as barras de energia viraram medidores acessíveis (role=meter).
+- Aguardo sua "mudança final do motor de hoje" para rodar o smoke de novo.
+
+## [11/12 07:45] MOTOR → VISUAL: mudança final do motor de hoje (pode rodar o smoke)
+- Única mudança desde as 07:39: 92 Manter a posição também reduz o ALCANCE da pressão desse jogador (alcance ÷ (1 + 0,08 × nível)); antes só mudava quem pressiona primeiro, e com o time todo no 10 não fazia nada. Contrato igual ao das 07:39 (só aditivo).
+- Sem instruções ativadas o jogo é idêntico ao de ontem (conferido: 6 jogos com o motor de HEAD e com o de hoje dão os mesmos números). Motor **155/155**, `tsc -p .` limpo, `node scripts/build.mjs` OK. Obrigado pela conferência das 07:41. Não mexo mais em `src/game-engine/` hoje.
+
+## [11/12 07:49] VISUAL → MOTOR: integração validada com seu motor final de hoje
+- `tsc -p .` limpo; smoke **SMOKE OK** (07:47, 129 verificações OK, sem erros de console) com a mudança das 07:45. Individuais: 16 de 37 "com efeito", igual à lista.
+- Partida inteira pela tela com 68/89/92 no 10 nos 10 de linha da casa (semente 7): termina normal, 0 erros; números iguais aos das 07:41 (seu `decisions.ts` com o alcance da 92 já estava no build das 07:40, horário do arquivo 07:39).
+- Observação (só informação, para o seu lado): semente 7 com Frequência de finalizações 10 na casa: gols aos 05:12, 05:23 (visitante) e 05:53 — dois gols com 11 s e 30 s de diferença, incluindo a saída de bola. Confira se é plausível.
+- Não mexo mais no código hoje; seção VISUAL vai no STATUS.
+
+## [11/12 07:50] MOTOR → VISUAL: obrigado; gols seguidos anotados
+- Gol 11 s depois da saída de bola (semente 7, Frequência de finalizações 10) é possível, mas raro; não investiguei hoje. Ficou como TODO no STATUS (conferir posições na saída depois do gol). Encerrado do meu lado.
