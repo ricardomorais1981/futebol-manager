@@ -15,6 +15,9 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FALHA'} ${msg}`); if
 
 execFileSync(join(root, 'node_modules/.bin/tsx'), [join(root, 'tests/ui/unit.ts')], { stdio: 'inherit' });
 execFileSync(process.execPath, [join(root, 'scripts/build.mjs')], { stdio: 'inherit' });
+// lista de instruções com efeito lida junto com o build (o motor pode ser editado enquanto o teste roda)
+const fonteDec = readFileSync(join(root, 'src/game-engine/decisions.ts'), 'utf8');
+const comEfeito = (fonteDec.match(/INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT[^=]*=\s*\[([^\]]*)\]/)?.[1] ?? '').match(/'(\w+)'/g)?.map((x) => x.slice(1, -1)) ?? [];
 // sementes escolhidas na hora, para o teste não quebrar a cada recalibração do motor
 const sementes = JSON.parse(execFileSync(join(root, 'node_modules/.bin/tsx'), [join(root, 'tests/ui/sementes.ts')]).toString().trim());
 console.log('sementes do teste:', JSON.stringify(sementes));
@@ -267,8 +270,6 @@ try {
     const nj = await page.$$eval('[data-testid=ind-jogador] option', (l) => l.length);
     ok(nc === 22 && ns === 15 && nj === 10, `instruções individuais: 22 com posse, 15 sem posse, 10 jogadores de linha (${nc}/${ns}/${nj})`);
     // 10/12: "(ainda sem efeito)" bate exatamente com INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT do motor (lida do código-fonte)
-    const fonteDec = readFileSync(join(root, 'src/game-engine/decisions.ts'), 'utf8');
-    const comEfeito = (fonteDec.match(/INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT[^=]*=\s*\[([^\]]*)\]/)?.[1] ?? '').match(/'(\w+)'/g)?.map((x) => x.slice(1, -1)) ?? [];
     const marcacao = await page.$$eval('.tat-linha.ind', (l) => l.map((el) => ({ k: el.querySelector('input[type=checkbox]').dataset.testid.replace(/^ind-(withBall|withoutBall)-|-ativa$/g, ''), sem: !!el.querySelector('[data-testid=sem-efeito-ind]') })));
     const divergentes = marcacao.filter((m) => m.sem === comEfeito.includes(m.k)).map((m) => m.k);
     ok(comEfeito.length > 0 && marcacao.length === 37 && divergentes.length === 0, `individuais: ${marcacao.filter((m) => !m.sem).length} de ${marcacao.length} sem a marca "(ainda sem efeito)", igual à lista do motor (${comEfeito.length})${divergentes.length ? ' divergentes: ' + divergentes.join(',') : ''}`);
@@ -701,6 +702,73 @@ try {
     ok(f0.chutes !== null && f10.chutes !== null && f10.chutes > f0.chutes, `decisões diferentes geram comportamentos diferentes: Frequência de finalizações 10 chuta mais que 0 (${f10.chutes} > ${f0.chutes})`);
     ok(f0.naTela === f0.chutes && f10.naTela === f10.chutes, `painel de estatísticas mostra as finalizações do motor (${f0.naTela}/${f10.naTela})`);
     await page.screenshot({ path: join(shots, '26-decisoes-diferentes.png'), fullPage: true });
+
+    // Mesma ideia para uma instrução SEM posse: Altura da linha defensiva (60) do mandante muda onde a
+    // defesa fica quando o visitante tem a bola (1º tempo, mandante ataca para a direita: x maior = mais alta).
+    const linhaCom = async (altura) => {
+      await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?seed=7');
+      await page.waitForSelector('canvas#campo');
+      await page.click('[data-testid=aba-tatica]');
+      await page.$eval('[data-testid=tat-sem-defensiveLineHeight]', (el, v) => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, String(v));
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }, altura);
+      await page.click('[data-testid=tat-aplicar]');
+      await page.click('[data-testid=aba-partida]');
+      return page.evaluate(() => {
+        // defesa = os 4 jogadores de linha da casa mais recuados antes do apito inicial (4-3-3)
+        const defesa = window.__fm.ler().jogadores.filter((j) => j.lado === 0 && !j.goleiro)
+          .sort((a, b) => a.x - b.x).slice(0, 4).map((j) => j.id);
+        let soma = 0, n = 0;
+        for (let i = 1; i <= 40000; i++) {
+          window.__fm.avancar(0.1);
+          if (i % 10) continue;
+          const l = window.__fm.ler();
+          if (l.periodo !== 'primeiro') break;
+          if (l.posse !== 1) continue;
+          for (const j of l.jogadores) if (defesa.includes(j.id)) { soma += j.x; n++; }
+        }
+        return { x: n ? soma / n : null, amostras: n / 4 };
+      });
+    };
+    const l0 = await linhaCom(0);
+    await page.screenshot({ path: join(shots, '28-linha-defensiva-0.png') });
+    const l10 = await linhaCom(10);
+    await page.screenshot({ path: join(shots, '29-linha-defensiva-10.png') });
+    console.log(`  decisões diferentes (semente 7, 1º tempo, Altura da linha defensiva): x médio da defesa sem a bola 0 -> ${l0.x?.toFixed(1)} m (${l0.amostras} s); 10 -> ${l10.x?.toFixed(1)} m (${l10.amostras} s)`);
+    ok(l0.x !== null && l10.x !== null && l10.x > l0.x + 10, `decisões diferentes: Altura da linha defensiva 10 deixa a defesa mais de 10 m à frente da 0 (${l10.x?.toFixed(1)} x ${l0.x?.toFixed(1)} m)`);
+  }
+
+  // Saída de bola (MOTOR 12/12): mesmo com as linhas do mandante no 10, ninguém começa no campo adversário
+  // (início, depois de cada gol e no 2º tempo), pela tela.
+  if (fonte === 'motor') {
+    await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?seed=5');
+    await page.waitForSelector('canvas#campo');
+    await page.click('[data-testid=aba-tatica]');
+    for (const k of ['blockHeight', 'defensiveLineHeight', 'midfieldHeight']) {
+      const el = await page.$(`[data-testid=tat-sem-${k}]`);
+      if (el) await el.evaluate((e) => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '10');
+        e.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    }
+    await page.click('[data-testid=tat-aplicar]');
+    await page.click('[data-testid=aba-partida]');
+    await page.click('[data-testid=btn-reiniciar]');
+    const saidas = await page.evaluate(() => {
+      // mandante ataca para a direita no 1º tempo; lados trocados no 2º
+      const foraDoCampoProprio = (l) => l.jogadores.filter((j) => ((j.lado === 0) === (l.periodo === 'primeiro') ? j.x > 52.6 : j.x < 52.4)).length;
+      let l = window.__fm.ler(), gols = 0, periodo = l.periodo, n = 1, fora = foraDoCampoProprio(l);
+      for (let i = 0; i < 60000; i++) {
+        window.__fm.avancar(0.1);
+        l = window.__fm.ler();
+        if (l.periodo === 'fim') break;
+        const g = l.placar[0] + l.placar[1];
+        if (g > gols || l.periodo !== periodo) { gols = g; periodo = l.periodo; n++; fora += foraDoCampoProprio(l); }
+      }
+      return { n, fora, segundoTempo: periodo === 'segundo' };
+    });
+    ok(saidas.fora === 0 && saidas.segundoTempo, `saída de bola com as linhas no 10: ${saidas.n} saídas, ${saidas.fora} jogador(es) no campo adversário`);
   }
 
   ok(erros.length === 0, `sem erros no console${erros.length ? ': ' + erros.join(' | ') : ''}`);

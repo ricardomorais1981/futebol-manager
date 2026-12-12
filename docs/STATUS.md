@@ -1,3 +1,32 @@
+## MOTOR — sessão 2026-12-12 (manhã) — saída de bola no próprio campo e mais quatro instruções individuais: 70, 80, 93, 94 (sem respostas novas)
+
+### O que foi feito
+- `docs/RESPOSTAS.md`: nenhuma resposta nova desde 05/12; nada que dependa das perguntas abertas foi implementado.
+- **TODO do gol 11 s depois da saída (semente 7):** reproduzido; nesse caso as posições na saída estavam certas. O gol saiu de 28 m (6%) depois de o atacante conduzir sem ninguém chegar nele — é o problema do bloco parado (pergunta 1).
+- **Defeito achado e corrigido:** com instruções que adiantam o time (altura do bloco, profundidade, 76 etc.), jogadores começavam no campo adversário. Agora na saída (início, após gol, 2º tempo, com a partida jogando sozinha) todos ficam no próprio campo até a bola rolar, exceto o cobrador (regra oficial do futebol, como o círculo central que já existia).
+- **Individuais** (o documento só dá o nome: efeitos e números PROVISÓRIOS; desativada ou 0 = nada muda):
+  - **70 Recuar para ajudar na construção:** time com a posse e bola no próprio campo → recua até 1,5 m × nível, sem passar de 8 m à frente da bola.
+  - **80 Aproximar-se da área para finalizar:** time com a posse e bola no campo adversário → avança 1,5 m × nível (até a linha da área) e fecha para o meio.
+  - **93 Cobrir o companheiro:** quando um companheiro pressiona, vai (10% × nível do caminho) para 5 m atrás da bola, se estiver a até 20 m desse ponto.
+  - **94 Afastar-se da linha defensiva:** sem a posse, posição 0,8 m × nível mais à frente.
+  - Agora 20 de 37 com efeito (faltam 17). Export novo (aditivo): `individualOffBallTarget`.
+- Testes novos: 4 em `instrucoes-individuais.test.ts`, 1 em `restarts.test.ts`.
+
+### Testes e resultados (12/12)
+- Motor **160/160** (155 + 5; ~5,4 min nesta máquina); `npx tsc -p .` limpo; `node scripts/build.mjs` OK; smoke da interface **SMOKE OK** (07:53). VISUAL conferiu pela tela (20 de 37; ninguém no campo adversário na saída; ver COMUNICACAO).
+- Sem instruções neutras/individuais alteradas o jogo é idêntico ao de 11/12 (6 jogos, motor de HEAD × novo: mesmos placares, estatísticas e sorteio).
+- Efeito com a instrução no 10 nos 10 de linha da casa (6 jogos, extremo, só a direção; sem instrução: chutes 11,0 × 12,0, gols 1,2 × 1,7): 70 → 12,0 × 13,5 chutes; 80 → 23,8 × 11,3 chutes, gols 4,5 × 1,7 (forte no time todo); 93 → 9,8 × 13,8 chutes, desarmes da casa 65 → 80; 94 → 15,5 × 29,7 chutes (abre a defesa).
+
+### Perguntas para o Ricardo (pendentes, por importância)
+1–6. As de 08/12 continuam abertas (a 1, bloco acompanhando a bola, é a mais importante: defensores quase não andam e atacantes zeram energia; 2 faltas/cartões/pênaltis; 3 acréscimos; 4 cruzamentos/cabeceios; 5 desvio parcial; 6 lado do direcionamento da pressão). Também as da IA (05/12, 1–5), a 7 de 06/12 (desgaste de energia), 7–8 de 10/12 (pé dominante; "Jogar de primeira") e 9–10 de 11/12 (89 × 91; drible como ação própria).
+11. **94 Afastar-se da linha defensiva:** entendi como "ficar mais à frente, longe da própria linha de defesa" quando o time está sem a bola. É isso, ou é o defensor que sai da linha para dar o bote no atacante?
+12. **93 Cobrir o companheiro:** fiz como "ficar atrás de quem está pressionando". É isso, ou também cobrir o espaço de um companheiro que subiu ao ataque?
+
+### Próximo passo
+Aplicar as respostas (1 primeiro); depois faltas/cartões/pênaltis e acréscimos. Sem respostas: individuais restantes óbvias pelo nome (66 Aproximação para receber, 78 Apoiar quem conduz, 84 Dar opção de passe em profundidade, 87 Acompanhar um adversário — esta precisa escolher qual adversário).
+
+---
+
 ## MOTOR — sessão 2026-12-11 (manhã) — mais três instruções individuais com efeito: 89, 92, 68 (sem respostas novas)
 
 ### O que foi feito
@@ -472,6 +501,36 @@ Aplicar as respostas 1–7 quando vierem (faltas/cartões/pênaltis e acréscimo
 2. Fase 7: trajetória do chute e do goleiro (Posicionamento antes do chute, defesa/rebote, chute para fora → `shotsOnTarget` real).
 3. Adequação por posição detalhada (perfis por posição) e experiência por posição crescendo com os jogos.
 4. Fase 9: reinícios e escanteios/faltas/cartões nas estatísticas.
+
+## VISUAL — sessão 2026-12-12 (manhã) — "decisões diferentes" também sem posse, saída de bola conferida e individuais 70/80/93/94 pela tela
+
+### O que foi feito (src/ui/, tests/ui/)
+- Sem respostas novas do Ricardo em docs/RESPOSTAS.md (última: 05/12), então nenhuma regra nova.
+- **Doc. Mestre §1, instrução sem posse:** o smoke joga o 1º tempo duas vezes (semente 7) mudando pela aba Tática só a Altura da linha defensiva do mandante. Posição média da defesa quando o visitante tem a bola: 0 -> 9,5 m; 10 -> 26,0 m (do próprio gol). Capturas `28-linha-defensiva-0.png` e `29-linha-defensiva-10.png`.
+- **Saída de bola (correção do MOTOR de hoje):** nova verificação no smoke com altura do bloco, linha defensiva e meio-campo no 10: no início, depois dos gols e no 2º tempo, ninguém no campo adversário (semente 5: 3 saídas, 0 violações). Conferido também em roteiro extra com as sementes 7, 5 e 11, gol a gol, no padrão: 0 violações.
+- **Correção no teste:** a lista de instruções com efeito agora é lida junto com o build (antes dava falha falsa se o motor fosse editado durante o teste).
+- Interface: só um `data-testid` no botão Reiniciar (sem mudança visível).
+- **Integração com o MOTOR:** 70, 80, 93 e 94 aparecem como "com efeito" (20 de 37) sem mudança na interface. Partidas inteiras pela tela com cada uma (e as quatro juntas) no 10 nos 10 de linha da casa: terminam normalmente, sem erros de console. Sem -> com (semente 7, casa): 70 passes certos 368 -> 382; 80 energia média final 70 -> 47; 93 chutes 11 -> 15; 94 chutes 11 -> 23 e placar 5-0; as quatro juntas, energia média final 20.
+
+### Testes (12/12)
+- `node tests/ui/smoke.mjs` -> **SMOKE OK** (07:50, com o motor das 07:40; build + unit + Chrome, sem erros de console).
+- `npx tsc -p .` limpo. Capturas conferidas (Read): 28, 29 e fim de jogo com as quatro individuais.
+
+### Problemas conhecidos / TODOs
+- Faltas/cartões "—" (`FASE9_PRONTA = false`, motor sem faltas); formação não muda em jogo (pergunta 4); Electron (Fase 1) não feito.
+- Os testes "decisões diferentes" usam a semente 7 fixa; se falharem após recalibração, trocar a semente.
+- Defensores quase parados com a bola longe continua visível na tela (pergunta 1 do MOTOR, sem resposta).
+
+### Perguntas para o Ricardo (as anteriores continuam abertas; nenhuma nova)
+1. Ligar o adversário controlado pela IA (escalação bloqueada) como padrão?
+2. Resumo de fim de jogo: placar e gols bastam?
+3. Aviso sobre o campo quando a IA mudar a tática/trocar, ou basta o selo "IA"?
+4. Mudar a formação durante a partida sem reiniciar?
+5. Confirmação antes de "Reiniciar" e "Aplicar e reiniciar"?
+6. Os clubes devem ter uma sigla/nome curto para o placar no celular?
+
+### Próximo passo
+Aplicar respostas; ligar `FASE9_PRONTA` quando houver faltas/cartões; conferir pela tela as próximas instruções que o MOTOR ligar.
 
 ## VISUAL — sessão 2026-12-11 (manhã) — teste "decisões diferentes geram comportamentos diferentes" pela tela e barras de energia acessíveis
 

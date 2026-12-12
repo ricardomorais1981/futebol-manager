@@ -6,9 +6,10 @@ import {
   createDemoClubs,
   createMatch,
   giveBall,
+  individualShiftX,
   shotBlocker,
 } from '../../src/game-engine';
-import { carrierDecision, choosePressers, dribblingLevelOf, looseBallChasers, passReadSecondsOf, tryTackle } from '../../src/game-engine/decisions';
+import { carrierDecision, choosePressers, dribblingLevelOf, individualOffBallTarget, looseBallChasers, passReadSecondsOf, tryTackle } from '../../src/game-engine/decisions';
 
 // Sessão 10/12: instruções individuais óbvias pelo nome (74, 90, 91, 97). Números PROVISÓRIOS
 // em DESCRIBED_INSTRUCTION_PARAMS; intensidade 0 (ou desativada) = nada muda.
@@ -92,7 +93,7 @@ test('74, 90, 91 e 97 estão na lista de instruções com efeito', () => {
   for (const k of ['oneTouchPlay', 'tackleToWin', 'closePassingLanes', 'blockShots'] as const) {
     assert.ok(INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT.includes(k), k);
   }
-  assert.equal(INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT.length, 16);
+  assert.equal(INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT.length, 20);
 });
 
 // Sessão 11/12: 89, 92 e 68 (números PROVISÓRIOS; intensidade 0 ou desativada = nada muda).
@@ -195,4 +196,55 @@ test('68 dribles: só com adversário perto; com marcação passa menos (tenta a
 
 test('89, 92 e 68 estão na lista de instruções com efeito', () => {
   for (const k of ['anticipate', 'holdPosition', 'dribbling'] as const) assert.ok(INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT.includes(k), k);
+});
+
+// Sessão 12/12: 70, 80, 93 e 94 (números PROVISÓRIOS; intensidade 0 ou desativada = nada muda).
+
+test('70 recuar na construção: com a bola no próprio campo, volta para perto dela; 0 não muda nada', () => {
+  const { s, c } = cena(); // portador da casa em x=30
+  const mate = s.players.find((p) => p.side === c.side && p.playerId !== c.playerId && !p.isGoalkeeper)!;
+  const alvo = { x: 49, y: 20 };
+  const com = (n: number) => {
+    s.homeSetup.individualInstructions = { [mate.playerId]: { withBall: { dropToBuildUp: n } } };
+    return individualOffBallTarget(s, mate, alvo);
+  };
+  assert.equal(individualOffBallTarget(s, mate, alvo), alvo);
+  assert.deepEqual(com(0), alvo);
+  assert.equal(com(4).x, 43);
+  assert.equal(com(10).x, 38); // não passa de 8 m à frente da bola
+  s.ball.pos = { x: 70, y: 34 };
+  assert.deepEqual(com(10), alvo); // bola no campo adversário: não recua
+});
+
+test('80 aproximar-se da área: com a bola no campo adversário, avança até a área e fecha para o meio', () => {
+  const { s, c } = cena();
+  const mate = s.players.find((p) => p.side === c.side && p.playerId !== c.playerId && !p.isGoalkeeper)!;
+  const alvo = { x: 80, y: 10 };
+  s.homeSetup.individualInstructions = { [mate.playerId]: { withBall: { getIntoBox: 10 } } };
+  assert.equal(individualOffBallTarget(s, mate, alvo), alvo); // bola no próprio campo
+  s.ball.pos = { x: 70, y: 34 };
+  assert.deepEqual(individualOffBallTarget(s, mate, alvo), { x: 88.5, y: 22 });
+  s.homeSetup.individualInstructions = { [mate.playerId]: { withBall: { getIntoBox: 0 } } };
+  assert.equal(individualOffBallTarget(s, mate, alvo), alvo);
+});
+
+test('93 cobrir o companheiro: vai para trás de quem pressiona; quem pressiona não muda', () => {
+  const { s, c, foe } = cena(); // casa ataca para +x: a cobertura fica em x = 35
+  const outro = s.players.find((p) => p.side === foe.side && !p.isGoalkeeper && p.playerId !== foe.playerId)!;
+  outro.pos = { x: 45, y: 40 };
+  s.ball.presserId = foe.playerId;
+  s.ball.presserIds = [foe.playerId];
+  const alvo = { x: 50, y: 50 };
+  s.awaySetup.individualInstructions = { [outro.playerId]: { withoutBall: { coverTeammate: 10 } }, [foe.playerId]: { withoutBall: { coverTeammate: 10 } } };
+  assert.deepEqual(individualOffBallTarget(s, outro, alvo), { x: 35, y: 34 });
+  assert.equal(individualOffBallTarget(s, foe, alvo), alvo);
+  s.ball.presserId = undefined;
+  s.ball.presserIds = undefined;
+  assert.equal(individualOffBallTarget(s, outro, alvo), alvo); // ninguém pressiona: nada a cobrir
+});
+
+test('94 afastar-se da linha defensiva: sem posse fica mais à frente; com posse não muda', () => {
+  assert.equal(individualShiftX({ withoutBall: { leaveDefensiveLine: 10 } }, false), 8);
+  assert.equal(individualShiftX({ withoutBall: { leaveDefensiveLine: 0 } }, false), 0);
+  assert.equal(individualShiftX({ withoutBall: { leaveDefensiveLine: 10 } }, true), 0);
 });

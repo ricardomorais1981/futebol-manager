@@ -155,6 +155,16 @@ export const DESCRIBED_INSTRUCTION_PARAMS = {
   dribblingMinScorePerLevel: 0.1,
   dribblingHoldPerLevel: 0.05,
   dribbleMarkRadius: 3,
+  /** 70 Recuar para ajudar na construção (0–10): com a bola no próprio campo, recua até k m por ponto, sem passar de `buildUpGap` m à frente da bola */
+  dropToBuildUpMetersPerLevel: 1.5,
+  buildUpGap: 8,
+  /** 80 Aproximar-se da área para finalizar (0–10): com a bola no campo adversário, avança k m por ponto (até a linha da área) e fecha para o meio k por ponto */
+  intoBoxMetersPerLevel: 1.5,
+  intoBoxCentralPerLevel: 0.05,
+  /** 93 Cobrir o companheiro (0–10): quando um companheiro pressiona, vai (k·intensidade do caminho) para `coverDepth` m atrás da bola, se estiver a até `coverRadius` m desse ponto */
+  coverPerLevel: 0.1,
+  coverDepth: 5,
+  coverRadius: 20,
 } as const;
 
 /** Lista das instruções que HOJE têm algum efeito no motor (para a interface marcar as demais). */
@@ -169,11 +179,54 @@ export const INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT: readonly (IndividualWithBallKe
   'ballCarrying', 'shotFrequency', 'stayForward', 'preferForwardPass', 'shieldBall', 'riskyPasses', 'pressCarrier', 'dropToDefend', 'duelIntensity',
   'oneTouchPlay', 'tackleToWin', 'closePassingLanes', 'blockShots',
   'anticipate', 'holdPosition', 'dribbling',
+  'dropToBuildUp', 'getIntoBox', 'coverTeammate', 'leaveDefensiveLine',
 ];
 
 function individualOf(s: MatchState, ps: PlayerMatchState): IndividualInstructions | undefined {
   return (ps.side === 'home' ? s.homeSetup : s.awaySetup).individualInstructions?.[ps.playerId];
 }
+
+/**
+ * Posição-alvo de quem está sem a bola nos pés, com as instruções individuais 70, 80 e 93
+ * (dependem de onde está a bola). O Documento Mestre só dá o nome delas: efeitos e números
+ * PROVISÓRIOS. Sem instrução ativada (ou com 0), devolve o próprio `target`.
+ */
+export function individualOffBallTarget(s: MatchState, ps: PlayerMatchState, target: Vec2): Vec2 {
+  const ins = individualOf(s, ps);
+  if (!ins || s.ball.restart || s.ball.kickoff) return target;
+  const K = DESCRIBED_INSTRUCTION_PARAMS;
+  if (s.possession === ps.side) {
+    const build = ins.withBall?.dropToBuildUp ?? 0;
+    const box = ins.withBall?.getIntoBox ?? 0;
+    const dir = attackDirection(ps.side, s.period);
+    const forward = (x: number) => (dir > 0 ? x : PITCH_LENGTH - x); // metros a partir do próprio gol
+    const ballX = forward(s.ball.pos.x);
+    let x = forward(target.x);
+    let y = target.y;
+    if (build > 0 && ballX < PITCH_LENGTH / 2) {
+      x -= Math.min(K.dropToBuildUpMetersPerLevel * build, Math.max(0, x - (ballX + K.buildUpGap)));
+    } else if (box > 0 && ballX >= PITCH_LENGTH / 2) {
+      x += Math.min(K.intoBoxMetersPerLevel * box, Math.max(0, PITCH_LENGTH - PENALTY_AREA_DEPTH - x));
+      y += (PITCH_WIDTH / 2 - y) * Math.min(1, K.intoBoxCentralPerLevel * box);
+    } else {
+      return target;
+    }
+    return { x: dir > 0 ? x : PITCH_LENGTH - x, y };
+  }
+  const cover = ins.withoutBall?.coverTeammate ?? 0;
+  if (cover <= 0 || !s.ball.presserId || s.ball.presserIds?.includes(ps.playerId)) return target;
+  const carrier = s.players.find((p) => p.playerId === s.ball.carrierId);
+  if (!carrier || carrier.side === ps.side) return target;
+  // atrás do companheiro que pressiona: entre a bola e o próprio gol (o gol que o portador ataca)
+  const dir = attackDirection(carrier.side, s.period);
+  const pt = { x: Math.max(0, Math.min(PITCH_LENGTH, carrier.pos.x + dir * K.coverDepth)), y: carrier.pos.y + (PITCH_WIDTH / 2 - carrier.pos.y) * 0.2 };
+  if (dist(ps.pos, pt) > K.coverRadius) return target;
+  const w = Math.min(1, K.coverPerLevel * cover);
+  return { x: target.x + (pt.x - target.x) * w, y: target.y + (pt.y - target.y) * w };
+}
+
+/** Profundidade da grande área (m), medida oficial. */
+const PENALTY_AREA_DEPTH = 16.5;
 
 /** Terço do campo em que o portador está, do ponto de vista do time dele: 0 defensivo, 1 meio, 2 ofensivo. */
 export function thirdOf(s: MatchState, ps: PlayerMatchState): 0 | 1 | 2 {

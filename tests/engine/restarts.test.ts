@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PITCH_LENGTH, PITCH_WIDTH, createDemoClubs, createMatch, step, ballOutOfPlay, RESTART_PARAMS, type MatchState } from '../../src/game-engine/index';
+import { PITCH_LENGTH, PITCH_WIDTH, createDemoClubs, createMatch, step, ballOutOfPlay, autoTeamSetup, withInstructions, RESTART_PARAMS, type MatchState } from '../../src/game-engine/index';
 
 function setup(seed: number): MatchState {
   const [home, away] = createDemoClubs();
@@ -213,4 +213,20 @@ test('Escanteios por origem: desvio de passe em curso por defensor perto da linh
     if (s.events.some((e) => e.type === 'corner' && e.origin === 'passDeflect')) { found = true; assert.equal(s.ball.restart?.side, 'home'); }
   }
   assert.ok(found, 'nenhuma semente gerou escanteio por desvio de passe');
+});
+
+test('saída de bola: ninguém no campo adversário até a bola rolar, mesmo com o time adiantado', () => {
+  const [casa, fora] = createDemoClubs(2026);
+  const adiantado = (club: typeof casa) => withInstructions(autoTeamSetup(club, '4-3-3'), { withBall: { attackDepth: 10, defOffensiveSupport: 10 }, withoutBall: { blockHeight: 10 } });
+  let s = createMatch(casa, fora, { seed: 3, autoPlay: true, homeSetup: adiantado(casa), awaySetup: adiantado(fora) });
+  // o cobrador (com a bola, no centro) fica de fora
+  const invasores = () => s.players.filter((p) => p.playerId !== s.ball.carrierId && (p.side === 'home' ? p.pos.x > 52.5 + 1e-6 : p.pos.x < 52.5 - 1e-6));
+  assert.deepEqual(invasores(), []);
+  let passos = 0;
+  while (s.ball.kickoff && passos < 100) {
+    assert.deepEqual(invasores(), []);
+    s = step(s, 0.1);
+    passos++;
+  }
+  assert.ok(passos > 0 && !s.ball.kickoff);
 });

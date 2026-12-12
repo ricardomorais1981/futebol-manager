@@ -24,7 +24,7 @@ import { MOVEMENT_PARAMS } from './movement';
 import { applyCollectiveInstructions, individualShiftX, TACTICS_PARAMS, validateCollectiveInstructions, validateIndividualInstructions } from './tactics';
 import { advanceBall, applyShortPass, attachBall, carrySpeedFactorOf } from './ball';
 import { GK_POSITIONING_PARAMS, goalkeeperPositioningOf, goalkeeperPositioningTarget } from './shooting';
-import { anticipateReactionFactor, carrierDecision, carryTarget, choosePressers, looseBallChasers, tryTackle } from './decisions';
+import { anticipateReactionFactor, carrierDecision, carryTarget, choosePressers, individualOffBallTarget, looseBallChasers, tryTackle } from './decisions';
 
 function getPlayer(state: MatchState, id: string): Player {
   const p = state.roster[id];
@@ -167,7 +167,20 @@ function kickoffBall(s: MatchState, side: Side) {
   attachBall(s, nearest);
   // Regra da saída (Fase 9 simplificada): adversários fora do círculo central até a bola rolar
   s.ball.kickoff = true;
-  keepOutOfCenterCircle(s, side);
+  keepKickoffPositions(s, side);
+}
+
+/**
+ * Posições na saída (regra oficial do futebol): todos no próprio campo — instruções que adiantam
+ * jogadores (altura do bloco, profundidade, 76, 94) só valem depois que a bola rola — e os
+ * adversários de quem dá a saída fora do círculo central. O cobrador fica no centro.
+ */
+function keepKickoffPositions(s: MatchState, kickingSide: Side) {
+  for (const p of s.players) {
+    if (p.playerId === s.ball.carrierId) continue;
+    p.pos = { x: attacksPositiveX(p.side, s.period) ? Math.min(p.pos.x, PITCH_LENGTH / 2) : Math.max(p.pos.x, PITCH_LENGTH / 2), y: p.pos.y };
+  }
+  keepOutOfCenterCircle(s, kickingSide);
 }
 
 /** Raio do círculo central (m), medida oficial. */
@@ -363,6 +376,8 @@ function advance(s: MatchState, dt: number) {
       // Fase 6: o destinatário do passe vai ao encontro da bola
       if (loose && ps.playerId === ball.intendedReceiverId) ps.target = { ...ball.pos };
       if (s.autoPlay && ps.playerId === ball.carrierId && !ps.isGoalkeeper && !ball.kickoff) ps.target = carryTarget(s, ps); // goleiro não conduz (PROVISÓRIO)
+      // 70, 80 e 93: ajustes individuais que dependem de onde está a bola (sem instrução, nada muda)
+      if (s.autoPlay && ps.playerId !== ball.carrierId && !ps.isGoalkeeper) ps.target = individualOffBallTarget(s, ps, ps.target);
       // Fase 7 (PROVISÓRIO): goleiro se posiciona conforme a bola perto do gol (Posicionamento)
       if (s.autoPlay && GK_POSITIONING_PARAMS.enabled && ps.isGoalkeeper && ps.playerId !== ball.carrierId) {
         const goalX = attacksPositiveX(ps.side, s.period) ? 0 : PITCH_LENGTH;
@@ -381,7 +396,7 @@ function advance(s: MatchState, dt: number) {
   }
   if (ball.kickoff && ball.carrierId) {
     const kicker = s.players.find((p) => p.playerId === ball.carrierId)!;
-    keepOutOfCenterCircle(s, kicker.side);
+    keepKickoffPositions(s, kicker.side);
   }
   s.timeSeconds += dt;
   if (s.stats && s.possession) {

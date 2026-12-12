@@ -141,7 +141,7 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
         <button data-testid="btn-iniciar" onClick={() => { setRodando(!rodando); setIniciado(true); }} disabled={fonte.terminou()}>
           {fonte.terminou() ? t('fimDeJogo') : rodando ? t('pausar') : iniciado ? t('continuar') : t('iniciar')}
         </button>
-        <button onClick={reiniciar}>{t('reiniciar')}</button>
+        <button data-testid="btn-reiniciar" onClick={reiniciar}>{t('reiniciar')}</button>
         <span className="rotulo">{t('velocidade')}:</span>
         {VELOCIDADES.map((v) => (
           <button key={v} data-testid={`vel-${v}`} className={v === velocidade ? 'ativo' : ''} aria-pressed={v === velocidade} onClick={() => setVelocidade(v)}>

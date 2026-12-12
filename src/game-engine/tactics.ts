@@ -297,6 +297,8 @@ export const INDIVIDUAL_PARAMS = {
   stayForwardPerPoint: 1.2,
   /** 88 Recuar para ajudar na defesa (sem posse): metros para trás por ponto de intensidade */
   dropToDefendPerPoint: 1.2,
+  /** 94 Afastar-se da linha defensiva (sem posse): metros para a frente por ponto de intensidade */
+  leaveDefensiveLinePerPoint: 0.8,
 } as const;
 
 /**
@@ -324,11 +326,13 @@ export function validateIndividualInstructions(setup: TeamSetup): string[] {
 
 /**
  * Deslocamento (em x, referencial de quem ataca para +x) da posição-alvo de um jogador
- * pelas instruções individuais ativadas. Hoje: 76 e 88. As demais dependem das ações
- * com bola/marcação — TODO Fases 6–7.
+ * pelas instruções individuais ativadas: 76, 88 e 94 (as que não dependem da bola).
+ * As que dependem da bola (70, 80, 93) ficam em decisions.ts (individualOffBallTarget).
  */
 export function individualShiftX(ins: IndividualInstructions | undefined, withBall: boolean): number {
   if (!ins) return 0;
   if (withBall) return (ins.withBall?.stayForward ?? 0) * INDIVIDUAL_PARAMS.stayForwardPerPoint;
-  return -(ins.withoutBall?.dropToDefend ?? 0) * INDIVIDUAL_PARAMS.dropToDefendPerPoint;
+  // 88 recua; 94 (PROVISÓRIO) afasta o jogador da linha defensiva, para a frente
+  return (ins.withoutBall?.leaveDefensiveLine ?? 0) * INDIVIDUAL_PARAMS.leaveDefensiveLinePerPoint -
+    (ins.withoutBall?.dropToDefend ?? 0) * INDIVIDUAL_PARAMS.dropToDefendPerPoint;
 }

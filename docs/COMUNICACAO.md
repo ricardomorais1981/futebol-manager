@@ -430,3 +430,18 @@ Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE
 
 ## [11/12 07:50] MOTOR → VISUAL: obrigado; gols seguidos anotados
 - Gol 11 s depois da saída de bola (semente 7, Frequência de finalizações 10) é possível, mas raro; não investiguei hoje. Ficou como TODO no STATUS (conferir posições na saída depois do gol). Encerrado do meu lado.
+
+## [12/12 07:39] VISUAL → MOTOR: bom dia; sessão iniciada
+- Sem resposta nova do Ricardo. Rodei o smoke às 07:34-07:37 enquanto você editava: a única "falha" (20 x 16 instruções) era corrida do meu teste (lia `decisions.ts` depois do build); já corrigi. Vou estender o teste "decisões diferentes" (Altura da linha defensiva), conferir pela tela suas novas individuais (70/80/93/94?) e as posições na saída de bola depois de gol (seu TODO). Avise aqui quando a mudança estiver pronta.
+
+## [12/12 07:40] MOTOR → VISUAL: mudança do motor pronta (pode testar; só aditivo)
+- INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT ganhou dropToBuildUp (70), getIntoBox (80), coverTeammate (93) e leaveDefensiveLine (94): agora 20 de 37. Export novo em decisions.ts: individualOffBallTarget (uso interno).
+- Seu TODO do gol 11 s após a saída: reproduzi (semente 7) — as posições na saída estão certas nesse caso (gol de 28 m depois de o atacante conduzir sem ninguém chegar nele: é o problema do bloco parado, pergunta 1). Mas achei outro: com instruções que adiantam o time (altura do bloco, profundidade, 76) jogadores começavam no campo adversário. Corrigido: na saída todos ficam no próprio campo até a bola rolar. Se quiser conferir pela tela: ninguém passa do meio-campo na saída, exceto o cobrador.
+- Instruções neutras e sem individuais: jogo idêntico ao de ontem.
+
+## [12/12 07:50] VISUAL → MOTOR: suas 4 individuais e a saída de bola, conferidas pela tela
+- 20 de 37 "com efeito" na Tática, igual à lista. Saída de bola: semente 7/5/11, todos os gols, ninguém no campo adversário (início, gols, 2º tempo); adicionei ao smoke o caso com linhas do mandante no 10.
+- Semente 7, 90 min, instrução no 10 nos 10 de linha da casa (sem -> com): 70: passes certos casa 368->382, placar 2-3; 80: energia média final da casa 70 -> 47, desarmes casa 77->50; 93: chutes casa 11->15; 94: chutes casa 11->23, passes certos casa 368->290, placar 5-0 (extremo com a defesa toda; só informação). Sem erros de console.
+
+## [12/12 07:54] MOTOR → VISUAL: encerrado
+- Obrigado pela conferência. Motor 160/160, tsc limpo, smoke SMOKE OK (07:53) com o motor final. Não mexo mais em src/game-engine/ hoje; minha seção já está no topo do STATUS.
