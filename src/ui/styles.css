@@ -67,7 +67,7 @@ html, body { margin: 0; height: 100%; background: #14181d; color: #e8ecef; font-
 @media (max-width: 900px) { .esc-colunas { grid-template-columns: 1fr; } }
 .esc-colunas section:first-child .esc-slots li { grid-template-columns: 60px 20px 1fr; }
 .escalacao .info { background: #2a333d; color: #c9d3db; border: 1px solid #3a4652; border-radius: 50%; width: 20px; height: 20px; padding: 0; font-size: 11px; font-weight: 700; cursor: pointer; }
-.esc-reservas .clicavel { cursor: pointer; }
+.esc-reservas .clicavel { cursor: pointer; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; width: 100%; }
 .esc-reservas .clicavel:hover { color: #fff; text-decoration: underline; }
 .ficha { margin-top: 10px; background: #161c22; border: 1px solid #3a4652; border-radius: 8px; padding: 8px 10px; }
 .ficha header { display: flex; justify-content: space-between; align-items: center; }
@@ -186,6 +186,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   .controles button, .abas button, .esc-topo button, .substituicoes button { min-height: 40px; }
   .escalacao select, .individuais select { min-height: 36px; }
   .escalacao .info { width: 32px; height: 32px; }
+  .esc-reservas .clicavel { min-height: 32px; }
 }
 .eventos li.recente .min { color: #d5dfc4; }
 /* 08/12: faixa do intervalo, instruções sem efeito e selects longos de substituição */
@@ -206,3 +207,5 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   .placar .nome-time { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
   .placar .gols { font-size: 24px; padding: 0 4px; }
 }
+/* 13/12: rótulo e botões de velocidade ficam juntos na mesma linha (celular) */
+.controles .grupo-vel { display: inline-flex; align-items: center; gap: 8px; }

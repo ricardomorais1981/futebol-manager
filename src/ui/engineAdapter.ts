@@ -318,8 +318,9 @@ export function criarFonteMotor(seed = 1, duracaoTempo?: number, automatico = fa
         } catch (e) {
           return [(e as Error).message];
         }
-        // vale também ao reiniciar
+        // vale também ao reiniciar (só para quem é titular no início: quem entrou depois volta ao banco)
         const chave = lado === 0 ? 'homeSetup' : 'awaySetup';
+        if (!config[chave]!.slotsWithBall.includes(playerId)) return [];
         const ind = { ...(config[chave]!.individualInstructions ?? {}) } as Record<string, IndividualInstructions>;
         if (ins) ind[playerId] = structuredClone(ins); else delete ind[playerId];
         config = { ...config, [chave]: { ...config[chave]!, individualInstructions: ind } };

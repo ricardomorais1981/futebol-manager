@@ -1,3 +1,33 @@
+## MOTOR — sessão 2026-12-13 (manhã) — mais cinco instruções individuais: 66, 78, 82, 83, 84 (sem respostas novas)
+
+### O que foi feito
+- `docs/RESPOSTAS.md`: nenhuma resposta nova desde 05/12; nada que dependa das perguntas abertas foi implementado.
+- **Individuais** (o documento só dá o nome: efeitos e números PROVISÓRIOS em `DESCRIBED_INSTRUCTION_PARAMS`; desativada ou 0 = nada muda):
+  - **66 Aproximação para receber:** time com a posse → vai 1,2 m × nível na direção da bola, sem chegar a menos de 10 m.
+  - **78 Apoiar quem conduz:** companheiro com a bola nos pés (não o goleiro) → vai (10% × nível do caminho) para o lado dele (3 m atrás, 9 m ao lado), se estiver a até 15 m desse ponto.
+  - **82 Criar espaço:** time com a posse e marcador a até 6 m → afasta-se dele 0,6 m × nível.
+  - **83 Segundas bolas:** na sobra (bola livre que não é passe), também vai buscar quem está a até 2 m × nível de onde vai alcançá-la.
+  - **84 Dar opção de passe em profundidade:** time com a posse → avança 1,5 m × nível, sem passar da linha do penúltimo adversário (o motor não simula impedimento).
+  - Agora 25 de 37 com efeito (faltam 12). Nenhum export ou contrato novo.
+- 87 Acompanhar um adversário NÃO foi implementada: não é óbvio qual adversário (pergunta 13).
+
+### Testes e resultados (13/12)
+- Motor **165/165** (160 + 5 em `instrucoes-individuais.test.ts`; ~4 min); `npx tsc -p .` limpo. VISUAL conferiu pela tela (25 de 37; SMOKE OK 07:39, ver COMUNICACAO).
+- Sem instruções o jogo é idêntico ao de 12/12 (6 jogos, motor de HEAD × novo: mesmas estatísticas e sorteio).
+- Efeito com a instrução no 10 nos 10 de linha da casa (6 jogos; extremo, só a direção; sem instrução: chutes casa 11,0 × 13,0, gols 1,0 × 1,8, passes certos casa 440, energia da casa 80): 66 → passes 518, chutes 14,3 × 16,3, energia 63; 78 → chutes 11,5 × 22,5 (o time todo junto do portador se expõe), energia 79; 82 → chutes 10,5 × 17,7; 83 → pouco efeito (chutes 11,8 × 15,2); 84 → chutes 21,0 × 18,8, gols 3,3 × 2,7, passes certos 371, energia 61.
+- VISUAL (semente 7): com as cinco juntas no time todo, a energia média da casa termina em 0 (instruções que fazem correr mais + problema do bloco parado, pergunta 1).
+
+### Perguntas para o Ricardo (pendentes, por importância)
+1–6. As de 08/12 continuam abertas (a 1, bloco acompanhando a bola, é a mais importante: defensores quase não andam e atacantes zeram energia; 2 faltas/cartões/pênaltis; 3 acréscimos; 4 cruzamentos/cabeceios; 5 desvio parcial; 6 lado do direcionamento da pressão). Também as da IA (05/12, 1–5), a 7 de 06/12 (desgaste de energia), 7–8 de 10/12 (pé dominante; "Jogar de primeira"), 9–10 de 11/12 (89 × 91; drible como ação própria) e 11–12 de 12/12 (sentido da 94 e da 93).
+13. **87 Acompanhar um adversário** (e também 96 e 98): qual adversário o jogador acompanha? (a) o treinador escolhe o adversário na tela; (b) automático: o que joga na posição "de frente" para ele; (c) o mais próximo no momento. Na 98, até qual região (meio-campo, própria área)?
+14. **66 × 78:** fiz a 66 como "vir na direção da bola para receber" (qualquer momento com a posse) e a 78 como "encostar ao lado de quem está com a bola". A diferença é essa?
+15. **84 Passe em profundidade:** o limite do avanço é a linha do penúltimo adversário (não há impedimento no motor). Quer que o impedimento seja simulado (regra oficial), junto com a 63 Armadilha de impedimento?
+
+### Próximo passo
+Aplicar as respostas (1 primeiro); depois faltas/cartões/pênaltis e acréscimos. Sem respostas: das 12 individuais sem efeito, a 65 Participação no ataque é a mais clara pelo nome; as demais dependem de respostas ou de ações que não existem (cruzamentos 71/72, passe em profundidade 73, troca de posição 77, faltas 81/100, bolas aéreas 95, marcação 87/96/98, liberdade 64).
+
+---
+
 ## MOTOR — sessão 2026-12-12 (manhã) — saída de bola no próprio campo e mais quatro instruções individuais: 70, 80, 93, 94 (sem respostas novas)
 
 ### O que foi feito
@@ -501,6 +531,41 @@ Aplicar as respostas 1–7 quando vierem (faltas/cartões/pênaltis e acréscimo
 2. Fase 7: trajetória do chute e do goleiro (Posicionamento antes do chute, defesa/rebote, chute para fora → `shotsOnTarget` real).
 3. Adequação por posição detalhada (perfis por posição) e experiência por posição crescendo com os jogos.
 4. Fase 9: reinícios e escanteios/faltas/cartões nas estatísticas.
+
+## VISUAL — sessão 2026-12-13 (manhã) — cinco defeitos de interface (celular, teclado, substituições) e individuais 66/78/82/83/84 pela tela
+
+### O que foi feito (src/ui/, tests/ui/)
+- Sem respostas novas do Ricardo em docs/RESPOSTAS.md (última: 05/12), então nenhuma regra nova.
+- **Individuais depois de substituição:** a aba Tática continuava listando a escalação inicial; quem entrou não podia receber instrução e quem saiu seguia na lista. Agora usa a escalação atual da partida. Ao reiniciar, a partida volta à escalação inicial (a instrução dada a quem entrou não é guardada).
+- **Titular com instrução individual mandado para o banco (ou para o gol):** "Aplicar e reiniciar partida" falhava com erro de código interno ("instrução individual para jogador fora dos 11: c1-..."). Agora as instruções dele são descartadas, como o motor já faz na substituição.
+- **Celular (390 px):** a dica do jogador do lado direito do campo criava rolagem horizontal (página com 502 px); a ficha do jogador abria cerca de 1000 px abaixo da tela (parecia que o "i" não fazia nada); rótulo e botões de velocidade agora ficam na mesma linha.
+- **Teclado e leitor de tela:** ficha recebe o foco e o devolve ao fechar; reservas viraram botões (antes só abriam com o mouse); listas da Escalação, botão "i", escolha do jogador e controles das individuais ganharam nome acessível.
+- Ficha: espaço que faltava antes de "Profissionalismo".
+- **Integração com o MOTOR:** 66, 78, 82, 83 e 84 aparecem como "com efeito" (25 de 37) sem mudança na interface; partidas inteiras com cada uma (e as cinco juntas) no 10 nos 10 de linha da casa terminam sem erros de console (números em COMUNICACAO, 07:41; com as cinco juntas a energia média final da casa vai a 0).
+
+### Testes (13/12)
+- `node tests/ui/smoke.mjs` -> **SMOKE OK** (07:45, com o motor final das 07:40; 140 linhas OK, 0 falhas, sem erros de console).
+- `npx tsc -p .` limpo. Capturas conferidas (Read): 30 (dica no celular), 31 (ficha no celular) e roteiro extra a 390 px (Partida e ficha do goleiro, página com 390 px).
+
+### Problemas conhecidos / TODOs
+- Faltas/cartões "—" (`FASE9_PRONTA = false`, motor sem faltas); formação não muda em jogo (pergunta 4); Electron (Fase 1) não feito.
+- Trocar de aba ou de time na Tática descarta instruções individuais ainda não aplicadas (sem aviso).
+- Só Chrome headless testado.
+
+### Perguntas para o Ricardo (1–6 continuam abertas; 7 é nova)
+1. Ligar o adversário controlado pela IA (escalação bloqueada) como padrão?
+2. Resumo de fim de jogo: placar e gols bastam?
+3. Aviso sobre o campo quando a IA mudar a tática/trocar, ou basta o selo "IA"?
+4. Mudar a formação durante a partida sem reiniciar?
+5. Confirmação antes de "Reiniciar" e "Aplicar e reiniciar"?
+6. Os clubes devem ter uma sigla/nome curto para o placar no celular?
+7. (nova) Quando um titular vai para o banco, as instruções individuais dele são apagadas. Prefere que fiquem guardadas para quando ele voltar ao time?
+
+### Próximo passo
+Aplicar respostas; ligar `FASE9_PRONTA` quando houver faltas/cartões; conferir pela tela as próximas instruções que o MOTOR ligar (faltam 12 individuais).
+
+### Melhor captura
+`/home/claude/futebol-manager/tests/ui/screenshots/31-celular-ficha.png` (celular 390 px, ficha aberta já na tela).
 
 ## VISUAL — sessão 2026-12-12 (manhã) — "decisões diferentes" também sem posse, saída de bola conferida e individuais 70/80/93/94 pela tela
 

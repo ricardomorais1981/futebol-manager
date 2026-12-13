@@ -35,7 +35,9 @@ export function normalizarIndividual(ins: IndividualInstructions | undefined): I
 
 export function InstrucoesIndividuais({ esc, ind, lado, aoAplicar, aoAlterarEmJogo }: { esc: Esc; ind?: NonNullable<FontePartida['individuais']>; lado: 0 | 1; aoAplicar: () => void; aoAlterarEmJogo?: () => void }) {
   const clube = esc.clubes()[lado];
-  const [setup, setSetup] = useState<TeamSetup>(() => esc.setups()[lado]);
+  // escalação ATUAL da partida (com as substituições): quem entrou pode receber instrução, quem saiu não
+  const atual = (): TeamSetup => (ind && esc.setupsPartida ? esc.setupsPartida() : esc.setups())[lado];
+  const [setup, setSetup] = useState<TeamSetup>(atual);
   const linha = FORMATIONS[setup.formationWithBall].slots.filter((sl) => sl.role !== 'GK').map((sl) => ({ id: setup.slotsWithBall[sl.index]!, label: sl.label }));
   const [jogadorId, setJogadorId] = useState<string>(linha[0]?.id ?? '');
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
@@ -50,7 +52,7 @@ export function InstrucoesIndividuais({ esc, ind, lado, aoAplicar, aoAlterarEmJo
   const aplicarEmJogo = () => {
     if (!ind) return;
     // aplica todos os jogadores cujo rascunho difere do que está na partida (não só o selecionado)
-    const naPartida = esc.setups()[lado].individualInstructions ?? {};
+    const naPartida = atual().individualInstructions ?? {};
     const erros: string[] = [];
     let n = 0;
     for (const { id } of linha) {
@@ -76,7 +78,7 @@ export function InstrucoesIndividuais({ esc, ind, lado, aoAplicar, aoAlterarEmJo
                 onChange={() => mudar(grupo, k, ativa ? null : 5)} />
               <span className="rot">{(INDIVIDUAL_INSTRUCTION_LABELS_PT as Record<string, string>)[k] ?? k}
                 {!(INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT as readonly string[]).includes(k) && <small className="sem-efeito" data-testid="sem-efeito-ind">{t('semEfeito')}</small>}</span>
-              <input type="range" min={0} max={10} step={1} value={ativa ? vals[k] : 5} disabled={!ativa} data-testid={`ind-${grupo}-${k}`}
+              <input type="range" min={0} max={10} step={1} value={ativa ? vals[k] : 5} disabled={!ativa} aria-label={`${(INDIVIDUAL_INSTRUCTION_LABELS_PT as Record<string, string>)[k] ?? k} (0–10)`} data-testid={`ind-${grupo}-${k}`}
                 onChange={(e: { target: { value: string } }) => mudar(grupo, k, Number(e.target.value))} />
               <span className="val">{ativa ? vals[k] : '—'}</span>
             </label>
@@ -89,7 +91,7 @@ export function InstrucoesIndividuais({ esc, ind, lado, aoAplicar, aoAlterarEmJo
     <div className="individuais" data-testid="tela-individuais">
       <div className="esc-topo">
         <span className="rotulo">{t('instrucoesIndividuais')}:</span>
-        <select data-testid="ind-jogador" value={jogadorId} onChange={(e: { target: { value: string } }) => setJogadorId(e.target.value)}>
+        <select data-testid="ind-jogador" aria-label={t('instrucoesIndividuais')} value={jogadorId} onChange={(e: { target: { value: string } }) => setJogadorId(e.target.value)}>
           {linha.map((l) => <option key={l.id} value={l.id}>{l.label} · {nome(l.id)?.shirtNumber} {nome(l.id)?.name}{normalizarIndividual((setup.individualInstructions ?? {})[l.id]) ? ' ★' : ''}</option>)}
         </select>
         {ind

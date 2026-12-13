@@ -33,6 +33,14 @@ export function escolherTitular(s: TeamSetup, slot: number, novoId: string): Tea
   return { ...s, slotsWithBall: comBola, slotsWithoutBall: semBola };
 }
 
+/** o motor só aceita instrução individual de jogador de linha entre os 11: quem foi para o banco
+ *  (ou para o gol) perde as suas, como já acontece na substituição em jogo */
+export function limparIndividuais(s: TeamSetup): TeamSetup {
+  if (!s.individualInstructions) return s;
+  const linha = new Set(s.slotsWithBall.slice(1));
+  return { ...s, individualInstructions: Object.fromEntries(Object.entries(s.individualInstructions).filter(([id]) => linha.has(id))) };
+}
+
 /** troca dois titulares de posição na formação sem posse */
 export function trocarSemPosse(s: TeamSetup, slot: number, novoId: string): TeamSetup {
   const semBola = [...s.slotsWithoutBall];
@@ -131,7 +139,7 @@ export function Escalacao({ esc, aoAplicar, subs, emCampo, energiaDe, emAndament
     return { papel: FORMATIONS[naPartida.formationWithBall].slots[i]!.role, pos: posicoesDetalhadas(naPartida.formationWithBall)[i] };
   };
   const aplicar = () => {
-    const e = esc.aplicar(lado, s);
+    const e = esc.aplicar(lado, limparIndividuais(s));
     setErros(e);
     if (e.length === 0) { setAplicado(true); aoAplicar(); }
   };
@@ -160,7 +168,7 @@ export function Escalacao({ esc, aoAplicar, subs, emCampo, energiaDe, emAndament
       <fieldset className="esc-colunas" disabled={soLeitura}>
         <section>
           <h3>{t('formacaoComPosse')}
-            <select data-testid="esc-form-com" value={s.formationWithBall}
+            <select data-testid="esc-form-com" aria-label={t('formacaoComPosse')} value={s.formationWithBall}
               onChange={(e: { target: { value: string } }) => atualizar(withFormationWithoutBall({ ...s, formationWithBall: e.target.value as FormationId }, s.formationWithoutBall))}>
               {FORMATION_IDS.map((f) => <option key={f} value={f}>{f}</option>)}
             </select>
@@ -170,9 +178,9 @@ export function Escalacao({ esc, aoAplicar, subs, emCampo, energiaDe, emAndament
             {FORMATIONS[s.formationWithBall].slots.map((sl) => (
               <li key={sl.index}>
                 <Posicao sigla={sl.label} pos={posCom[sl.index]} />
-                <button className="info" title={t('verFicha')} data-testid={`esc-ficha-${sl.index}`} onClick={() => setFichaId(s.slotsWithBall[sl.index]!)}>i</button>
+                <button className="info" title={t('verFicha')} aria-label={`${t('verFicha')}: ${jogador(s.slotsWithBall[sl.index]!)?.name ?? sl.label}`} data-testid={`esc-ficha-${sl.index}`} onClick={() => setFichaId(s.slotsWithBall[sl.index]!)}>i</button>
                 <Adequacao jogador={jogador(s.slotsWithBall[sl.index]!)} papel={sl.role} contexto="withBall" pos={posCom[sl.index]} />
-                <select data-testid={`esc-com-${sl.index}`} value={s.slotsWithBall[sl.index]} onChange={(e: { target: { value: string } }) => atualizar(escolherTitular(s, sl.index, e.target.value))}>
+                <select data-testid={`esc-com-${sl.index}`} aria-label={`${t('formacaoComPosse')}: ${sl.label}`} value={s.slotsWithBall[sl.index]} onChange={(e: { target: { value: string } }) => atualizar(escolherTitular(s, sl.index, e.target.value))}>
                   {clube.squad.map((p) => (
                     <option key={p.id} value={p.id}>{p.shirtNumber} · {p.name}{titulares.has(p.id) ? '' : ` (${t('reserva')})`}</option>
                   ))}
@@ -183,7 +191,7 @@ export function Escalacao({ esc, aoAplicar, subs, emCampo, energiaDe, emAndament
         </section>
         <section>
           <h3>{t('formacaoSemPosse')}
-            <select data-testid="esc-form-sem" value={s.formationWithoutBall} onChange={(e: { target: { value: string } }) => atualizar(withFormationWithoutBall(s, e.target.value as FormationId))}>
+            <select data-testid="esc-form-sem" aria-label={t('formacaoSemPosse')} value={s.formationWithoutBall} onChange={(e: { target: { value: string } }) => atualizar(withFormationWithoutBall(s, e.target.value as FormationId))}>
               {FORMATION_IDS.map((f) => <option key={f} value={f}>{f}</option>)}
             </select>
           </h3>
@@ -193,7 +201,7 @@ export function Escalacao({ esc, aoAplicar, subs, emCampo, energiaDe, emAndament
               <li key={sl.index}>
                 <Posicao sigla={sl.label} pos={posSem[sl.index]} />
                 <Adequacao jogador={jogador(s.slotsWithoutBall[sl.index]!)} papel={sl.role} contexto="withoutBall" pos={posSem[sl.index]} />
-                <select data-testid={`esc-sem-${sl.index}`} value={s.slotsWithoutBall[sl.index]} onChange={(e: { target: { value: string } }) => atualizar(trocarSemPosse(s, sl.index, e.target.value))}>
+                <select data-testid={`esc-sem-${sl.index}`} aria-label={`${t('formacaoSemPosse')}: ${sl.label}`} value={s.slotsWithoutBall[sl.index]} onChange={(e: { target: { value: string } }) => atualizar(trocarSemPosse(s, sl.index, e.target.value))}>
                   {s.slotsWithBall.map((id) => (
                     <option key={id} value={id}>{jogador(id)?.shirtNumber} · {jogador(id)?.name}</option>
                   ))}
@@ -206,8 +214,8 @@ export function Escalacao({ esc, aoAplicar, subs, emCampo, energiaDe, emAndament
           <h3>{t('reservas')} ({reservas.length})</h3>
           <ul className="esc-reservas" data-testid="esc-reservas">
             {reservas.map((p) => (
-              <li key={p.id} className="clicavel" title={t('verFicha')} onClick={() => setFichaId(p.id)}><span className="num">{p.shirtNumber}</span> {p.name} <span className="idade">{p.age} {t('anos')}</span>
-                {emAndamento && subs?.situacao(lado).sairam.includes(p.id) && <span className="saiu" data-testid="esc-saiu"> ({t('substituido')})</span>}</li>
+              <li key={p.id}><button type="button" className="clicavel" title={t('verFicha')} onClick={() => setFichaId(p.id)}><span className="num">{p.shirtNumber}</span> {p.name} <span className="idade">{p.age} {t('anos')}</span>
+                {emAndamento && subs?.situacao(lado).sairam.includes(p.id) && <span className="saiu" data-testid="esc-saiu"> ({t('substituido')})</span>}</button></li>
             ))}
           </ul>
           <p className="nota">{t('notaEscalacao')}</p>

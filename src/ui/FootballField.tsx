@@ -51,7 +51,7 @@ export function FootballField({ partida, analise = true }: { partida: PartidaVie
   useEffect(() => { desenhar(); }, [partida, analise]);
 
   // dica ao passar o mouse sobre um jogador (nome, posição, energia)
-  const [dica, setDica] = useState<{ x: number; y: number; id: string } | null>(null);
+  const [dica, setDica] = useState<{ x: number; y: number; id: string; direita?: number } | null>(null);
   const aoMover = (ev: { clientX: number; clientY: number }) => {
     const canvas = canvasRef.current, p = partidaRef.current;
     if (!canvas || !p) return;
@@ -63,7 +63,8 @@ export function FootballField({ partida, analise = true }: { partida: PartidaVie
       const d = Math.hypot(e.ox + j.x * e.px - mx, e.oy + j.y * e.px - my);
       if (d < Math.max(10, 1.6 * e.px) && (!melhor || d < melhor.d)) melhor = { id: j.id, d };
     }
-    setDica(melhor ? { x: mx, y: my, id: melhor.id } : null);
+    // na metade direita a dica abre para a esquerda, para não sair da tela (celular)
+    setDica(melhor ? { x: mx, y: my, id: melhor.id, ...(mx > r.width / 2 ? { direita: r.width - mx + 14 } : {}) } : null);
   };
   const jDica = dica && partida ? partida.jogadores.find((j) => j.id === dica.id) : undefined;
 
@@ -73,7 +74,7 @@ export function FootballField({ partida, analise = true }: { partida: PartidaVie
         <canvas id="campo" ref={canvasRef} role="img" aria-label={t('campoAria')}
           onMouseMove={aoMover} onMouseLeave={() => setDica(null)} />
         {dica && jDica && (
-          <div className="dica" data-testid="dica" style={{ left: dica.x + 14, top: dica.y + 14 }}>
+          <div className="dica" data-testid="dica" style={dica.direita === undefined ? { left: dica.x + 14, top: dica.y + 14 } : { right: dica.direita, top: dica.y + 14 }}>
             <strong>{jDica.numero} · {jDica.nome ?? '—'}</strong>
             {jDica.rotulo && <span>{jDica.rotulo}</span>}
             {jDica.energia !== undefined && <span>{t('energia')}: {Math.round(jDica.energia)}</span>}

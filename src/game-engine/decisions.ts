@@ -165,6 +165,21 @@ export const DESCRIBED_INSTRUCTION_PARAMS = {
   coverPerLevel: 0.1,
   coverDepth: 5,
   coverRadius: 20,
+  /** 66 Aproximação para receber (0–10): com a posse, vai k m por ponto na direção da bola, sem chegar a menos de `comeShortGap` m dela */
+  comeShortMetersPerLevel: 1.2,
+  comeShortGap: 10,
+  /** 78 Apoiar quem conduz (0–10): com um companheiro com a bola nos pés, vai (k·intensidade do caminho) para o lado dele (`supportBehind` m atrás, `supportSide` m ao lado), se estiver a até `supportRadius` m desse ponto */
+  supportPerLevel: 0.1,
+  supportBehind: 3,
+  supportSide: 9,
+  supportRadius: 15,
+  /** 82 Criar espaço (0–10): com a posse e marcador a até `spaceMarkRadius` m, afasta-se dele k m por ponto */
+  createSpaceMetersPerLevel: 0.6,
+  spaceMarkRadius: 6,
+  /** 83 Segundas bolas (0–10): na sobra (bola livre sem passe), também vai buscar quem chega à bola a até k m por ponto */
+  secondBallRadiusPerLevel: 2,
+  /** 84 Dar opção de passe em profundidade (0–10): com a posse, avança k m por ponto, sem passar da linha do penúltimo adversário */
+  offerDepthMetersPerLevel: 1.5,
 } as const;
 
 /** Lista das instruções que HOJE têm algum efeito no motor (para a interface marcar as demais). */
@@ -180,6 +195,7 @@ export const INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT: readonly (IndividualWithBallKe
   'oneTouchPlay', 'tackleToWin', 'closePassingLanes', 'blockShots',
   'anticipate', 'holdPosition', 'dribbling',
   'dropToBuildUp', 'getIntoBox', 'coverTeammate', 'leaveDefensiveLine',
+  'comeShortToReceive', 'supportCarrier', 'createSpace', 'secondBalls', 'offerDepth',
 ];
 
 function individualOf(s: MatchState, ps: PlayerMatchState): IndividualInstructions | undefined {
@@ -187,8 +203,8 @@ function individualOf(s: MatchState, ps: PlayerMatchState): IndividualInstructio
 }
 
 /**
- * Posição-alvo de quem está sem a bola nos pés, com as instruções individuais 70, 80 e 93
- * (dependem de onde está a bola). O Documento Mestre só dá o nome delas: efeitos e números
+ * Posição-alvo de quem está sem a bola nos pés, com as instruções individuais 66, 70, 78, 80,
+ * 82, 84 e 93 (dependem de onde estão a bola e os outros jogadores). O Documento Mestre só dá o nome delas: efeitos e números
  * PROVISÓRIOS. Sem instrução ativada (ou com 0), devolve o próprio `target`.
  */
 export function individualOffBallTarget(s: MatchState, ps: PlayerMatchState, target: Vec2): Vec2 {
@@ -199,7 +215,7 @@ export function individualOffBallTarget(s: MatchState, ps: PlayerMatchState, tar
     const build = ins.withBall?.dropToBuildUp ?? 0;
     const box = ins.withBall?.getIntoBox ?? 0;
     const dir = attackDirection(ps.side, s.period);
-    const forward = (x: number) => (dir > 0 ? x : PITCH_LENGTH - x); // metros a partir do próprio gol
+    const forward = (x: number) => (dir > 0 ? x : PITCH_LENGTH - x); // metros a partir do próprio gol (e a volta)
     const ballX = forward(s.ball.pos.x);
     let x = forward(target.x);
     let y = target.y;
@@ -208,10 +224,61 @@ export function individualOffBallTarget(s: MatchState, ps: PlayerMatchState, tar
     } else if (box > 0 && ballX >= PITCH_LENGTH / 2) {
       x += Math.min(K.intoBoxMetersPerLevel * box, Math.max(0, PITCH_LENGTH - PENALTY_AREA_DEPTH - x));
       y += (PITCH_WIDTH / 2 - y) * Math.min(1, K.intoBoxCentralPerLevel * box);
-    } else {
-      return target;
     }
-    return { x: dir > 0 ? x : PITCH_LENGTH - x, y };
+    let pos = { x: forward(x), y };
+    let changed = x !== forward(target.x) || y !== target.y;
+    const moveTo = (p: Vec2) => {
+      pos = p;
+      changed = true;
+    };
+
+    // 82: afasta-se do marcador mais próximo
+    const space = ins.withBall?.createSpace ?? 0;
+    if (space > 0) {
+      let marker: PlayerMatchState | undefined;
+      for (const o of s.players) {
+        if (o.side === ps.side || o.isGoalkeeper) continue;
+        if (!marker || dist(o.pos, ps.pos) < dist(marker.pos, ps.pos)) marker = o;
+      }
+      const d = marker ? dist(marker.pos, ps.pos) : Infinity;
+      if (marker && d > 0 && d <= K.spaceMarkRadius) {
+        const m = K.createSpaceMetersPerLevel * space;
+        moveTo(onPitch({ x: pos.x + ((ps.pos.x - marker.pos.x) / d) * m, y: pos.y + ((ps.pos.y - marker.pos.y) / d) * m }));
+      }
+    }
+
+    // 66: vem para perto da bola
+    const short = ins.withBall?.comeShortToReceive ?? 0;
+    if (short > 0) {
+      const d = dist(pos, s.ball.pos);
+      const m = Math.min(K.comeShortMetersPerLevel * short, d - K.comeShortGap);
+      if (m > 0) moveTo({ x: pos.x + ((s.ball.pos.x - pos.x) / d) * m, y: pos.y + ((s.ball.pos.y - pos.y) / d) * m });
+    }
+
+    // 78: encosta ao lado do companheiro que conduz
+    const support = ins.withBall?.supportCarrier ?? 0;
+    if (support > 0) {
+      const carrier = s.players.find((p) => p.playerId === s.ball.carrierId);
+      if (carrier && carrier.side === ps.side && !carrier.isGoalkeeper && carrier.playerId !== ps.playerId) {
+        const side = pos.y >= carrier.pos.y ? 1 : -1;
+        const pt = onPitch({ x: carrier.pos.x - dir * K.supportBehind, y: carrier.pos.y + side * K.supportSide });
+        if (dist(ps.pos, pt) <= K.supportRadius) {
+          const w = Math.min(1, K.supportPerLevel * support);
+          moveTo({ x: pos.x + (pt.x - pos.x) * w, y: pos.y + (pt.y - pos.y) * w });
+        }
+      }
+    }
+
+    // 84: avança para receber nas costas da defesa (o motor não simula impedimento; o limite evita ficar além dele)
+    const depth = ins.withBall?.offerDepth ?? 0;
+    if (depth > 0) {
+      const opp = s.players.filter((p) => p.side !== ps.side).map((p) => forward(p.pos.x)).sort((a, b) => b - a);
+      const line = Math.max(opp[1] ?? PITCH_LENGTH / 2, ballX, PITCH_LENGTH / 2);
+      const fx = forward(pos.x);
+      const m = Math.min(K.offerDepthMetersPerLevel * depth, line - fx);
+      if (m > 0) moveTo({ x: forward(fx + m), y: pos.y });
+    }
+    return changed ? pos : target;
   }
   const cover = ins.withoutBall?.coverTeammate ?? 0;
   if (cover <= 0 || !s.ball.presserId || s.ball.presserIds?.includes(ps.playerId)) return target;
@@ -224,6 +291,8 @@ export function individualOffBallTarget(s: MatchState, ps: PlayerMatchState, tar
   const w = Math.min(1, K.coverPerLevel * cover);
   return { x: target.x + (pt.x - target.x) * w, y: target.y + (pt.y - target.y) * w };
 }
+
+const onPitch = (p: Vec2): Vec2 => ({ x: Math.max(0, Math.min(PITCH_LENGTH, p.x)), y: Math.max(0, Math.min(PITCH_WIDTH, p.y)) });
 
 /** Profundidade da grande área (m), medida oficial. */
 const PENALTY_AREA_DEPTH = 16.5;
@@ -500,6 +569,13 @@ export function looseBallChasers(s: MatchState): Map<string, Vec2> {
     }
     cands.sort((x, y) => x.prio - y.prio);
     for (const c of cands.slice(0, n)) res.set(c.id, c.pt);
+    // 83 Segundas bolas: na sobra, vai também quem tem a instrução e está perto de onde a bola vai estar
+    if (b.intendedReceiverId || b.restart || b.kickoff) continue;
+    for (const c of cands.slice(n)) {
+      const ps = s.players.find((p) => p.playerId === c.id)!;
+      const level = individualOf(s, ps)?.withBall?.secondBalls ?? 0;
+      if (level > 0 && dist(ps.pos, c.pt) <= DESCRIBED_INSTRUCTION_PARAMS.secondBallRadiusPerLevel * level) res.set(c.id, c.pt);
+    }
   }
   return res;
 }

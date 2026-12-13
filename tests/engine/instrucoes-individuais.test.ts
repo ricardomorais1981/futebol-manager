@@ -93,7 +93,7 @@ test('74, 90, 91 e 97 estão na lista de instruções com efeito', () => {
   for (const k of ['oneTouchPlay', 'tackleToWin', 'closePassingLanes', 'blockShots'] as const) {
     assert.ok(INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT.includes(k), k);
   }
-  assert.equal(INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT.length, 20);
+  assert.equal(INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT.length, 25);
 });
 
 // Sessão 11/12: 89, 92 e 68 (números PROVISÓRIOS; intensidade 0 ou desativada = nada muda).
@@ -247,4 +247,79 @@ test('94 afastar-se da linha defensiva: sem posse fica mais à frente; com posse
   assert.equal(individualShiftX({ withoutBall: { leaveDefensiveLine: 10 } }, false), 8);
   assert.equal(individualShiftX({ withoutBall: { leaveDefensiveLine: 0 } }, false), 0);
   assert.equal(individualShiftX({ withoutBall: { leaveDefensiveLine: 10 } }, true), 0);
+});
+
+// Sessão 13/12: 66, 78, 82, 83 e 84 (números PROVISÓRIOS; intensidade 0 ou desativada = nada muda).
+
+function companheiro() {
+  const { s, c, foe } = cena(); // casa ataca para +x, portador em (30, 34)
+  const mate = s.players.find((p) => p.side === c.side && p.playerId !== c.playerId && !p.isGoalkeeper)!;
+  const com = (key: string, n: number, alvo: { x: number; y: number }) => {
+    s.homeSetup.individualInstructions = { [mate.playerId]: { withBall: { [key]: n } } };
+    return individualOffBallTarget(s, mate, alvo);
+  };
+  return { s, c, foe, mate, com };
+}
+
+test('66 aproximação para receber: vem na direção da bola sem colar nela', () => {
+  const { com } = companheiro();
+  const alvo = { x: 60, y: 34 };
+  assert.equal(com('comeShortToReceive', 0, alvo), alvo);
+  assert.deepEqual(com('comeShortToReceive', 5, alvo), { x: 54, y: 34 });
+  assert.deepEqual(com('comeShortToReceive', 10, { x: 45, y: 34 }), { x: 40, y: 34 }); // para a 10 m
+  const perto = { x: 35, y: 34 };
+  assert.equal(com('comeShortToReceive', 10, perto), perto);
+});
+
+test('78 apoiar quem conduz: encosta ao lado do companheiro com a bola; sem portador não muda', () => {
+  const { s, mate, com } = companheiro();
+  mate.pos = { x: 40, y: 50 };
+  const alvo = { x: 50, y: 60 };
+  assert.equal(com('supportCarrier', 0, alvo), alvo);
+  assert.deepEqual(com('supportCarrier', 10, alvo), { x: 27, y: 43 });
+  s.ball.carrierId = undefined;
+  assert.equal(com('supportCarrier', 10, alvo), alvo);
+});
+
+test('82 criar espaço: afasta-se do marcador próximo; marcador longe não muda', () => {
+  const { foe, mate, com } = companheiro();
+  mate.pos = { x: 60, y: 20 };
+  const alvo = { x: 60, y: 20 };
+  assert.equal(com('createSpace', 10, alvo), alvo);
+  foe.pos = { x: 58, y: 20 };
+  assert.equal(com('createSpace', 0, alvo), alvo);
+  assert.deepEqual(com('createSpace', 10, alvo), { x: 66, y: 20 });
+});
+
+test('83 segundas bolas: na sobra vai também quem tem a instrução e está perto; em passe não', () => {
+  const { s, c } = cena();
+  s.ball.carrierId = undefined;
+  s.ball.intendedReceiverId = undefined;
+  s.ball.passerId = undefined;
+  s.ball.vel = { x: 0, y: 0 };
+  const casa = s.players.filter((p) => p.side === c.side && !p.isGoalkeeper);
+  for (const p of casa) p.pos = { x: 33, y: 34 };
+  const extra = casa[0]!;
+  extra.pos = { x: 45, y: 34 }; // 15 m da bola: não é dos mais próximos
+  assert.ok(!looseBallChasers(s).has(extra.playerId));
+  const com = (n: number) => {
+    s.homeSetup.individualInstructions = { [extra.playerId]: { withBall: { secondBalls: n } } };
+    return looseBallChasers(s).has(extra.playerId);
+  };
+  assert.equal(com(0), false);
+  assert.equal(com(5), false); // alcance de 10 m
+  assert.equal(com(10), true);
+  s.ball.intendedReceiverId = c.playerId;
+  assert.equal(com(10), false);
+});
+
+test('84 opção em profundidade: avança até a linha do penúltimo adversário', () => {
+  const { s, mate, com } = companheiro(); // adversários em x=100 (penúltimo também)
+  const alvo = { x: 60, y: 20 };
+  assert.equal(com('offerDepth', 0, alvo), alvo);
+  assert.deepEqual(com('offerDepth', 10, alvo), { x: 75, y: 20 });
+  for (const p of s.players) if (p.side !== mate.side && !p.isGoalkeeper) p.pos.x = 65;
+  assert.deepEqual(com('offerDepth', 10, alvo), { x: 65, y: 20 });
+  const alem = { x: 70, y: 20 };
+  assert.equal(com('offerDepth', 10, alem), alem); // nunca puxa para trás
 });

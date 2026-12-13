@@ -142,12 +142,14 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
           {fonte.terminou() ? t('fimDeJogo') : rodando ? t('pausar') : iniciado ? t('continuar') : t('iniciar')}
         </button>
         <button data-testid="btn-reiniciar" onClick={reiniciar}>{t('reiniciar')}</button>
-        <span className="rotulo">{t('velocidade')}:</span>
-        {VELOCIDADES.map((v) => (
-          <button key={v} data-testid={`vel-${v}`} className={v === velocidade ? 'ativo' : ''} aria-pressed={v === velocidade} onClick={() => setVelocidade(v)}>
-            {v}x
-          </button>
-        ))}
+        <span className="grupo-vel" role="group" aria-label={t('velocidade')}>
+          <span className="rotulo">{t('velocidade')}:</span>
+          {VELOCIDADES.map((v) => (
+            <button key={v} data-testid={`vel-${v}`} className={v === velocidade ? 'ativo' : ''} aria-pressed={v === velocidade} onClick={() => setVelocidade(v)}>
+              {v}x
+            </button>
+          ))}
+        </span>
         <button data-testid="btn-analise" className={analise ? 'ativo' : ''} title={t('dicaAnalise')} aria-pressed={analise}
           onClick={() => setAnalise(!analise)}>{t('modoAnalise')}</button>
         {fonte.automatico && (

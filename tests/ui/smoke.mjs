@@ -771,6 +771,78 @@ try {
     ok(saidas.fora === 0 && saidas.segundoTempo, `saída de bola com as linhas no 10: ${saidas.n} saídas, ${saidas.fora} jogador(es) no campo adversário`);
   }
 
+  // 13/12: celular (390 px) e individuais depois de substituição / troca de titular
+  if (fonte === 'motor') {
+    await page.setViewportSize({ width: 390, height: 780 });
+    await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?seed=7');
+    await page.waitForSelector('canvas#campo');
+    // dica do jogador mais à direita abre para a esquerda (sem rolagem horizontal)
+    const alvoDir = await page.evaluate(() => {
+      const c = document.querySelector('canvas#campo').getBoundingClientRect();
+      const j = [...window.__fm.ler().jogadores].sort((a, b) => b.x - a.x)[0];
+      const px = Math.min(c.width / 113, c.height / 76);
+      return { x: c.left + (c.width - 105 * px) / 2 + j.x * px, y: c.top + (c.height - 68 * px) / 2 + j.y * px };
+    });
+    await page.mouse.move(alvoDir.x, alvoDir.y);
+    await page.waitForSelector('[data-testid=dica]');
+    const d = await page.evaluate(() => { const r = document.querySelector('[data-testid=dica]').getBoundingClientRect(); return { esq: r.left, dir: r.right, larg: document.documentElement.scrollWidth }; });
+    ok(d.esq >= 0 && d.dir <= 390 && d.larg <= 390, `celular: dica do jogador à direita cabe na tela (${Math.round(d.esq)}–${Math.round(d.dir)}, página ${d.larg})`);
+    await page.screenshot({ path: join(shots, '30-celular-dica.png') });
+    await page.mouse.move(0, 0);
+    // ficha: aparece na tela, recebe o foco e devolve ao botão ao fechar; reservas abrem pelo teclado
+    await page.click('[data-testid=aba-escalacao]');
+    const naTela = () => page.evaluate(() => { const e = document.querySelector('[data-testid=ficha-jogador]'); const r = e.getBoundingClientRect(); return r.top >= -1 && r.top < innerHeight * 0.6 && document.activeElement === e; });
+    await page.click('[data-testid=esc-ficha-1]');
+    ok(await naTela(), 'celular: a ficha aberta pelo "i" aparece na tela e recebe o foco');
+    await page.screenshot({ path: join(shots, '31-celular-ficha.png') });
+    await page.keyboard.press('Escape');
+    ok(await page.evaluate(() => document.activeElement?.getAttribute('data-testid') === 'esc-ficha-1'), 'fechar a ficha devolve o foco ao botão que a abriu');
+    await page.focus('[data-testid=esc-reservas] li button');
+    await page.keyboard.press('Enter');
+    ok((await page.$('[data-testid=ficha-jogador]')) !== null, 'teclado: Enter num reserva abre a ficha');
+    await page.keyboard.press('Escape');
+    // substituição: quem entrou aparece nas individuais (e aceita instrução); quem saiu, não
+    await page.click('[data-testid=aba-partida]');
+    await page.evaluate(() => window.__fm.avancar(60));
+    await page.click('[data-testid=aba-escalacao]');
+    await page.selectOption('[data-testid=sub-sai]', { index: 9 });
+    const sai = await page.$eval('[data-testid=sub-sai]', (e) => e.value);
+    const entra = await page.$eval('[data-testid=sub-entra]', (e) => e.value);
+    await page.click('[data-testid=sub-confirmar]');
+    await page.click('[data-testid=aba-tatica]');
+    const ids = await page.$$eval('[data-testid=ind-jogador] option', (l) => l.map((o) => o.value));
+    ok(ids.includes(entra) && !ids.includes(sai), `individuais depois da troca listam quem entrou (${entra}) e não quem saiu (${sai})`);
+    await page.selectOption('[data-testid=ind-jogador]', entra);
+    await page.click('[data-testid=ind-withBall-stayForward-ativa]');
+    await page.click('[data-testid=ind-aplicar-jogo]');
+    ok((await page.$('[data-testid=ind-ok]')) !== null, 'instrução individual aplicada em quem entrou');
+    // reiniciar volta à escalação inicial, sem erro
+    await page.click('[data-testid=aba-partida]');
+    await page.click('[data-testid=btn-reiniciar]');
+    // titular com instrução individual que vai para o banco: a escalação é aplicada sem erro
+    await page.click('[data-testid=aba-tatica]');
+    const titular = await page.$eval('[data-testid=ind-jogador]', (e) => e.value);
+    await page.click('[data-testid=ind-withBall-stayForward-ativa]');
+    await page.click('[data-testid=ind-aplicar-jogo]');
+    await page.click('[data-testid=aba-escalacao]');
+    const banco = await page.evaluate((id) => {
+      const sel = [...document.querySelectorAll('[data-testid^=esc-com-]')].find((s) => s.value === id);
+      const reserva = [...sel.options].find((o) => o.textContent.includes('(reserva)'));
+      return { slot: sel.dataset.testid, reserva: reserva.value };
+    }, titular);
+    await page.selectOption(`[data-testid=${banco.slot}]`, banco.reserva);
+    await page.click('[data-testid=esc-aplicar]');
+    const errosEsc = await page.$eval('[data-testid=tela-escalacao]', (e) => e.querySelector('[data-testid=esc-erros]')?.textContent ?? '');
+    ok((await page.$('[data-testid=esc-ok]')) !== null, `titular com instrução individual vai para o banco e a escalação é aplicada${errosEsc ? ': ' + errosEsc : ''}`);
+    // acessibilidade: toda lista e todo controle deslizante/caixa tem nome próprio para leitor de tela
+    for (const aba of ['escalacao', 'tatica']) {
+      await page.click(`[data-testid=aba-${aba}]`);
+      const semNome = await page.$$eval('select, input', (l) => l.filter((e) => !e.getAttribute('aria-label') && ![...(e.labels ?? [])].some((r) => r.querySelector('input, select') === e)).map((e) => e.dataset.testid));
+      ok(semNome.length === 0, `aba ${aba}: controles com nome acessível${semNome.length ? ' (faltam: ' + semNome.slice(0, 5).join(', ') + ')' : ''}`);
+    }
+    await page.setViewportSize({ width: 1280, height: 820 });
+  }
+
   ok(erros.length === 0, `sem erros no console${erros.length ? ': ' + erros.join(' | ') : ''}`);
   console.log(`fonte: ${fonte}; capturas em ${shots}`);
 } finally {
