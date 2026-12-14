@@ -8,6 +8,8 @@ import { INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT, INDIVIDUAL_INSTRUCTION_LABELS_PT, 
 import type { IndividualInstructions, TeamSetup } from '../game-engine/types';
 import type { FontePartida } from './fonte';
 import { t } from './i18n';
+import { useRascunho } from './rascunho';
+import type { LojaRascunhos } from './rascunho';
 
 type Esc = NonNullable<FontePartida['escalacao']>;
 type Grupo = 'withBall' | 'withoutBall';
@@ -33,11 +35,15 @@ export function normalizarIndividual(ins: IndividualInstructions | undefined): I
   return out.withBall || out.withoutBall ? out : undefined;
 }
 
-export function InstrucoesIndividuais({ esc, ind, lado, aoAplicar, aoAlterarEmJogo }: { esc: Esc; ind?: NonNullable<FontePartida['individuais']>; lado: 0 | 1; aoAplicar: () => void; aoAlterarEmJogo?: () => void }) {
+export function InstrucoesIndividuais({ esc, ind, lado, aoAplicar, aoAlterarEmJogo, loja }: { loja: LojaRascunhos; esc: Esc; ind?: NonNullable<FontePartida['individuais']>; lado: 0 | 1; aoAplicar: () => void; aoAlterarEmJogo?: () => void }) {
   const clube = esc.clubes()[lado];
   // escalação ATUAL da partida (com as substituições): quem entrou pode receber instrução, quem saiu não
   const atual = (): TeamSetup => (ind && esc.setupsPartida ? esc.setupsPartida() : esc.setups())[lado];
-  const [setup, setSetup] = useState<TeamSetup>(atual);
+  // rascunho: só as instruções individuais; a base inclui a escalação (substituição descarta o rascunho)
+  const agora = atual();
+  const [rasc, setRasc, pendente] = useRascunho(loja, `ind-${lado}`, { formacao: agora.formationWithBall, slots: agora.slotsWithBall, individuais: agora.individualInstructions ?? {} });
+  const setup: TeamSetup = { ...agora, individualInstructions: rasc.individuais };
+  const setSetup = (n: TeamSetup) => setRasc({ ...rasc, individuais: n.individualInstructions ?? {} });
   const linha = FORMATIONS[setup.formationWithBall].slots.filter((sl) => sl.role !== 'GK').map((sl) => ({ id: setup.slotsWithBall[sl.index]!, label: sl.label }));
   const [jogadorId, setJogadorId] = useState<string>(linha[0]?.id ?? '');
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
@@ -98,6 +104,7 @@ export function InstrucoesIndividuais({ esc, ind, lado, aoAplicar, aoAlterarEmJo
           ? <button className="aplicar" data-testid="ind-aplicar-jogo" onClick={aplicarEmJogo}>{t('aplicarIndividualJogo')}</button>
           : <button className="aplicar" data-testid="ind-aplicar" onClick={aplicar}>{t('aplicarEscalacao')}</button>}
         {msg && <span className={msg.ok ? 'ok' : 'erro'} data-testid={msg.ok ? 'ind-ok' : 'ind-erros'}>{msg.texto}</span>}
+        {pendente && <span className="pendente" data-testid="ind-pendente" role="status">{t('naoAplicado')}</span>}
       </div>
       <div className="tat-colunas">
         {bloco('withBall', INDIVIDUAL_WITH_BALL_KEYS, t('comPosseInd'))}

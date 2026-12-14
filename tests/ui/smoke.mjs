@@ -840,6 +840,46 @@ try {
       const semNome = await page.$$eval('select, input', (l) => l.filter((e) => !e.getAttribute('aria-label') && ![...(e.labels ?? [])].some((r) => r.querySelector('input, select') === e)).map((e) => e.dataset.testid));
       ok(semNome.length === 0, `aba ${aba}: controles com nome acessível${semNome.length ? ' (faltam: ' + semNome.slice(0, 5).join(', ') + ')' : ''}`);
     }
+    // rascunhos: trocar de aba ou de time não descarta o que ainda não foi aplicado
+    await page.click('[data-testid=aba-partida]');
+    await page.click('[data-testid=btn-reiniciar]');
+    await page.evaluate(() => window.__fm.avancar(30));
+    await page.click('[data-testid=aba-tatica]');
+    const novo = (await page.inputValue('[data-testid=tat-sem-blockHeight]')) === '9' ? '8' : '9';
+    await page.fill('[data-testid=tat-sem-blockHeight]', novo);
+    await page.click('[data-testid=ind-withBall-shieldBall-ativa]');
+    await page.click('[data-testid=tat-lado-1]');
+    await page.click('[data-testid=tat-lado-0]');
+    await page.click('[data-testid=aba-partida]');
+    await page.click('[data-testid=aba-tatica]');
+    ok((await page.inputValue('[data-testid=tat-sem-blockHeight]')) === novo && await page.isChecked('[data-testid=ind-withBall-shieldBall-ativa]')
+      && !!(await page.$('[data-testid=tat-pendente]')) && !!(await page.$('[data-testid=ind-pendente]')), 'Tática: alterações não aplicadas sobrevivem à troca de time e de aba, com aviso');
+    await page.screenshot({ path: join(shots, '32-rascunho-tatica.png') });
+    await page.click('[data-testid=tat-aplicar]');
+    ok(!(await page.$('[data-testid=tat-pendente]')) && !!(await page.$('[data-testid=ind-pendente]')), 'Tática: aplicar a coletiva tira o aviso dela e mantém o das individuais');
+    await page.click('[data-testid=ind-aplicar-jogo]');
+    ok(!(await page.$('[data-testid=ind-pendente]')), 'Tática: aplicar as individuais tira o aviso');
+    await page.click('[data-testid=aba-partida]');
+    ok((await page.textContent('[data-testid=btn-iniciar]')).trim() === 'Continuar', 'aplicar tática em jogo não volta o botão para "Iniciar"');
+    await page.click('[data-testid=aba-escalacao]');
+    const reserva = await page.$eval('[data-testid=esc-com-9]', (s) => [...s.options].find((o) => o.textContent.includes('(reserva)')).value);
+    await page.selectOption('[data-testid=esc-com-9]', reserva);
+    await page.click('[data-testid=aba-partida]');
+    await page.click('[data-testid=aba-escalacao]');
+    ok((await page.inputValue('[data-testid=esc-com-9]')) === reserva && !!(await page.$('[data-testid=esc-pendente]')), 'Escalação: troca não aplicada sobrevive à troca de aba, com aviso');
+    await page.click('[data-testid=sub-confirmar]');
+    ok(!(await page.$('[data-testid=esc-pendente]')), 'Escalação: substituição em jogo descarta o rascunho antigo');
+    // celular deitado (844x390): campo e botões da partida cabem na tela sem rolar
+    await page.click('[data-testid=aba-partida]');
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForTimeout(200);
+    const deitado = await page.evaluate(() => {
+      window.scrollTo(0, 0);
+      return { campo: document.querySelector('canvas#campo').getBoundingClientRect().height,
+        base: document.querySelector('[data-testid=btn-iniciar]').getBoundingClientRect().bottom, largura: document.documentElement.scrollWidth };
+    });
+    ok(deitado.base <= 390 && deitado.campo > 230 && deitado.largura <= 844, `celular deitado: campo (${Math.round(deitado.campo)} px) e controles (base ${Math.round(deitado.base)}) cabem em 844x390`);
+    await page.screenshot({ path: join(shots, '33-celular-deitado.png') });
     await page.setViewportSize({ width: 1280, height: 820 });
   }
 

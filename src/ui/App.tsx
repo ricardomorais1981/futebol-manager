@@ -6,6 +6,7 @@ import { Tatica } from './Tatica';
 import type { FontePartida } from './fonte';
 import { t } from './i18n';
 import type { PartidaView } from './viewModel';
+import type { LojaRascunhos } from './rascunho';
 import { formatarRelogio, golRecente } from './viewModel';
 import { adversarioBloqueadoAtivo } from './fontePadrao';
 
@@ -28,6 +29,8 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
   const [analise, setAnalise] = useState(true);
   const bloqueado = (lado: 0 | 1) => lado === 1 && adversarioBloqueadoAtivo();
   const [aba, setAba] = useState<'partida' | 'escalacao' | 'tatica'>('partida');
+  // alterações não aplicadas na Escalação/Tática: sobrevivem à troca de aba e de time
+  const loja = useRef<LojaRascunhos>(new Map()).current;
   const velRef = useRef<Velocidade>(4);
   velRef.current = velocidade;
   const rodandoRef = useRef(false);
@@ -118,9 +121,9 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
       )}
 
       {aba === 'tatica' && fonte.taticas ? (
-        <Tatica bloqueado={bloqueado} tat={fonte.taticas} esc={fonte.escalacao} ind={fonte.individuais} aoAlterarEmJogo={() => setPartida(fonte.ler())} nomes={[casa.nome, fora.nome]} aoAplicar={() => { setPartida(fonte.ler()); setIniciado(false); }} />
+        <Tatica loja={loja} bloqueado={bloqueado} tat={fonte.taticas} esc={fonte.escalacao} ind={fonte.individuais} aoAlterarEmJogo={() => setPartida(fonte.ler())} nomes={[casa.nome, fora.nome]} aoAplicar={() => { setPartida(fonte.ler()); setIniciado(fonte.ler().segundos > 0); }} />
       ) : aba === 'escalacao' && fonte.escalacao ? (
-        <Escalacao esc={fonte.escalacao} aoAplicar={() => { setPartida(fonte.ler()); setIniciado(false); setErro(null); }}
+        <Escalacao loja={loja} esc={fonte.escalacao} aoAplicar={() => { setPartida(fonte.ler()); setIniciado(false); setErro(null); }}
           subs={fonte.substituicoes} emAndamento={partida.segundos > 0 && !fonte.terminou()} bloqueado={bloqueado}
           emCampo={(l) => fonte.ler().jogadores.filter((j) => j.lado === l).map((j) => j.id)}
           energiaDe={(l, id) => fonte.ler().jogadores.find((j) => j.lado === l && j.id === id)?.energia}

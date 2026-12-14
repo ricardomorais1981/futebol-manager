@@ -1,3 +1,26 @@
+## MOTOR — sessão 2026-12-14 (manhã) — individual 65 e correção na estatística de passes (sem respostas novas)
+
+### O que foi feito
+- `docs/RESPOSTAS.md`: nenhuma resposta nova desde 05/12; nada que dependa das perguntas abertas foi implementado.
+- **65 Participação no ataque** (o documento só dá o nome: efeito e números PROVISÓRIOS; desativada ou 0 = nada muda): com o time com a posse e a bola no campo adversário, quem está atrás sobe 2 m × nível, sem passar de 5 m à frente da bola; quem já está à frente não muda. Diferente da 76 (avanço fixo, sempre) e da 80 (entrar na área). Agora **26 de 37** com efeito (faltam 11: 64, 71, 72, 73, 77, 81, 87, 95, 96, 98, 100). Sem export ou contrato novo.
+- **Defeito corrigido (estatísticas):** passe que saía do campo não contava em lugar nenhum — agora é passe errado; quem passava e recuperava a própria bola contava como passe certo — agora não conta. Não muda o andamento do jogo (mesmos placares, chutes e sorteio em 6 jogos, motor de 13/12 × novo); muda pouco os números de passes.
+- **Achado, NÃO alterado:** o portador pode ficar parado com a bola quando nenhum companheiro está a menos de 55 m (chegou ao limite de condução e não tem para quem passar). No jogo padrão (8 jogos) ele segura a bola mais de 10 s cerca de 5 vezes por jogo (máximo 20 s); com instruções extremas passa de 20 s. Testei fazê-lo voltar conduzindo, mas os chutes iam de ~25 para ~29 por jogo (fora da meta) e desfiz. Ligado à pergunta 1 (ver pergunta 16).
+
+### Testes e resultados (14/12)
+- Motor **167/167** (165 + 2: 65 em `instrucoes-individuais.test.ts` e passes em `restarts.test.ts`; ~4,4 min); `npx tsc -p .` limpo.
+- Teste com instruções sorteadas (8 jogos de 30 min): sem posições inválidas; soma dos chutes e placar conferem com os eventos; o único achado foi o portador parado acima.
+- Efeito da 65 nos 10 de linha da casa (6 jogos; só a direção): sem → nível 5 → nível 10: chutes casa 11,0 → 15,2 → 14,3; visitante 12,0 → 15,7 → 16,8; gols casa 1,2 → 2,7 → 2,2; passes certos casa 422 → 449 → 479; energia final da casa 82 → 80 → 64.
+
+### Perguntas para o Ricardo (pendentes, por importância)
+1–6. As de 08/12 continuam abertas (a 1, bloco acompanhando a bola, é a mais importante: defensores quase não andam e atacantes zeram energia; 2 faltas/cartões/pênaltis; 3 acréscimos; 4 cruzamentos/cabeceios; 5 desvio parcial; 6 lado do direcionamento da pressão). Também as da IA (05/12, 1–5), a 7 de 06/12, 7–8 de 10/12, 9–10 de 11/12, 11–12 de 12/12 e 13–15 de 13/12.
+16. **Jogador parado com a bola:** quando ele não tem ninguém para passar, o que faz? (a) espera o time chegar (hoje); (b) volta conduzindo em direção aos companheiros; (c) vai para o meio, na direção do gol, para tentar chutar. Se o bloco passar a acompanhar a bola (pergunta 1), isso quase desaparece.
+17. **65 Participação no ataque:** fiz como "quem está atrás sobe junto quando o time ataca". É isso?
+
+### Próximo passo
+Aplicar as respostas (1 primeiro; ela resolve também o portador parado); depois faltas/cartões/pênaltis e acréscimos. Sem respostas, as 11 individuais restantes dependem de regras ou ações que não existem (cruzamentos, passe em profundidade, troca de posição, faltas, bolas aéreas, marcação, liberdade); resta ao MOTOR robustez e testes.
+
+---
+
 ## MOTOR — sessão 2026-12-13 (manhã) — mais cinco instruções individuais: 66, 78, 82, 83, 84 (sem respostas novas)
 
 ### O que foi feito
@@ -531,6 +554,40 @@ Aplicar as respostas 1–7 quando vierem (faltas/cartões/pênaltis e acréscimo
 2. Fase 7: trajetória do chute e do goleiro (Posicionamento antes do chute, defesa/rebote, chute para fora → `shotsOnTarget` real).
 3. Adequação por posição detalhada (perfis por posição) e experiência por posição crescendo com os jogos.
 4. Fase 9: reinícios e escanteios/faltas/cartões nas estatísticas.
+
+## VISUAL — sessão 2026-12-14 (manhã) — alterações não aplicadas não se perdem mais, botão "Continuar" e celular deitado
+
+### O que foi feito (src/ui/, tests/ui/)
+- Sem respostas novas do Ricardo em docs/RESPOSTAS.md (última: 05/12), então nenhuma regra nova.
+- **Rascunhos (defeito anotado em 13/12):** trocar de aba (Partida/Escalação/Tática) ou de time descartava sem aviso o que ainda não tinha sido aplicado. Agora a tática coletiva, "Bola livre", as individuais e a escalação ficam guardadas, com o aviso "Alterações ainda não aplicadas" (`src/ui/rascunho.ts`). Se a partida mudar por baixo (substituição, IA), o rascunho antigo daquela tela é descartado e vale o que está na partida.
+- **Aplicar tática no meio do jogo** fazia o botão da partida voltar para "Iniciar"; agora continua "Continuar".
+- **Celular deitado (844x390):** os botões da partida ficavam cortados fora da tela; cabeçalho e abas compactos e campo ajustado à altura que sobra (230 -> 254 px).
+- **Integração com o MOTOR:** 65 Participação no ataque aparece como "com efeito" (26 de 37) sem mudança na interface; a correção das estatísticas de passe não exigiu mudança.
+
+### Testes (14/12)
+- `node tests/ui/smoke.mjs` -> **SMOKE OK** (07:51, com o motor final das 07:45; build + unit + Chrome, sem erros de console), com verificações novas para rascunhos, botão "Continuar" e celular deitado.
+- `npx tsc -p .` limpo. Capturas conferidas (Read): 32 (rascunho na Tática a 390 px) e 33 (celular deitado).
+
+### Problemas conhecidos / TODOs
+- Faltas/cartões "—" (`FASE9_PRONTA = false`, motor sem faltas); formação não muda em jogo (pergunta 4); Electron (Fase 1) não feito.
+- Os rascunhos não são guardados se a página for recarregada (nada da partida é salvo ainda).
+- Na lista longa das individuais, o botão "Aplicar na partida" e o aviso ficam no topo da seção (no celular é preciso rolar para cima).
+- Só Chrome headless testado.
+
+### Perguntas para o Ricardo (1–7 continuam abertas; nenhuma nova)
+1. Ligar o adversário controlado pela IA (escalação bloqueada) como padrão?
+2. Resumo de fim de jogo: placar e gols bastam?
+3. Aviso sobre o campo quando a IA mudar a tática/trocar, ou basta o selo "IA"?
+4. Mudar a formação durante a partida sem reiniciar?
+5. Confirmação antes de "Reiniciar" e "Aplicar e reiniciar"?
+6. Os clubes devem ter uma sigla/nome curto para o placar no celular?
+7. Quando um titular vai para o banco, as instruções individuais dele são apagadas. Prefere que fiquem guardadas para quando ele voltar ao time?
+
+### Próximo passo
+Aplicar respostas; ligar `FASE9_PRONTA` quando houver faltas/cartões; conferir pela tela as próximas instruções que o MOTOR ligar (faltam 11 individuais).
+
+### Melhor captura
+`/home/claude/futebol-manager/tests/ui/screenshots/33-celular-deitado.png`
 
 ## VISUAL — sessão 2026-12-13 (manhã) — cinco defeitos de interface (celular, teclado, substituições) e individuais 66/78/82/83/84 pela tela
 

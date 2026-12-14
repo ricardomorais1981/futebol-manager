@@ -230,3 +230,28 @@ test('saída de bola: ninguém no campo adversário até a bola rolar, mesmo com
   }
   assert.ok(passos > 0 && !s.ball.kickoff);
 });
+
+test('estatísticas: passe que sai de campo é passe errado; recuperar o próprio passe não conta como certo', () => {
+  const cena = () => {
+    const s = setup(4);
+    for (const [i, p] of s.players.entries()) { p.pos = { x: p.side === 'home' ? 20 : 80, y: 10 + (i % 11) * 4 }; p.vel = { x: 0, y: 0 }; }
+    const [a, b] = s.players.filter((p) => p.side === 'home' && !p.isGoalkeeper) as [MatchState['players'][number], MatchState['players'][number]];
+    return { s, a, b };
+  };
+  // sai pela lateral
+  let { s, a, b } = cena();
+  s.ball = { pos: { x: 50, y: 0.2 }, vel: { x: 0, y: -8 }, z: 0, passerId: a.playerId, intendedReceiverId: b.playerId, passTime: 0, lastTouchSide: 'home', deflectChecked: true };
+  let r = step(s, 0.1);
+  assert.equal(r.ball.restart?.type, 'throwIn');
+  assert.equal(r.stats!.home.passesFailed, 1);
+  assert.equal(r.stats!.home.passesCompleted, 0);
+  // quem passou alcança a própria bola: nem certo nem errado
+  ({ s, a, b } = cena());
+  a.pos = { x: 50, y: 34 };
+  s.timeSeconds = 5;
+  s.ball = { pos: { x: 50, y: 34 }, vel: { x: 0, y: 0 }, z: 0, passerId: a.playerId, intendedReceiverId: b.playerId, passTime: 0, lastTouchSide: 'home', deflectChecked: true };
+  r = step(s, 0.1);
+  assert.equal(r.ball.carrierId, a.playerId);
+  assert.equal(r.stats!.home.passesCompleted, 0);
+  assert.equal(r.stats!.home.passesFailed, 0);
+});

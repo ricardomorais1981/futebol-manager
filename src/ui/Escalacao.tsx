@@ -10,6 +10,8 @@ import type { FontePartida } from './fonte';
 import { t } from './i18n';
 import { FichaJogador } from './FichaJogador';
 import { Substituicoes } from './Substituicoes';
+import { useRascunho } from './rascunho';
+import type { LojaRascunhos } from './rascunho';
 
 type Esc = NonNullable<FontePartida['escalacao']>;
 
@@ -98,8 +100,9 @@ function Adequacao({ jogador, papel, contexto, pos }: { jogador?: Player; papel:
   return <span className={`adeq ${v >= 70 ? 'alta' : v >= 50 ? 'media' : 'baixa'}`} title={t('adequacao')} data-testid="esc-adequacao">{v}</span>;
 }
 
-export function Escalacao({ esc, aoAplicar, subs, emCampo, energiaDe, emAndamento = false, bloqueado, aoSubstituir }: {
+export function Escalacao({ esc, aoAplicar, subs, emCampo, energiaDe, emAndamento = false, bloqueado, aoSubstituir, loja }: {
   esc: Esc; aoAplicar: () => void;
+  loja: LojaRascunhos;
   /** substituições em jogo (resp. 11) e ids em campo de cada lado */
   subs?: NonNullable<FontePartida['substituicoes']>; emCampo?: (lado: 0 | 1) => string[];
   energiaDe?: (lado: 0 | 1, id: string) => number | undefined;
@@ -112,17 +115,20 @@ export function Escalacao({ esc, aoAplicar, subs, emCampo, energiaDe, emAndament
   const [lado, setLado] = useState<0 | 1>(0);
   // com a partida em andamento mostra a escalação atual da partida (com as substituições feitas)
   const atuais = (): [TeamSetup, TeamSetup] => (emAndamento && esc.setupsPartida ? esc.setupsPartida() : esc.setups());
-  const [rascunhos, setRascunhos] = useState<[TeamSetup, TeamSetup]>(atuais);
   const [erros, setErros] = useState<string[]>([]);
   const [aplicado, setAplicado] = useState(false);
   const [fichaId, setFichaId] = useState<string | null>(null);
   const clube = esc.clubes()[lado];
   const soLeitura = bloqueado?.(lado) ?? false;
-  const s = rascunhos[lado];
+  // rascunho: só formações e jogadores; tática e instruções vêm sempre da partida
+  const agora = atuais()[lado];
+  const [quadro, setQuadro, pendente] = useRascunho(loja, `esc-${lado}`, {
+    formationWithBall: agora.formationWithBall, formationWithoutBall: agora.formationWithoutBall,
+    slotsWithBall: agora.slotsWithBall, slotsWithoutBall: agora.slotsWithoutBall,
+  });
+  const s: TeamSetup = { ...agora, ...quadro };
   const atualizar = (n: TeamSetup) => {
-    const r: [TeamSetup, TeamSetup] = [...rascunhos] as [TeamSetup, TeamSetup];
-    r[lado] = n;
-    setRascunhos(r);
+    setQuadro({ formationWithBall: n.formationWithBall, formationWithoutBall: n.formationWithoutBall, slotsWithBall: n.slotsWithBall, slotsWithoutBall: n.slotsWithoutBall });
     setAplicado(false);
     setErros([]);
   };
@@ -157,13 +163,14 @@ export function Escalacao({ esc, aoAplicar, subs, emCampo, energiaDe, emAndament
         <button className="aplicar" data-testid="esc-aplicar" onClick={aplicar} disabled={soLeitura}>{t('aplicarEscalacao')}</button>
         {aplicado && <span className="ok" data-testid="esc-ok">{t('escalacaoAplicada')}</span>}
         {erros.length > 0 && <span className="erro" data-testid="esc-erros">{erros.join('; ')}</span>}
+        {!soLeitura && pendente && <span className="pendente" data-testid="esc-pendente" role="status">{t('naoAplicado')}</span>}
       </div>
       {emAndamento && subs && emCampo && !soLeitura && (
         <div key={lado}><Substituicoes subs={subs} clube={clube} lado={lado} emCampo={emCampo(lado)}
           posicaoDe={(id) => { const pos = slotAtual(id)?.pos; return pos ? DETAILED_POSITION_LABELS_PT[pos] : undefined; }}
           energiaDe={(id) => energiaDe?.(lado, id)}
           adequacaoDe={(saiId, entraId) => { const sl = slotAtual(saiId); const p = jogador(entraId); return sl && p ? Math.round(computeRoleSuitability(p, sl.papel, 'withBall', sl.pos)) : undefined; }}
-          aoSubstituir={() => { setRascunhos(atuais()); aoSubstituir?.(); }} /></div>
+          aoSubstituir={() => { aoSubstituir?.(); setErros([]); setAplicado(false); }} /></div>
       )}
       <fieldset className="esc-colunas" disabled={soLeitura}>
         <section>

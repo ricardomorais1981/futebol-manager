@@ -308,6 +308,13 @@ function tryPassDeflection(s: MatchState): boolean {
   return true;
 }
 
+/** Passe que sai de campo conta como passe errado (chutão e desvio não têm destinatário e ficam de fora). */
+function countPassOut(s: MatchState) {
+  if (!s.stats || !s.ball.intendedReceiverId) return;
+  const passer = s.players.find((p) => p.playerId === s.ball.passerId);
+  if (passer) s.stats[passer.side].passesFailed++;
+}
+
 /**
  * Avança a bola `dt` segundos. Com portador: acompanha o jogador. Livre: rola
  * desacelerando; ao chegar na linha, para (TODO Fase 9: laterais, tiro de meta, escanteio).
@@ -350,6 +357,7 @@ export function advanceBall(s: MatchState, dt: number): PlayerMatchState | undef
     const out = b.pos.x <= 0 || b.pos.x >= PITCH_LENGTH || b.pos.y <= 0 || b.pos.y >= PITCH_WIDTH;
     if (out && s.autoPlay) {
       const last = b.lastTouchSide ?? 'home';
+      countPassOut(s);
       ballOutOfPlay(s, { x: b.pos.x, y: b.pos.y }, last, b.cornerOrigin ?? 'loose');
       return s.ball.carrierId ? s.players.find((p) => p.playerId === s.ball.carrierId) : undefined;
     }
@@ -369,6 +377,7 @@ export function advanceBall(s: MatchState, dt: number): PlayerMatchState | undef
       // Fase 9: bola livre saiu de jogo. Último toque = quem passou/rebateu por último (lastTouchSide).
       const last = b.lastTouchSide ?? (b.passerId ? s.players.find((p) => p.playerId === b.passerId)?.side : undefined) ?? 'home';
       const exitPt = { x: b.pos.x, y: b.pos.y };
+      countPassOut(s);
       ballOutOfPlay(s, exitPt, last, b.cornerOrigin ?? 'loose');
       return s.ball.carrierId ? s.players.find((p) => p.playerId === s.ball.carrierId) : undefined;
     }
@@ -415,7 +424,8 @@ export function advanceBall(s: MatchState, dt: number): PlayerMatchState | undef
       }
     }
     attachBall(s, best);
-    if (passer && s.stats) {
+    // quem passou e recuperou a própria bola não conta como passe certo nem errado
+    if (passer && s.stats && passer.playerId !== best.playerId) {
       if (passer.side === best.side) s.stats[passer.side].passesCompleted++;
       else {
         s.stats[passer.side].passesFailed++;

@@ -93,7 +93,7 @@ test('74, 90, 91 e 97 estão na lista de instruções com efeito', () => {
   for (const k of ['oneTouchPlay', 'tackleToWin', 'closePassingLanes', 'blockShots'] as const) {
     assert.ok(INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT.includes(k), k);
   }
-  assert.equal(INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT.length, 25);
+  assert.equal(INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT.length, 26);
 });
 
 // Sessão 11/12: 89, 92 e 68 (números PROVISÓRIOS; intensidade 0 ou desativada = nada muda).
@@ -322,4 +322,20 @@ test('84 opção em profundidade: avança até a linha do penúltimo adversário
   assert.deepEqual(com('offerDepth', 10, alvo), { x: 65, y: 20 });
   const alem = { x: 70, y: 20 };
   assert.equal(com('offerDepth', 10, alem), alem); // nunca puxa para trás
+});
+
+test('65 participação no ataque: quem está atrás sobe junto com a bola no campo adversário; 0 não muda nada', () => {
+  const { s, com } = companheiro();
+  const alvo = { x: 50, y: 20 };
+  s.ball.pos = { x: 70, y: 34 };
+  assert.equal(com('attackParticipation', 0, alvo), alvo);
+  assert.deepEqual(com('attackParticipation', 4, alvo), { x: 58, y: 20 });
+  assert.deepEqual(com('attackParticipation', 10, alvo), { x: 70, y: 20 }); // 2 m × 10 = 20 m, até 5 m à frente da bola (75)
+  s.ball.pos = { x: 55, y: 34 };
+  assert.deepEqual(com('attackParticipation', 10, alvo), { x: 60, y: 20 });
+  const afrente = { x: 80, y: 20 };
+  assert.equal(com('attackParticipation', 10, afrente), afrente); // quem já está à frente não volta
+  s.ball.pos = { x: 40, y: 34 };
+  assert.equal(com('attackParticipation', 10, alvo), alvo); // bola no próprio campo: sem efeito
+  assert.ok(INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT.includes('attackParticipation'));
 });

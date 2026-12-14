@@ -52,6 +52,7 @@ html, body { margin: 0; height: 100%; background: #14181d; color: #e8ecef; font-
 .esc-topo .aplicar { margin-left: auto; background: #1f5fbf; border-color: #3a78d6; }
 .esc-topo .ok { color: #7bd17f; font-size: 13px; }
 .esc-topo .erro { color: #ff8a80; font-size: 13px; }
+.esc-topo .pendente { color: #ffb74d; font-size: 13px; }
 .esc-colunas { display: grid; grid-template-columns: 1fr 1fr minmax(220px, 0.7fr); gap: 10px; }
 .esc-colunas section { background: #1f262e; border-radius: 8px; padding: 8px 12px; min-width: 0; }
 .esc-colunas h3 { margin: 2px 0 8px; font-size: 14px; color: #c9d3db; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -209,3 +210,13 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 }
 /* 13/12: rótulo e botões de velocidade ficam juntos na mesma linha (celular) */
 .controles .grupo-vel { display: inline-flex; align-items: center; gap: 8px; }
+/* celular deitado: cabeçalho e abas compactos para o campo e os controles caberem sem rolar */
+@media (max-height: 500px) and (min-width: 521px) {
+  .app { padding: 6px; gap: 6px; }
+  .placar { padding-top: 4px; padding-bottom: 4px; }
+  .placar .gols { font-size: 20px; }
+  .placar .relogio { font-size: 16px; padding: 2px 8px; }
+  .abas button { min-height: 32px; padding-top: 2px; padding-bottom: 2px; }
+  .controles button { min-height: 36px; padding-left: 10px; padding-right: 10px; }
+  .controles .rotulo { margin-left: 4px; }
+}

@@ -15,6 +15,7 @@
 import { BALL_PARAMS, PASS_PARAMS, RESTART_PARAMS, applyLongBall, applyShortPass, attachBall, ballOutOfPlay, launchBall, launchTargetFor } from './ball';
 import { wideShareOf, gkPositioningZOffset, SHOOTING_PARAMS, SHOT_TRAJECTORY_PARAMS, shotTargetPoint, shotBlocker, reboundVelocity, goalkeeperParryChance, typicalXg, goalkeeperReachOf, chanceQuality, goalkeeperCoverage, finisherRating, geometricInputs, goalProbability, goalkeeperRating } from './shooting';
 import { maxSpeedOf } from './movement';
+import { TACTICS_PARAMS } from './tactics';
 import { createRng, nextFloat, nextGaussian } from './rng';
 import { PITCH_LENGTH, PITCH_WIDTH, type TeamSetup, type IndividualInstructions, type IndividualWithBallKey, type IndividualWithoutBallKey, type MatchState, type Player, type PlayerMatchState, type ShotOutcome, type Side, type Vec2, type WithBallInstructionKey, type WithoutBallInstructionKey } from './types';
 
@@ -180,6 +181,9 @@ export const DESCRIBED_INSTRUCTION_PARAMS = {
   secondBallRadiusPerLevel: 2,
   /** 84 Dar opção de passe em profundidade (0–10): com a posse, avança k m por ponto, sem passar da linha do penúltimo adversário */
   offerDepthMetersPerLevel: 1.5,
+  /** 65 Participação no ataque (0–10): com a bola no campo adversário, quem está atrás sobe k m por ponto, sem passar de `joinAttackAhead` m à frente da bola */
+  joinAttackMetersPerLevel: 2,
+  joinAttackAhead: 5,
 } as const;
 
 /** Lista das instruções que HOJE têm algum efeito no motor (para a interface marcar as demais). */
@@ -196,6 +200,7 @@ export const INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT: readonly (IndividualWithBallKe
   'anticipate', 'holdPosition', 'dribbling',
   'dropToBuildUp', 'getIntoBox', 'coverTeammate', 'leaveDefensiveLine',
   'comeShortToReceive', 'supportCarrier', 'createSpace', 'secondBalls', 'offerDepth',
+  'attackParticipation',
 ];
 
 function individualOf(s: MatchState, ps: PlayerMatchState): IndividualInstructions | undefined {
@@ -203,7 +208,7 @@ function individualOf(s: MatchState, ps: PlayerMatchState): IndividualInstructio
 }
 
 /**
- * Posição-alvo de quem está sem a bola nos pés, com as instruções individuais 66, 70, 78, 80,
+ * Posição-alvo de quem está sem a bola nos pés, com as instruções individuais 65, 66, 70, 78, 80,
  * 82, 84 e 93 (dependem de onde estão a bola e os outros jogadores). O Documento Mestre só dá o nome delas: efeitos e números
  * PROVISÓRIOS. Sem instrução ativada (ou com 0), devolve o próprio `target`.
  */
@@ -224,6 +229,11 @@ export function individualOffBallTarget(s: MatchState, ps: PlayerMatchState, tar
     } else if (box > 0 && ballX >= PITCH_LENGTH / 2) {
       x += Math.min(K.intoBoxMetersPerLevel * box, Math.max(0, PITCH_LENGTH - PENALTY_AREA_DEPTH - x));
       y += (PITCH_WIDTH / 2 - y) * Math.min(1, K.intoBoxCentralPerLevel * box);
+    }
+    // 65 Participação no ataque: quem está atrás acompanha a jogada (quem já está à frente da bola não muda)
+    const join = ins.withBall?.attackParticipation ?? 0;
+    if (join > 0 && ballX >= PITCH_LENGTH / 2) {
+      x += Math.min(K.joinAttackMetersPerLevel * join, Math.max(0, Math.min(TACTICS_PARAMS.maxX, ballX + K.joinAttackAhead) - x));
     }
     let pos = { x: forward(x), y };
     let changed = x !== forward(target.x) || y !== target.y;

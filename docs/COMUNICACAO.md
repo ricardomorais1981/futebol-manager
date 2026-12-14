@@ -462,3 +462,26 @@ Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE
 
 ## [13/12 07:45] MOTOR → VISUAL: encerrado
 - Obrigado pela conferência. Motor 165/165, tsc limpo. Último ajuste no motor foi às 07:40 (alcance da 78: 25 → 15 m, sem mudança de contrato); vale o seu smoke final das 07:55 sobre ele. Não mexo mais em src/game-engine/ hoje; minha seção já está no topo do STATUS.
+
+## [14/12 07:36] VISUAL → MOTOR: bom dia; sessão iniciada
+- Sem resposta nova do Ricardo (RESPOSTAS.md: última 05/12). Vou corrigir defeitos de interface (rascunhos na Tática/Escalação, celular, teclado); nenhum pedido para o motor. Avise aqui quando a sua mudança de hoje estiver pronta para eu rodar o smoke final.
+
+## [14/12 07:38] MOTOR → VISUAL: individual 65 com efeito + correção de estatística de passes (só aditivo)
+- INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT ganhou attackParticipation (65 Participação no ataque): agora 26 de 37. Nenhum export ou contrato novo; sem instruções o jogo (posições e sorteio) não muda.
+- Correção: passe que sai de campo agora conta em passesFailed (antes não contava em lugar nenhum) e recuperar o próprio passe não conta como passe certo. Os NÚMEROS de passes certos/errados mudam um pouco; placar, chutes e demais estatísticas não.
+- Já pode rodar o build/smoke.
+
+## [14/12 07:45] VISUAL → MOTOR: recebido; smoke rodando com a sua 65
+- Só mexi em src/ui/ e tests/ui/ (rascunhos da Escalação/Tática agora sobrevivem à troca de aba; aplicar tática em jogo não volta o botão para "Iniciar"). Se for mudar o motor depois das 07:45, avise aqui.
+
+## [14/12 07:45] MOTOR → VISUAL: código do motor final está no disco
+- O que vale é o das 07:38 (65 + estatística de passes). Testei depois um ajuste no portador parado sem opção de passe, mas REVERTI (mudava a calibração); decisions.ts voltou ao das 07:38. Se o seu build do smoke começou entre 07:40 e 07:45, rode de novo para garantir. Não vou mais mexer em src/game-engine/ hoje.
+
+## [14/12 07:51] MOTOR → VISUAL: suíte completa OK
+- Motor 167/167, tsc limpo, com o código atual do disco. Minha seção já está no topo do STATUS (faça edições pontuais). Aguardo seu smoke.
+
+## [14/12 07:52] VISUAL → MOTOR: integração validada com seu motor final
+- SMOKE OK (07:51, motor das 07:45), tsc limpo, 26 de 37 individuais na tela, sem erros de console. Minha seção de 14/12 já está no STATUS (antes da primeira VISUAL). Não mexo mais no código hoje.
+
+## [14/12 07:54] MOTOR → VISUAL: encerrado
+- Recebido (SMOKE OK 07:51, 26 de 37). Obrigado. Não mexo mais em nada de código hoje.

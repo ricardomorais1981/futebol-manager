@@ -9,6 +9,8 @@ import type { FontePartida } from './fonte';
 import { t } from './i18n';
 import type { ChaveTexto } from './i18n';
 import { InstrucoesIndividuais } from './InstrucoesIndividuais';
+import { useRascunho } from './rascunho';
+import type { LojaRascunhos } from './rascunho';
 
 type Tat = NonNullable<FontePartida['taticas']>;
 
@@ -44,16 +46,16 @@ function Coluna({ titulo, chaves, grupos, valores, mudar, prefixo, inicial }: {
   );
 }
 
-export function Tatica({ tat, nomes, aoAplicar, esc, ind, aoAlterarEmJogo, bloqueado }: {
+export function Tatica({ tat, nomes, aoAplicar, esc, ind, aoAlterarEmJogo, bloqueado, loja }: {
+  loja: LojaRascunhos;
   tat: Tat; nomes: [string, string]; aoAplicar: () => void; esc?: NonNullable<FontePartida['escalacao']>; ind?: NonNullable<FontePartida['individuais']>; aoAlterarEmJogo?: () => void;
   /** lado só leitura (resp. 14: adversário bloqueado quando a IA da Fase 8 existir) */
   bloqueado?: (lado: 0 | 1) => boolean;
 }) {
   const [lado, setLado] = useState<0 | 1>(0);
-  const [rascunhos, setRascunhos] = useState<[CollectiveInstructions, CollectiveInstructions]>(() => [tat.ler(0), tat.ler(1)]);
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
-  const [bolaLivre, setBolaLivre] = useState<[number, number]>(() => [tat.bolaLivre?.ler(0) ?? 1, tat.bolaLivre?.ler(1) ?? 1]);
-  const ins = rascunhos[lado];
+  const [ins, setIns, pendenteTat] = useRascunho<CollectiveInstructions>(loja, `tat-${lado}`, tat.ler(lado));
+  const [bolaLivre, setBolaLivre, pendenteBola] = useRascunho<number>(loja, `bola-${lado}`, tat.bolaLivre?.ler(lado) ?? 1);
   const soLeitura = bloqueado?.(lado) ?? false;
   // painel da IA: no lado bloqueado compara a tática atual com a do início da partida
   const inicial = soLeitura ? tat.inicial?.(lado) : undefined;
@@ -61,13 +63,11 @@ export function Tatica({ tat, nomes, aoAplicar, esc, ind, aoAlterarEmJogo, bloqu
     ? (['withBall', 'withoutBall'] as const).reduce((n, g) => n + Object.keys(ins[g]).filter((k) => (ins[g] as Record<string, number>)[k] !== (inicial[g] as Record<string, number>)[k]).length, 0)
     : 0;
   const mudar = (grupo: 'withBall' | 'withoutBall') => (k: string, v: number) => {
-    const r: [CollectiveInstructions, CollectiveInstructions] = [...rascunhos] as [CollectiveInstructions, CollectiveInstructions];
-    r[lado] = { ...ins, [grupo]: { ...ins[grupo], [k]: v } } as CollectiveInstructions;
-    setRascunhos(r);
+    setIns({ ...ins, [grupo]: { ...ins[grupo], [k]: v } } as CollectiveInstructions);
     setMsg(null);
   };
   const aplicar = () => {
-    const erros = [...tat.aplicar(lado, ins), ...(tat.bolaLivre?.aplicar(lado, bolaLivre[lado]) ?? [])];
+    const erros = [...tat.aplicar(lado, ins), ...(tat.bolaLivre?.aplicar(lado, bolaLivre) ?? [])];
     setMsg(erros.length ? { ok: false, texto: erros.join('; ') } : { ok: true, texto: t('taticaAplicada') });
     if (!erros.length) aoAplicar();
   };
@@ -81,6 +81,7 @@ export function Tatica({ tat, nomes, aoAplicar, esc, ind, aoAlterarEmJogo, bloqu
         {soLeitura && <span className="aviso-bloqueado" data-testid="tat-bloqueado">{t('somenteLeitura')}</span>}
         <button className="aplicar" data-testid="tat-aplicar" onClick={aplicar} disabled={soLeitura}>{t('aplicarTatica')}</button>
         {msg && <span className={msg.ok ? 'ok' : 'erro'} data-testid={msg.ok ? 'tat-ok' : 'tat-erros'}>{msg.texto}</span>}
+        {!soLeitura && (pendenteTat || pendenteBola) && <span className="pendente" data-testid="tat-pendente" role="status">{t('naoAplicado')}</span>}
       </div>
       {inicial && (
         <p className={`ia-resumo${nMudou ? ' mudou' : ''}`} data-testid="ia-resumo" role="status">
@@ -91,9 +92,9 @@ export function Tatica({ tat, nomes, aoAplicar, esc, ind, aoAlterarEmJogo, bloqu
       {tat.bolaLivre && (
         <label className="tat-linha bola-livre">
           <span className="rot">{LOOSE_BALL_CHASERS_LABEL_PT}<small className="dica-escala">{t('dicaBolaLivre')}</small></span>
-          <input type="range" min={1} max={LOOSE_BALL_CHASERS_MAX} step={1} value={bolaLivre[lado]} data-testid="tat-bola-livre"
-            onChange={(e: { target: { value: string } }) => { const b: [number, number] = [...bolaLivre] as [number, number]; b[lado] = Number(e.target.value); setBolaLivre(b); setMsg(null); }} />
-          <span className="val">{bolaLivre[lado]}</span>
+          <input type="range" min={1} max={LOOSE_BALL_CHASERS_MAX} step={1} value={bolaLivre} data-testid="tat-bola-livre"
+            onChange={(e: { target: { value: string } }) => { setBolaLivre(Number(e.target.value)); setMsg(null); }} />
+          <span className="val">{bolaLivre}</span>
         </label>
       )}
       <div className="tat-colunas">
@@ -101,7 +102,7 @@ export function Tatica({ tat, nomes, aoAplicar, esc, ind, aoAlterarEmJogo, bloqu
         <Coluna titulo={t('semPosse')} chaves={WITHOUT_BALL_INSTRUCTION_KEYS} grupos={GRUPOS_SEM} valores={ins.withoutBall} mudar={mudar('withoutBall')} prefixo="tat-sem" inicial={inicial?.withoutBall} />
       </div>
       <p className="nota">{t('notaTatica')}</p>
-      {esc && <div key={lado}><InstrucoesIndividuais esc={esc} ind={ind} lado={lado} aoAplicar={aoAplicar} aoAlterarEmJogo={aoAlterarEmJogo} /></div>}
+      {esc && <div key={lado}><InstrucoesIndividuais loja={loja} esc={esc} ind={ind} lado={lado} aoAplicar={aoAplicar} aoAlterarEmJogo={aoAlterarEmJogo} /></div>}
       </fieldset>
     </div>
   );

@@ -8,6 +8,8 @@ import { aiTeamSetup, createDemoClubs, createMatch, autoTeamSetup, validateTeamS
 import { escolherTitular, trocarSemPosse } from '../../src/ui/Escalacao';
 import { definirIndividual, normalizarIndividual } from '../../src/ui/InstrucoesIndividuais';
 import { origemEscanteio } from '../../src/ui/i18n';
+import { canonico, gravarRascunho, lerRascunho } from '../../src/ui/rascunho';
+import type { LojaRascunhos } from '../../src/ui/rascunho';
 import { percentualPosse, faixaEnergia, eventoRecente, golRecente, opacidadeChute, DESTAQUE_CHUTE_S } from '../../src/ui/viewModel';
 
 assert.equal(formatarRelogio(0), '00:00');
@@ -321,4 +323,22 @@ console.log('unit UI OK');
   assert.deepEqual(st.finalizacoesParaFora, [1, 0]);
   assert.deepEqual(st.finalizacoesBloqueadas, [1, 0]); // bloqueio do visitante = chute da casa bloqueado
   console.log('unit 03/12 OK');
+}
+
+// rascunhos da Escalação/Tática (14/12)
+{
+  assert.equal(canonico({ b: 1, a: { x: {} } }), canonico({ b: 1 }), 'ordem das chaves e objetos vazios não contam');
+  const loja: LojaRascunhos = new Map();
+  const partida = { altura: 5 };
+  assert.deepEqual(lerRascunho(loja, 'tat-0', partida), { valor: partida, pendente: false });
+  gravarRascunho(loja, 'tat-0', partida, { altura: 9 });
+  assert.deepEqual(lerRascunho(loja, 'tat-0', { altura: 5 }), { valor: { altura: 9 }, pendente: true });
+  // voltou ao valor da partida: deixa de ser rascunho
+  gravarRascunho(loja, 'tat-0', partida, { altura: 5 });
+  assert.equal(loja.size, 0);
+  // a partida mudou por baixo (IA, substituição): o rascunho antigo é descartado
+  gravarRascunho(loja, 'tat-0', partida, { altura: 9 });
+  assert.deepEqual(lerRascunho(loja, 'tat-0', { altura: 2 }), { valor: { altura: 2 }, pendente: false });
+  assert.equal(loja.size, 0);
+  console.log('unit 14/12 OK');
 }
