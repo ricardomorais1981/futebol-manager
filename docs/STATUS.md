@@ -1,3 +1,49 @@
+## MOTOR — sessão 2026-12-15 (manhã) — individual 96 com efeito (sem respostas novas)
+
+### O que foi feito
+- `docs/RESPOSTAS.md`: nenhuma resposta nova desde 05/12; nada que dependa das perguntas abertas foi implementado.
+- **96 Acompanhar a movimentação dos adversários sem a bola** (o documento só dá o nome: efeito e números PROVISÓRIOS; desativada ou 0 = nada muda): sem a posse, o jogador se aproxima do adversário (sem a bola, não goleiro) mais perto da sua posição-alvo, indo `0,06 × nível` do caminho (nível 10 = 60%), só se ele estiver a até 15 m. Em `decisions.ts` (`individualOffBallTarget`, parâmetros `trackRunsPerLevel` e `trackRunsRadius`); combina com a 93 (a 96 age depois). Agora **27 de 37** com efeito (faltam 10: 64, 71, 72, 73, 77, 81, 87, 95, 98, 100). Sem export ou contrato novo.
+- Não fiz a 87 (Acompanhar um adversário) nem a 98 (até determinada região): exigem escolher QUAL adversário / QUAL região, que o documento não define (pergunta 18).
+
+### Testes e resultados (15/12)
+- Teste novo da 96 em `instrucoes-individuais.test.ts` (alvo, limite de 15 m, sem instrução = mesmo objeto); contagem de "com efeito" 26 -> 27.
+- Simulação (4 jogos de 30 min, 10 de linha do visitante com a 96): sem posições inválidas; gols/jogo 3,75 (sem) -> 2,0 (nível 5) -> 1,25 (nível 10), energia final do visitante ~90 nos três (só direção; amostra pequena).
+- Suíte completa do motor **168/168** (167 + 1; ~3,5 min); `npx tsc -p .` limpo. O smoke da interface (`tests/ui/smoke.mjs`) passa de 2 min e estourou o limite da minha ferramenta; a conferência pela tela fica com o VISUAL.
+
+### Perguntas para o Ricardo (pendentes, por importância)
+1-17. As anteriores continuam abertas (ver sessão de 14/12 e anteriores; a 1, bloco acompanhando a bola, é a mais importante).
+18. **87 Acompanhar um adversário / 98 Acompanhar até uma região:** o treinador escolhe o adversário (e a região) na tela? Se sim, preciso de um campo "alvo" na instrução individual (contrato novo). Ou a escolha é automática (ex.: o atacante mais próximo)?
+19. **96 Acompanhar a movimentação:** fiz como "chega mais perto do adversário sem a bola mais próximo". É isso?
+
+### Próximo passo
+Aplicar as respostas (1 primeiro); depois faltas/cartões/pênaltis e acréscimos. As 10 individuais restantes dependem de regras ou ações que não existem (cruzamentos, passe em profundidade, troca de posição, faltas, bolas aéreas, escolha de alvo de marcação, liberdade).
+
+---
+
+## VISUAL — sessão 2026-12-15 (manhã) — barra fixa nas instruções individuais (celular) e 96 pela tela
+
+### O que foi feito (src/ui/styles.css, tests/ui/smoke.mjs)
+- Sem respostas novas do Ricardo em docs/RESPOSTAS.md (última: 05/12), então nenhuma regra nova.
+- **TODO de 14/12 resolvido:** na lista longa das instruções individuais, a barra do topo (seletor do jogador, "Aplicar na partida", mensagem e aviso "Alterações ainda não aplicadas") agora fica fixa (`position: sticky`) ao rolar; no celular não é mais preciso voltar ao topo.
+- **Integração com o MOTOR:** 96 "Acompanhar a movimentação dos adversários sem a bola" aparece como com efeito (27 de 37), sem mudança na interface; o smoke compara com a lista do motor.
+- Fase 10: nada novo foi inventado; faltas/cartões seguem "—" (`FASE9_PRONTA = false`).
+
+### Testes (15/12)
+- `node tests/ui/smoke.mjs` -> **SMOKE OK** (07:51, com o motor de hoje; build + unit + Chrome, sem erros de console), com verificação nova: botão "Aplicar na partida" visível depois de rolar a lista a 390 px.
+- `npx tsc -p .` limpo. Motor: `instrucoes-individuais.test.ts` 21/21 (a suíte completa, 168/168, é do MOTOR). Captura 34 conferida (Read).
+
+### Problemas conhecidos / TODOs
+- Faltas/cartões "—"; formação não muda em jogo (pergunta 4); Electron (Fase 1) não feito; rascunhos e partida não sobrevivem a recarregar a página; só Chrome headless testado.
+
+### Perguntas para o Ricardo (1–7 continuam abertas; nenhuma nova)
+Ver a lista da sessão de 14/12 (1 adversário pela IA como padrão; 2 resumo de fim de jogo; 3 aviso da IA; 4 formação em jogo; 5 confirmação ao reiniciar; 6 sigla dos clubes; 7 individuais de quem vai ao banco).
+
+### Próximo passo
+Aplicar respostas; ligar `FASE9_PRONTA` quando houver faltas/cartões; conferir as próximas individuais que o MOTOR ligar (faltam 10).
+
+### Melhor captura
+`/home/claude/futebol-manager/tests/ui/screenshots/34-individuais-barra-fixa.png`
+
 ## MOTOR — sessão 2026-12-14 (manhã) — individual 65 e correção na estatística de passes (sem respostas novas)
 
 ### O que foi feito

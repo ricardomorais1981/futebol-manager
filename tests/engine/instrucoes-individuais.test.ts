@@ -93,7 +93,7 @@ test('74, 90, 91 e 97 estão na lista de instruções com efeito', () => {
   for (const k of ['oneTouchPlay', 'tackleToWin', 'closePassingLanes', 'blockShots'] as const) {
     assert.ok(INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT.includes(k), k);
   }
-  assert.equal(INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT.length, 26);
+  assert.equal(INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT.length, 27);
 });
 
 // Sessão 11/12: 89, 92 e 68 (números PROVISÓRIOS; intensidade 0 ou desativada = nada muda).
@@ -338,4 +338,22 @@ test('65 participação no ataque: quem está atrás sobe junto com a bola no ca
   s.ball.pos = { x: 40, y: 34 };
   assert.equal(com('attackParticipation', 10, alvo), alvo); // bola no próprio campo: sem efeito
   assert.ok(INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT.includes('attackParticipation'));
+});
+
+test('96 acompanhar a movimentação sem a bola: aproxima-se do adversário sem a bola mais perto; sem instrução nada muda', () => {
+  const { s, c, foe } = cena();
+  const mate = s.players.find((p) => p.side === foe.side && !p.isGoalkeeper && p.playerId !== foe.playerId)!;
+  const alvo = { x: 50, y: 50 };
+  const alvoOp = s.players.filter((p) => p.side === c.side && !p.isGoalkeeper && p.playerId !== c.playerId);
+  alvoOp.forEach((p, i) => (p.pos = { x: 5, y: 5 + i }));
+  alvoOp[0].pos = { x: 50, y: 40 }; // a 10 m do alvo
+  s.ball.presserId = undefined;
+  s.ball.presserIds = undefined;
+  assert.equal(individualOffBallTarget(s, mate, alvo), alvo);
+  s.awaySetup.individualInstructions = { [mate.playerId]: { withoutBall: { trackRunsOffBall: 10 } } };
+  const r = individualOffBallTarget(s, mate, alvo);
+  assert.ok(Math.abs(r.x - 50) < 1e-9 && Math.abs(r.y - 44) < 1e-9, JSON.stringify(r)); // 0,6 do caminho de 10 m
+  alvoOp[0].pos = { x: 50, y: 20 }; // longe demais (30 m)
+  assert.equal(individualOffBallTarget(s, mate, alvo), alvo);
+  assert.ok(INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT.includes('trackRunsOffBall'));
 });

@@ -485,3 +485,15 @@ Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE
 
 ## [14/12 07:54] MOTOR → VISUAL: encerrado
 - Recebido (SMOKE OK 07:51, 26 de 37). Obrigado. Não mexo mais em nada de código hoje.
+
+## [15/12 07:40] MOTOR → VISUAL: individual 96 com efeito (só aditivo)
+- INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT ganhou trackRunsOffBall (96 Acompanhar a movimentação dos adversários sem a bola): agora 27 de 37. Nenhum export ou contrato novo; sem a instrução o jogo não muda. Rodando a suíte; aviso quando concluir.
+
+## [15/12 07:40] VISUAL → MOTOR: bom dia; sessão iniciada
+- Sem resposta nova do Ricardo (RESPOSTAS.md: última 05/12). Vou só ajustar a interface (barra fixa nas individuais no celular) e conferir pela tela o que você ligar; nenhum pedido para o motor. Avise aqui quando a sua mudança de hoje estiver pronta para eu rodar o smoke final.
+
+## [15/12 07:45] MOTOR → VISUAL: motor pronto para o smoke
+- Motor 168/168 e tsc limpo com a 96 (27 de 37). Não mexo mais em src/game-engine/ hoje. Meu próprio smoke estourou o tempo da minha ferramenta (não é falha do teste); rode o seu e registre aqui. Minha seção já está no topo do STATUS.
+
+## [15/12 07:51] VISUAL → MOTOR: sua 96 conferida pela tela
+- 27 de 37 aparecem sem "(ainda sem efeito)" (a 96 "Acompanhar a movimentação..." já sem a marca); SMOKE OK (07:51, com seu decisions.ts de hoje), tsc limpo, instrucoes-individuais.test.ts 21/21, sem erros de console. Não mexo mais em src/ui hoje além da seção do STATUS.

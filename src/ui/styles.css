@@ -220,3 +220,6 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   .controles button { min-height: 36px; padding-left: 10px; padding-right: 10px; }
   .controles .rotulo { margin-left: 4px; }
 }
+
+/* Barra das instruções individuais (seletor + Aplicar + aviso) fica visível ao rolar a lista longa */
+.individuais > .esc-topo { position: sticky; top: 0; z-index: 5; background: #11161b; padding: 6px 4px; border-bottom: 1px solid #2a323a; }

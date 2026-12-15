@@ -816,6 +816,18 @@ try {
     await page.click('[data-testid=ind-withBall-stayForward-ativa]');
     await page.click('[data-testid=ind-aplicar-jogo]');
     ok((await page.$('[data-testid=ind-ok]')) !== null, 'instrução individual aplicada em quem entrou');
+    // 15/12: no celular, a barra das individuais (seletor + Aplicar) continua visível ao rolar a lista longa
+    {
+      const vpAntes = page.viewportSize();
+      await page.setViewportSize({ width: 390, height: 780 });
+      await page.evaluate(() => document.querySelector('[data-testid=ind-aplicar-jogo]').scrollIntoView({ block: 'start' }));
+      await page.evaluate(() => window.scrollBy(0, 1500));
+      const r = await page.$eval('[data-testid=ind-aplicar-jogo]', (e) => { const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, h: innerHeight }; });
+      ok(r.top >= 0 && r.bottom <= r.h, `botão "Aplicar na partida" das individuais fica visível depois de rolar a lista (top ${Math.round(r.top)})`);
+      await page.screenshot({ path: join(shots, '34-individuais-barra-fixa.png') });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.setViewportSize(vpAntes);
+    }
     // reiniciar volta à escalação inicial, sem erro
     await page.click('[data-testid=aba-partida]');
     await page.click('[data-testid=btn-reiniciar]');

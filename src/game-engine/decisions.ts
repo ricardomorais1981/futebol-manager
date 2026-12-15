@@ -184,6 +184,9 @@ export const DESCRIBED_INSTRUCTION_PARAMS = {
   /** 65 Participação no ataque (0–10): com a bola no campo adversário, quem está atrás sobe k m por ponto, sem passar de `joinAttackAhead` m à frente da bola */
   joinAttackMetersPerLevel: 2,
   joinAttackAhead: 5,
+  /** 96 Acompanhar a movimentação dos adversários sem a bola (0–10): vai (k·intensidade do caminho) até o adversário sem a bola mais próximo da sua posição, se ele estiver a até `trackRunsRadius` m dela */
+  trackRunsPerLevel: 0.06,
+  trackRunsRadius: 15,
 } as const;
 
 /** Lista das instruções que HOJE têm algum efeito no motor (para a interface marcar as demais). */
@@ -200,7 +203,7 @@ export const INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT: readonly (IndividualWithBallKe
   'anticipate', 'holdPosition', 'dribbling',
   'dropToBuildUp', 'getIntoBox', 'coverTeammate', 'leaveDefensiveLine',
   'comeShortToReceive', 'supportCarrier', 'createSpace', 'secondBalls', 'offerDepth',
-  'attackParticipation',
+  'attackParticipation', 'trackRunsOffBall',
 ];
 
 function individualOf(s: MatchState, ps: PlayerMatchState): IndividualInstructions | undefined {
@@ -209,7 +212,7 @@ function individualOf(s: MatchState, ps: PlayerMatchState): IndividualInstructio
 
 /**
  * Posição-alvo de quem está sem a bola nos pés, com as instruções individuais 65, 66, 70, 78, 80,
- * 82, 84 e 93 (dependem de onde estão a bola e os outros jogadores). O Documento Mestre só dá o nome delas: efeitos e números
+ * 82, 84, 93 e 96 (dependem de onde estão a bola e os outros jogadores). O Documento Mestre só dá o nome delas: efeitos e números
  * PROVISÓRIOS. Sem instrução ativada (ou com 0), devolve o próprio `target`.
  */
 export function individualOffBallTarget(s: MatchState, ps: PlayerMatchState, target: Vec2): Vec2 {
@@ -290,16 +293,32 @@ export function individualOffBallTarget(s: MatchState, ps: PlayerMatchState, tar
     }
     return changed ? pos : target;
   }
+  let out = target;
   const cover = ins.withoutBall?.coverTeammate ?? 0;
-  if (cover <= 0 || !s.ball.presserId || s.ball.presserIds?.includes(ps.playerId)) return target;
   const carrier = s.players.find((p) => p.playerId === s.ball.carrierId);
-  if (!carrier || carrier.side === ps.side) return target;
-  // atrás do companheiro que pressiona: entre a bola e o próprio gol (o gol que o portador ataca)
-  const dir = attackDirection(carrier.side, s.period);
-  const pt = { x: Math.max(0, Math.min(PITCH_LENGTH, carrier.pos.x + dir * K.coverDepth)), y: carrier.pos.y + (PITCH_WIDTH / 2 - carrier.pos.y) * 0.2 };
-  if (dist(ps.pos, pt) > K.coverRadius) return target;
-  const w = Math.min(1, K.coverPerLevel * cover);
-  return { x: target.x + (pt.x - target.x) * w, y: target.y + (pt.y - target.y) * w };
+  if (cover > 0 && s.ball.presserId && !s.ball.presserIds?.includes(ps.playerId) && carrier && carrier.side !== ps.side) {
+    // atrás do companheiro que pressiona: entre a bola e o próprio gol (o gol que o portador ataca)
+    const dir = attackDirection(carrier.side, s.period);
+    const pt = { x: Math.max(0, Math.min(PITCH_LENGTH, carrier.pos.x + dir * K.coverDepth)), y: carrier.pos.y + (PITCH_WIDTH / 2 - carrier.pos.y) * 0.2 };
+    if (dist(ps.pos, pt) <= K.coverRadius) {
+      const w = Math.min(1, K.coverPerLevel * cover);
+      out = { x: target.x + (pt.x - target.x) * w, y: target.y + (pt.y - target.y) * w };
+    }
+  }
+  // 96 Acompanhar a movimentação dos adversários sem a bola: aproxima-se do adversário (sem a bola) mais próximo da sua posição-alvo
+  const track = ins.withoutBall?.trackRunsOffBall ?? 0;
+  if (track > 0) {
+    let foe: PlayerMatchState | undefined;
+    for (const o of s.players) {
+      if (o.side === ps.side || o.isGoalkeeper || o.playerId === s.ball.carrierId) continue;
+      if (!foe || dist(o.pos, out) < dist(foe.pos, out)) foe = o;
+    }
+    if (foe && dist(foe.pos, out) <= K.trackRunsRadius) {
+      const w = Math.min(1, K.trackRunsPerLevel * track);
+      out = { x: out.x + (foe.pos.x - out.x) * w, y: out.y + (foe.pos.y - out.y) * w };
+    }
+  }
+  return out;
 }
 
 const onPitch = (p: Vec2): Vec2 => ({ x: Math.max(0, Math.min(PITCH_LENGTH, p.x)), y: Math.max(0, Math.min(PITCH_WIDTH, p.y)) });
