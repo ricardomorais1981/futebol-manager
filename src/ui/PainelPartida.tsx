@@ -71,6 +71,16 @@ export function PainelPartida({ partida }: { partida: PartidaView }) {
       <section className="painel-centro">
         <h3>{t('estatisticas')}</h3>
         <table className="estat" data-testid="estatisticas">
+          {/* diz de quem é cada coluna (no celular os painéis ficam empilhados) */}
+          <thead>
+            <tr>
+              {[0, 1].map((l) => {
+                const c = partida.clubes[l]!;
+                const th = <th key={l} scope="col" className="estat-time" data-testid={`estat-time-${l}`}><i className="cor" style={{ background: c.cores.camisa }} />{c.nome}</th>;
+                return l === 0 ? th : [<td key="meio" />, th];
+              })}
+            </tr>
+          </thead>
           <tbody>
             <tr><td>{pp ? `${pp[0]}%` : t('semDados')}</td><th>{t('posseDeBola')}</th><td>{pp ? `${pp[1]}%` : t('semDados')}</td></tr>
             {partida.estatisticas && CHAVES_ESTATISTICAS.map((k) => {

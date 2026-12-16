@@ -653,9 +653,11 @@ export function choosePressers(s: MatchState, carrier: PlayerMatchState): { id: 
   // 55: o 1º pressionador fecha o lado oposto ao que o time quer que o adversário use (saída: terços 0 e 1)
   const pd = pressDirectionOf(s, defSide);
   const offY = thirdOf(s, carrier) < 2 ? -DESCRIBED_INSTRUCTION_PARAMS.pressDirectionMetersPerLevel * pd.delta * pd.rightY : 0;
+  // o alvo do 1º pressionador nunca sai do campo (portador junto à linha)
+  const onPitch = (x: number, y: number) => ({ x: Math.max(0, Math.min(PITCH_LENGTH, x)), y: Math.max(0, Math.min(PITCH_WIDTH, y)) });
   return cands.slice(0, Math.max(1, n)).map((c, i) => ({
     id: c.ps.playerId,
-    target: i === 0 ? { x: carrier.pos.x + dir * DECISION_PARAMS.pressStandOffMeters, y: carrier.pos.y + offY } : { ...carrier.pos },
+    target: i === 0 ? onPitch(carrier.pos.x + dir * DECISION_PARAMS.pressStandOffMeters, carrier.pos.y + offY) : { ...carrier.pos },
   }));
 }
 

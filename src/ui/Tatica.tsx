@@ -102,8 +102,9 @@ export function Tatica({ tat, nomes, aoAplicar, esc, ind, aoAlterarEmJogo, bloqu
         <Coluna titulo={t('semPosse')} chaves={WITHOUT_BALL_INSTRUCTION_KEYS} grupos={GRUPOS_SEM} valores={ins.withoutBall} mudar={mudar('withoutBall')} prefixo="tat-sem" inicial={inicial?.withoutBall} />
       </div>
       <p className="nota">{t('notaTatica')}</p>
-      {esc && <div key={lado}><InstrucoesIndividuais loja={loja} esc={esc} ind={ind} lado={lado} aoAplicar={aoAplicar} aoAlterarEmJogo={aoAlterarEmJogo} /></div>}
       </fieldset>
+      {/* fora do fieldset: no lado somente leitura ainda dá para escolher o jogador e ver as individuais dele */}
+      {esc && <div key={lado}><InstrucoesIndividuais loja={loja} esc={esc} ind={ind} lado={lado} aoAplicar={aoAplicar} aoAlterarEmJogo={aoAlterarEmJogo} soLeitura={soLeitura} /></div>}
     </div>
   );
 }

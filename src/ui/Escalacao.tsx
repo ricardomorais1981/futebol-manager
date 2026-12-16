@@ -172,10 +172,11 @@ export function Escalacao({ esc, aoAplicar, subs, emCampo, energiaDe, emAndament
           adequacaoDe={(saiId, entraId) => { const sl = slotAtual(saiId); const p = jogador(entraId); return sl && p ? Math.round(computeRoleSuitability(p, sl.papel, 'withBall', sl.pos)) : undefined; }}
           aoSubstituir={() => { aoSubstituir?.(); setErros([]); setAplicado(false); }} /></div>
       )}
-      <fieldset className="esc-colunas" disabled={soLeitura}>
+      {/* somente leitura: só os campos de edição ficam desativados; as fichas continuam abrindo (resp. 14: "o usuário só vê") */}
+      <div className={`esc-colunas${soLeitura ? ' so-leitura' : ''}`}>
         <section>
           <h3>{t('formacaoComPosse')}
-            <select data-testid="esc-form-com" aria-label={t('formacaoComPosse')} value={s.formationWithBall}
+            <select disabled={soLeitura} data-testid="esc-form-com" aria-label={t('formacaoComPosse')} value={s.formationWithBall}
               onChange={(e: { target: { value: string } }) => atualizar(withFormationWithoutBall({ ...s, formationWithBall: e.target.value as FormationId }, s.formationWithoutBall))}>
               {FORMATION_IDS.map((f) => <option key={f} value={f}>{f}</option>)}
             </select>
@@ -187,7 +188,7 @@ export function Escalacao({ esc, aoAplicar, subs, emCampo, energiaDe, emAndament
                 <Posicao sigla={sl.label} pos={posCom[sl.index]} />
                 <button className="info" title={t('verFicha')} aria-label={`${t('verFicha')}: ${jogador(s.slotsWithBall[sl.index]!)?.name ?? sl.label}`} data-testid={`esc-ficha-${sl.index}`} onClick={() => setFichaId(s.slotsWithBall[sl.index]!)}>i</button>
                 <Adequacao jogador={jogador(s.slotsWithBall[sl.index]!)} papel={sl.role} contexto="withBall" pos={posCom[sl.index]} />
-                <select data-testid={`esc-com-${sl.index}`} aria-label={`${t('formacaoComPosse')}: ${sl.label}`} value={s.slotsWithBall[sl.index]} onChange={(e: { target: { value: string } }) => atualizar(escolherTitular(s, sl.index, e.target.value))}>
+                <select disabled={soLeitura} data-testid={`esc-com-${sl.index}`} aria-label={`${t('formacaoComPosse')}: ${sl.label}`} value={s.slotsWithBall[sl.index]} onChange={(e: { target: { value: string } }) => atualizar(escolherTitular(s, sl.index, e.target.value))}>
                   {clube.squad.map((p) => (
                     <option key={p.id} value={p.id}>{p.shirtNumber} · {p.name}{titulares.has(p.id) ? '' : ` (${t('reserva')})`}</option>
                   ))}
@@ -198,7 +199,7 @@ export function Escalacao({ esc, aoAplicar, subs, emCampo, energiaDe, emAndament
         </section>
         <section>
           <h3>{t('formacaoSemPosse')}
-            <select data-testid="esc-form-sem" aria-label={t('formacaoSemPosse')} value={s.formationWithoutBall} onChange={(e: { target: { value: string } }) => atualizar(withFormationWithoutBall(s, e.target.value as FormationId))}>
+            <select disabled={soLeitura} data-testid="esc-form-sem" aria-label={t('formacaoSemPosse')} value={s.formationWithoutBall} onChange={(e: { target: { value: string } }) => atualizar(withFormationWithoutBall(s, e.target.value as FormationId))}>
               {FORMATION_IDS.map((f) => <option key={f} value={f}>{f}</option>)}
             </select>
           </h3>
@@ -208,7 +209,7 @@ export function Escalacao({ esc, aoAplicar, subs, emCampo, energiaDe, emAndament
               <li key={sl.index}>
                 <Posicao sigla={sl.label} pos={posSem[sl.index]} />
                 <Adequacao jogador={jogador(s.slotsWithoutBall[sl.index]!)} papel={sl.role} contexto="withoutBall" pos={posSem[sl.index]} />
-                <select data-testid={`esc-sem-${sl.index}`} aria-label={`${t('formacaoSemPosse')}: ${sl.label}`} value={s.slotsWithoutBall[sl.index]} onChange={(e: { target: { value: string } }) => atualizar(trocarSemPosse(s, sl.index, e.target.value))}>
+                <select disabled={soLeitura} data-testid={`esc-sem-${sl.index}`} aria-label={`${t('formacaoSemPosse')}: ${sl.label}`} value={s.slotsWithoutBall[sl.index]} onChange={(e: { target: { value: string } }) => atualizar(trocarSemPosse(s, sl.index, e.target.value))}>
                   {s.slotsWithBall.map((id) => (
                     <option key={id} value={id}>{jogador(id)?.shirtNumber} · {jogador(id)?.name}</option>
                   ))}
@@ -228,7 +229,7 @@ export function Escalacao({ esc, aoAplicar, subs, emCampo, energiaDe, emAndament
           <p className="nota">{t('notaEscalacao')}</p>
           {fichaId && jogador(fichaId) && <FichaJogador jogador={jogador(fichaId)!} aoFechar={() => setFichaId(null)} />}
         </section>
-      </fieldset>
+      </div>
     </div>
   );
 }

@@ -545,6 +545,21 @@ try {
     await page.click('[data-testid=esc-lado-1]');
     const bloqE = await page.$eval('[data-testid=esc-aplicar]', (b) => b.disabled) && await page.$eval('[data-testid=esc-com-0]', (s) => s.matches(':disabled'));
     ok(bloqE && !!(await page.$('[data-testid=esc-bloqueado]')), 'adversarioBloqueado: escalação do visitante só leitura');
+    // 16/12: "só vê" — no lado bloqueado a ficha abre e fecha, e dá para escolher o jogador e ler as individuais
+    await page.click('[data-testid=esc-ficha-1]');
+    const fichaBloq = !!(await page.$('[data-testid=ficha-jogador]'));
+    if (fichaBloq) await page.click('[data-testid=ficha-fechar]');
+    await page.click('[data-testid=esc-reservas] button >> nth=0');
+    ok(fichaBloq && !!(await page.$('[data-testid=ficha-jogador]')), 'adversarioBloqueado: fichas do adversário (titular e reserva) abrem');
+    const corAplicar = await page.$eval('[data-testid=esc-aplicar]', (b) => getComputedStyle(b).backgroundColor);
+    ok(corAplicar === 'rgb(42, 51, 61)', `adversarioBloqueado: botão "Aplicar" desativado aparece apagado (${corAplicar})`);
+    await page.screenshot({ path: join(shots, '35-bloqueado-ficha.png'), fullPage: true });
+    await page.click('[data-testid=aba-tatica]');
+    await page.click('[data-testid=tat-lado-1]');
+    const seletorLivre = await page.$eval('[data-testid=ind-jogador]', (s) => !s.matches(':disabled'));
+    await page.selectOption('[data-testid=ind-jogador]', { index: 3 });
+    const travado = await page.$$eval('[data-testid=tela-individuais] input, [data-testid=ind-aplicar-jogo]', (els) => els.length > 30 && els.every((e) => e.matches(':disabled')));
+    ok(seletorLivre && travado, 'adversarioBloqueado: individuais do adversário consultáveis, sem edição');
   }
 
   // Fase 9 (reinícios): rótulo na bola parada (lateral/escanteio/tiro de meta) vindo de ball.restart do motor
@@ -621,6 +636,10 @@ try {
     const resumo2 = await page.textContent('[data-testid=ia-resumo]');
     ok(nDest2 > 0 && /mudou \d+/.test(resumo2) && (await page.locator('.tat-linha.mudou .era').count()) === nDest2, `painel da IA destaca ${nDest2} instrução(ões) mudadas, com o valor inicial`);
     await page.screenshot({ path: join(shots, '21-ia-tatica.png') });
+    // 16/12: a tabela de estatísticas diz de quem é cada coluna
+    await page.click('[data-testid=aba-partida]');
+    const cab = await page.evaluate(() => [0, 1].map((l) => document.querySelector(`[data-testid=estat-time-${l}]`)?.textContent === window.__fm.ler().clubes[l].nome));
+    ok(cab.every(Boolean), 'estatísticas: cabeçalho com o nome de cada time');
     // celular (390 px): sem rolagem horizontal em nenhuma aba
     const vp = page.viewportSize();
     await page.setViewportSize({ width: 390, height: 800 });
@@ -881,6 +900,25 @@ try {
     ok((await page.inputValue('[data-testid=esc-com-9]')) === reserva && !!(await page.$('[data-testid=esc-pendente]')), 'Escalação: troca não aplicada sobrevive à troca de aba, com aviso');
     await page.click('[data-testid=sub-confirmar]');
     ok(!(await page.$('[data-testid=esc-pendente]')), 'Escalação: substituição em jogo descarta o rascunho antigo');
+    // toque de verdade (celular): tocar perto do jogador (16 px ao lado) já mostra a dica dele
+    {
+      const toque = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+      const p2 = await toque.newPage();
+      p2.on('console', (m) => { if (m.type() === 'error') erros.push(m.text()); });
+      p2.on('pageerror', (e) => erros.push(String(e)));
+      await p2.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?seed=7');
+      await p2.waitForSelector('canvas#campo');
+      const gk = await p2.evaluate(() => {
+        const c = document.querySelector('canvas#campo').getBoundingClientRect();
+        const j = [...window.__fm.ler().jogadores].sort((a, b) => a.x - b.x)[0];
+        const px = Math.min(c.width / 113, c.height / 76);
+        return { x: c.left + (c.width - 105 * px) / 2 + j.x * px, y: c.top + (c.height - 68 * px) / 2 + j.y * px, numero: j.numero };
+      });
+      await p2.touchscreen.tap(gk.x + 16, gk.y);
+      const texto = await p2.textContent('[data-testid=dica] strong', { timeout: 3000 }).catch(() => '');
+      ok(texto.startsWith(`${gk.numero} ·`), `toque: dica do jogador aparece tocando 16 px ao lado dele ("${texto}")`);
+      await toque.close();
+    }
     // celular deitado (844x390): campo e botões da partida cabem na tela sem rolar
     await page.click('[data-testid=aba-partida]');
     await page.setViewportSize({ width: 844, height: 390 });

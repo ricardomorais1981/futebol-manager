@@ -7,6 +7,8 @@ import {
   step,
   setCollectiveInstructions,
   defaultCollectiveInstructions,
+  giveBall,
+  choosePressers,
   PITCH_LENGTH,
   PITCH_WIDTH,
   type MatchState,
@@ -64,5 +66,22 @@ test('passos de tamanhos diferentes (0,25 s e 2 s) não quebram invariantes', ()
       if (++n % 100 === 0) checkInvariants(s, `dt ${dt}`);
     }
     checkInvariants(s, `dt ${dt} final`);
+  }
+});
+
+test('o alvo do pressionador nunca sai do campo, mesmo com o portador junto à linha', () => {
+  const [h, a] = createDemoClubs(1);
+  let s = createMatch(h, a, { seed: 3, autoPlay: true });
+  const carrier = s.players.find((p) => p.side === 'home' && !p.isGoalkeeper)!;
+  s = giveBall(s, carrier.playerId);
+  const c = s.players.find((p) => p.playerId === carrier.playerId)!;
+  for (const corner of [{ x: PITCH_LENGTH, y: PITCH_WIDTH }, { x: PITCH_LENGTH, y: 0 }]) {
+    c.pos = { ...corner };
+    for (const p of s.players) if (p.side === 'away' && !p.isGoalkeeper) p.pos = { x: corner.x - 4, y: Math.abs(corner.y - 4) };
+    const prs = choosePressers(s, c);
+    assert.ok(prs.length > 0);
+    for (const pr of prs) {
+      assert.ok(pr.target.x >= 0 && pr.target.x <= PITCH_LENGTH && pr.target.y >= 0 && pr.target.y <= PITCH_WIDTH, JSON.stringify(pr.target));
+    }
   }
 });

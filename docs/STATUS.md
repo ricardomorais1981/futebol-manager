@@ -1,3 +1,54 @@
+## MOTOR — sessão 2026-12-16 (manhã) — teste de estresse, Fase 11 (atributos) e um defeito corrigido (sem respostas novas)
+
+### O que foi feito
+- `docs/RESPOSTAS.md`: nenhuma resposta nova desde 05/12.
+- **Fase 9 auditada no Documento Mestre:** faltas, cartões, pênaltis e acréscimos só aparecem pelo nome (itens 136, 140, 141; cartões também nos desempates 8.2). Não há regra de quando ocorre falta/cartão nem de quanto é o acréscimo. Nada implementado; segue nas perguntas.
+- **Teste de estresse** (400 partidas curtas com formações e instruções sorteadas, substituições, posse forçada, passes e liga/desliga do jogo automático): achado um defeito, o alvo do 1º pressionador podia cair fora do campo com o portador junto à linha (o jogador em si não saía). **Corrigido** em `decisions.ts` (`choosePressers`); teste novo em `robustez.test.ts`. Depois da correção, nenhum problema.
+- **Fase 11, item 147 (diferenças pelos atributos):** cada atributo testado nos jogadores de linha da casa, 25 x 95 (8 jogos de 30 min; amostra pequena, só a direção). Efeito claro e no sentido esperado: Desarme, Velocidade máxima, Aceleração, Drible. Teste novo `tests/engine/atributos.test.ts` (Desarme e Velocidade máxima).
+- **Problemas achados e NÃO alterados** (mudam o equilíbrio do jogo; ver perguntas 20 e 21):
+  - **Tomada de decisão alta PIORA o time.** Quem decide mais rápido passa antes de conduzir e quase não chega para chutar. 24 jogos, 50 x 75: chutes da casa 11,7 -> 7,6 e do adversário 9,4 -> 15,1; gols 1,5x1,2 -> 0,7x1,7. Com 95: 4 chutes x 18,6.
+  - **Passe curto quase não muda nada:** 24 jogos, 50 x 75: acerto de passes da casa 67% nos dois (8 jogos, 25 x 95: 67% x 66%). Lançamento e Passe longo também sem efeito visível em 8 jogos.
+  - Só parte dos 57 atributos é usada pelo motor; os demais ainda não têm efeito.
+
+### Testes e resultados (16/12)
+- Suíte completa do motor **171/171** (168 + 3; ~3,5 min); `npx tsc -p .` limpo. O VISUAL rodou o smoke com o motor de hoje: OK (07:50).
+
+### Perguntas para o Ricardo (pendentes, por importância)
+1-19. As anteriores continuam abertas (ver sessões de 15/12 e 14/12; a 1, bloco acompanhando a bola, é a mais importante).
+20. **Tomada de decisão:** hoje um jogador que decide melhor joga pior (números acima). Posso mudar para: ele decide rápido quando está pressionado, mas com espaço livre continua conduzindo em direção ao gol? (Muda o número de chutes e gols; eu recalibro depois.)
+21. **Passe curto:** o passe de um jogador ruim deve errar bem mais que o de um bom? Se sim, quanto (ex.: acerto de 60% x 85%)?
+
+### Próximo passo
+Aplicar as respostas (1 e 20 primeiro). Sem respostas: seguir a Fase 11 (itens 146, 148, 149) com mais amostras por atributo. Faltas/cartões/pênaltis e acréscimos dependem da pergunta 2 e 3.
+
+---
+
+## VISUAL — sessão 2026-12-16 (manhã) — adversário "somente leitura" consultável, cabeçalho nas estatísticas e toque no campo
+
+### O que foi feito (src/ui/, tests/ui/)
+- Sem respostas novas do Ricardo em docs/RESPOSTAS.md (última: 05/12), então nenhuma regra nova.
+- **Adversário somente leitura (só com `?bloq=1`/IA ligada):** não dava para abrir a ficha de nenhum jogador do adversário nem escolher outro jogador para ver as individuais. Como a resp. 14 diz que o usuário "só vê", agora as fichas e o seletor funcionam; edição e "Aplicar" continuam bloqueados.
+- O botão "Aplicar" bloqueado continuava azul, parecendo ativo; agora fica apagado.
+- **Estatísticas:** a tabela ganhou cabeçalho com nome e cor de cada time (não dizia de quem era cada coluna, principalmente no celular).
+- **Toque no campo:** o alvo para abrir a dica do jogador passou de 10 px para 22 px em telas de toque (no mouse não muda).
+- **Integração com o MOTOR:** ajuste de hoje (alvo do 1º pressionador dentro do campo) não exigiu mudança na interface.
+
+### Testes (16/12)
+- `node tests/ui/smoke.mjs` -> **SMOKE OK** (07:50, com o motor de hoje; build + unit + Chrome, 153 linhas OK, sem erros de console), com verificações novas para os quatro itens acima (o toque em contexto `hasTouch`).
+- `npx tsc -p .` limpo. Motor: `robustez` + `decisions` 23/23 (a suíte completa é do MOTOR). Capturas 13, 21, 22 e 35 conferidas (Read).
+
+### Problemas conhecidos / TODOs
+- Faltas/cartões "—" (`FASE9_PRONTA = false`); formação não muda em jogo (pergunta 4); Electron (Fase 1) não feito; rascunhos e partida não sobrevivem a recarregar a página; só Chrome headless testado (toque apenas emulado, falta testar em um Android de verdade).
+
+### Perguntas para o Ricardo (1–7 continuam abertas; nenhuma nova)
+Ver a lista da sessão de 14/12 (1 adversário pela IA como padrão; 2 resumo de fim de jogo; 3 aviso da IA; 4 formação em jogo; 5 confirmação ao reiniciar; 6 sigla dos clubes; 7 individuais de quem vai ao banco).
+
+### Próximo passo
+Aplicar respostas; ligar `FASE9_PRONTA` quando houver faltas/cartões; conferir as próximas individuais que o MOTOR ligar (faltam 10).
+
+### Melhor captura
+`/home/claude/futebol-manager/tests/ui/screenshots/22-celular-partida.png`
+
 ## MOTOR — sessão 2026-12-15 (manhã) — individual 96 com efeito (sem respostas novas)
 
 ### O que foi feito

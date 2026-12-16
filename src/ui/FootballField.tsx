@@ -62,9 +62,11 @@ export function FootballField({ partida, analise = true }: { partida: PartidaVie
     const mx = ev.clientX - r.left, my = ev.clientY - r.top;
     const e = calcularEscala(r.width, r.height);
     let melhor: { id: string; d: number } | null = null;
+    // tela de toque: o dedo é bem menos preciso que o mouse, o alvo mínimo é maior (vale o jogador mais próximo)
+    const raioMin = window.matchMedia('(pointer: coarse)').matches ? 22 : 10;
     for (const j of p.jogadores) {
       const d = Math.hypot(e.ox + j.x * e.px - mx, e.oy + j.y * e.px - my);
-      if (d < Math.max(10, 1.6 * e.px) && (!melhor || d < melhor.d)) melhor = { id: j.id, d };
+      if (d < Math.max(raioMin, 1.6 * e.px) && (!melhor || d < melhor.d)) melhor = { id: j.id, d };
     }
     // na metade direita a dica abre para a esquerda, para não sair da tela (celular)
     setDica(melhor ? { x: mx, y: my, id: melhor.id, ...(mx > r.width / 2 ? { direita: r.width - mx + 14 } : {}) } : null);

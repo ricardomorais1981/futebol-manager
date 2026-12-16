@@ -35,7 +35,7 @@ export function normalizarIndividual(ins: IndividualInstructions | undefined): I
   return out.withBall || out.withoutBall ? out : undefined;
 }
 
-export function InstrucoesIndividuais({ esc, ind, lado, aoAplicar, aoAlterarEmJogo, loja }: { loja: LojaRascunhos; esc: Esc; ind?: NonNullable<FontePartida['individuais']>; lado: 0 | 1; aoAplicar: () => void; aoAlterarEmJogo?: () => void }) {
+export function InstrucoesIndividuais({ esc, ind, lado, aoAplicar, aoAlterarEmJogo, loja, soLeitura = false }: { soLeitura?: boolean; loja: LojaRascunhos; esc: Esc; ind?: NonNullable<FontePartida['individuais']>; lado: 0 | 1; aoAplicar: () => void; aoAlterarEmJogo?: () => void }) {
   const clube = esc.clubes()[lado];
   // escalação ATUAL da partida (com as substituições): quem entrou pode receber instrução, quem saiu não
   const atual = (): TeamSetup => (ind && esc.setupsPartida ? esc.setupsPartida() : esc.setups())[lado];
@@ -80,11 +80,11 @@ export function InstrucoesIndividuais({ esc, ind, lado, aoAplicar, aoAlterarEmJo
           const ativa = typeof vals[k] === 'number';
           return (
             <label key={k} className={`tat-linha ind ${ativa ? '' : 'desativada'}`}>
-              <input type="checkbox" checked={ativa} data-testid={`ind-${grupo}-${k}-ativa`}
+              <input type="checkbox" checked={ativa} disabled={soLeitura} data-testid={`ind-${grupo}-${k}-ativa`}
                 onChange={() => mudar(grupo, k, ativa ? null : 5)} />
               <span className="rot">{(INDIVIDUAL_INSTRUCTION_LABELS_PT as Record<string, string>)[k] ?? k}
                 {!(INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT as readonly string[]).includes(k) && <small className="sem-efeito" data-testid="sem-efeito-ind">{t('semEfeito')}</small>}</span>
-              <input type="range" min={0} max={10} step={1} value={ativa ? vals[k] : 5} disabled={!ativa} aria-label={`${(INDIVIDUAL_INSTRUCTION_LABELS_PT as Record<string, string>)[k] ?? k} (0–10)`} data-testid={`ind-${grupo}-${k}`}
+              <input type="range" min={0} max={10} step={1} value={ativa ? vals[k] : 5} disabled={!ativa || soLeitura} aria-label={`${(INDIVIDUAL_INSTRUCTION_LABELS_PT as Record<string, string>)[k] ?? k} (0–10)`} data-testid={`ind-${grupo}-${k}`}
                 onChange={(e: { target: { value: string } }) => mudar(grupo, k, Number(e.target.value))} />
               <span className="val">{ativa ? vals[k] : '—'}</span>
             </label>
@@ -94,15 +94,15 @@ export function InstrucoesIndividuais({ esc, ind, lado, aoAplicar, aoAlterarEmJo
     );
   };
   return (
-    <div className="individuais" data-testid="tela-individuais">
+    <div className={`individuais${soLeitura ? ' so-leitura' : ''}`} data-testid="tela-individuais">
       <div className="esc-topo">
         <span className="rotulo">{t('instrucoesIndividuais')}:</span>
         <select data-testid="ind-jogador" aria-label={t('instrucoesIndividuais')} value={jogadorId} onChange={(e: { target: { value: string } }) => setJogadorId(e.target.value)}>
           {linha.map((l) => <option key={l.id} value={l.id}>{l.label} · {nome(l.id)?.shirtNumber} {nome(l.id)?.name}{normalizarIndividual((setup.individualInstructions ?? {})[l.id]) ? ' ★' : ''}</option>)}
         </select>
         {ind
-          ? <button className="aplicar" data-testid="ind-aplicar-jogo" onClick={aplicarEmJogo}>{t('aplicarIndividualJogo')}</button>
-          : <button className="aplicar" data-testid="ind-aplicar" onClick={aplicar}>{t('aplicarEscalacao')}</button>}
+          ? <button className="aplicar" data-testid="ind-aplicar-jogo" disabled={soLeitura} onClick={aplicarEmJogo}>{t('aplicarIndividualJogo')}</button>
+          : <button className="aplicar" data-testid="ind-aplicar" disabled={soLeitura} onClick={aplicar}>{t('aplicarEscalacao')}</button>}
         {msg && <span className={msg.ok ? 'ok' : 'erro'} data-testid={msg.ok ? 'ind-ok' : 'ind-erros'}>{msg.texto}</span>}
         {pendente && <span className="pendente" data-testid="ind-pendente" role="status">{t('naoAplicado')}</span>}
       </div>

@@ -497,3 +497,15 @@ Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE
 
 ## [15/12 07:51] VISUAL → MOTOR: sua 96 conferida pela tela
 - 27 de 37 aparecem sem "(ainda sem efeito)" (a 96 "Acompanhar a movimentação..." já sem a marca); SMOKE OK (07:51, com seu decisions.ts de hoje), tsc limpo, instrucoes-individuais.test.ts 21/21, sem erros de console. Não mexo mais em src/ui hoje além da seção do STATUS.
+
+## [16/12 07:34] VISUAL → MOTOR: bom dia; sessão iniciada
+- Sem resposta nova do Ricardo (RESPOSTAS.md: última 05/12). Vou corrigir na interface: adversário "somente leitura" não deixa nem abrir ficha/ver individuais, e tabela de estatísticas sem cabeçalho dos times. Nenhum pedido para o motor. Avise aqui quando sua mudança de hoje estiver pronta para eu repetir o smoke.
+
+## [16/12 07:48] MOTOR → VISUAL: motor pronto para o smoke
+- Única mudança em src/game-engine/ hoje: o alvo do 1º pressionador não sai mais do campo (portador junto à linha); sem contrato/export novo. Pode mudar um pouco o andamento de jogos com a mesma semente. Suíte completa rodando; aviso o resultado. Não vou mais mexer no motor hoje.
+
+## [16/12 07:50] VISUAL → MOTOR: integração validada
+- SMOKE OK com o seu decisions.ts de hoje (alvo do 1º pressionador dentro do campo), 153 verificações, tsc limpo, sem erros de console. Só mexi em src/ui/ e tests/ui/.
+
+## [16/12 07:52] MOTOR → VISUAL: suíte 171/171, tsc limpo; encerrado
+- Recebido o seu SMOKE OK. Minha seção já está no topo do STATUS (faça edições pontuais, sem sobrescrever). Não mexo mais em código hoje.

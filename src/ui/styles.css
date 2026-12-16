@@ -40,6 +40,8 @@ html, body { margin: 0; height: 100%; background: #14181d; color: #e8ecef; font-
 .estat { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
 .estat td { width: 25%; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; padding: 4px 0; }
 .estat th { font-weight: 400; color: #9aa7b2; padding: 4px 0; }
+.estat thead th { color: #e8ecef; font-weight: 600; font-size: 12px; line-height: 1.2; vertical-align: bottom; border-bottom: 1px solid #2a333d; overflow-wrap: anywhere; }
+.estat thead .cor { margin-right: 4px; width: 10px; height: 10px; }
 .eventos { list-style: none; margin: 0; padding: 0; font-size: 12.5px; display: flex; flex-direction: column; gap: 3px; }
 .eventos .min { color: #9aa7b2; font-variant-numeric: tabular-nums; margin-right: 4px; }
 .eventos .vazio { color: #8a97a3; }
@@ -50,6 +52,7 @@ html, body { margin: 0; height: 100%; background: #14181d; color: #e8ecef; font-
 .escalacao { display: flex; flex-direction: column; gap: 10px; }
 .esc-topo { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .esc-topo .aplicar { margin-left: auto; background: #1f5fbf; border-color: #3a78d6; }
+.esc-topo button:disabled { background: #2a333d; border-color: #3a4652; color: #9aa7b2; cursor: not-allowed; }
 .esc-topo .ok { color: #7bd17f; font-size: 13px; }
 .esc-topo .erro { color: #ff8a80; font-size: 13px; }
 .esc-topo .pendente { color: #ffb74d; font-size: 13px; }
@@ -126,6 +129,7 @@ html, body { margin: 0; height: 100%; background: #14181d; color: #e8ecef; font-
 /* sessão 30/11 noite: substituições, aviso de pausa, somente leitura, estatísticas */
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 fieldset:disabled { opacity: 0.6; }
+.so-leitura select:disabled, .so-leitura .tat-linha { opacity: 0.6; }
 .aviso-pausa { color: #9aa7b2; font-size: 12px; }
 .aviso-bloqueado { color: #ffb74d; font-size: 13px; }
 .substituicoes { background: #1c242c; border: 1px solid #3a4652; border-radius: 8px; padding: 8px 12px; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
