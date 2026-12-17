@@ -58,6 +58,19 @@ export function ResumoFinal({ partida }: { partida: PartidaView }) {
   );
 }
 
+/** Último evento registrado pelo motor, em uma linha (só aparece em telas estreitas, via CSS). */
+export function UltimoLance({ partida }: { partida: PartidaView }) {
+  const e = (partida.eventos ?? []).at(-1);
+  return (
+    <p className={`ultimo-lance${e?.tipo === 'goal' ? ' gol' : ''}`} data-testid="ultimo-lance" aria-hidden="true">
+      {!e ? t('semEventos') : <>
+        {e.lado !== undefined && <i className="cor" style={{ background: partida.clubes[e.lado].cores.camisa }} />}
+        <span className="min">{formatarRelogio(e.segundos)}</span> <span className="txt">{e.texto}</span>
+      </>}
+    </p>
+  );
+}
+
 export function PainelPartida({ partida }: { partida: PartidaView }) {
   const pp = percentualPosse(partida.posseSegundos);
   const mCasa = media(partida.jogadores.filter((j) => j.lado === 0));

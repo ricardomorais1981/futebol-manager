@@ -423,7 +423,15 @@ export function advanceBall(s: MatchState, dt: number): PlayerMatchState | undef
         }
       }
     }
+    const takingRestart = !!b.restart;
     attachBall(s, best);
+    if (takingRestart) {
+      // Cobrador para sobre a bola: sem isso o embalo levava a bola para fora de novo (no canto, lateral e
+      // escanteio se alternavam por minutos sem ninguém conseguir jogar).
+      best.vel = { x: 0, y: 0 };
+      best.target = { ...best.pos };
+      s.ball.vel = { x: 0, y: 0 };
+    }
     // quem passou e recuperou a própria bola não conta como passe certo nem errado
     if (passer && s.stats && passer.playerId !== best.playerId) {
       if (passer.side === best.side) s.stats[passer.side].passesCompleted++;

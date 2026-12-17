@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FootballField } from './FootballField';
-import { PainelPartida, ResumoFinal } from './PainelPartida';
+import { PainelPartida, ResumoFinal, UltimoLance } from './PainelPartida';
 import { Escalacao } from './Escalacao';
 import { Tatica } from './Tatica';
 import type { FontePartida } from './fonte';
@@ -139,6 +139,8 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
       )}
       {partida.periodo === 'fim' && <ResumoFinal partida={partida} />}
       <FootballField partida={partida} analise={analise} />
+      {/* celular: o último lance logo abaixo do campo (a lista completa fica bem abaixo); o leitor de tela usa a lista */}
+      <UltimoLance partida={partida} />
 
       <footer className="controles">
         <button data-testid="btn-iniciar" onClick={() => { setRodando(!rodando); setIniciado(true); }} disabled={fonte.terminou()}>

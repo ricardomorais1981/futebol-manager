@@ -85,3 +85,25 @@ test('o alvo do pressionador nunca sai do campo, mesmo com o portador junto à l
     }
   }
 });
+
+test('jogo não trava: lateral/escanteio são cobrados e ninguém segura a bola por minutos', () => {
+  const [h, a] = createDemoClubs(1);
+  const zero = defaultCollectiveInstructions();
+  for (const g of [zero.withBall, zero.withoutBall]) for (const k of Object.keys(g)) (g as Record<string, number>)[k] = 0;
+  // casos que travavam antes (17/12): 901 = lateral/escanteio alternados no canto; 900 com tudo em 0 = portador sem opção de passe
+  for (const [seed, instructions] of [[901, undefined], [900, zero]] as const) {
+    let s = createMatch(h, a, { seed, autoPlay: true });
+    if (instructions) s = setCollectiveInstructions(s, 'home', instructions);
+    let restart = 0;
+    let held = 0;
+    let carrier: string | undefined;
+    while (!s.finished) {
+      s = step(s, 1);
+      restart = s.ball.restart ? restart + 1 : 0;
+      held = s.ball.carrierId && s.ball.carrierId === carrier ? held + 1 : 0;
+      carrier = s.ball.carrierId;
+      assert.ok(restart < 60, `semente ${seed}: bola parada há ${restart} s (t=${s.timeSeconds})`);
+      assert.ok(held < 60, `semente ${seed}: ${carrier} com a bola há ${held} s (t=${s.timeSeconds})`);
+    }
+  }
+});

@@ -1,3 +1,39 @@
+## MOTOR — sessão 2026-12-17 (manhã) — Fase 11 (itens 146, 148, 149): dois travamentos corrigidos (sem respostas novas)
+
+### O que foi feito
+- `docs/RESPOSTAS.md`: nenhuma resposta nova desde 05/12.
+- **Corrigido: bola presa no canto** (`ball.ts`). O cobrador chegava com embalo, a bola saía de novo e lateral e escanteio se alternavam por minutos (visto 205 s no padrão e 272 s com tudo em 10). Agora quem cobra para sobre a bola.
+- **Corrigido: jogador parado com a bola** (`decisions.ts`). Sem ninguém para passar e sem pressão, ficava até ~40 minutos de jogo parado (instruções em 0). Depois de 30 s sem opção, lança o companheiro mais próximo (`noOptionForcePassSeconds`, PROVISÓRIO; responde de forma provisória à antiga pergunta 16).
+- Teste novo em `robustez.test.ts` para os dois casos. Sem contrato/export novo; jogos com a mesma semente mudam de andamento.
+
+### Atenção: gols acima da meta
+- Padrão, 24 jogos completos (dois times somados), antes -> depois: **gols 3,4 -> 4,2**; chutes 31,3 -> 28,3; escanteios 20,0 -> 11,0 (os 20 eram inflados pela bola presa; agora perto da meta de ~10).
+- A meta aprovada é 2,5–3 gols (~10% de conversão); hoje a conversão é ~15%. **Não recalibrado hoje** (faltou tempo); é o primeiro item do próximo passo.
+
+### Resultado dos testes de equilíbrio (nada disto foi alterado)
+- **146 (instruções coletivas, 0 x 10; 12 jogos de 2 x 15 min, medido antes das correções):** a maioria tem efeito visível. Exceções: 46 Progressão com a bola (defesa) não muda nada (o passe na defesa já é sempre bom o bastante para sair na hora); Frequência de finalizações em 10 quase não aumenta os chutes em relação ao 5.
+- **148 (formações):** as 10 formações rodaram sem erro (12 jogos curtos cada, antes das correções; amostra pequena demais para dizer qual é melhor).
+- **149 (abusos):** todas as individuais no máximo nos 10 de linha geram 46–62 gols por jogo e ~300 chutes (já acontecia antes); coletivas todas em 10: 15–21 gols. Entre as coletivas, Progressão no meio 10, Verticalidade 10 e Circulação no meio 0 são muito dominantes (~30 chutes contra 5–9 em 30 min).
+- A IA não teve comparação nova hoje (só os testes da suíte).
+
+### Testes e resultados (17/12)
+- Suíte completa do motor **172/172** (171 + 1); `npx tsc -p .` limpo. O VISUAL rodou o smoke com o motor final: SMOKE OK (08:01, 164 verificações).
+
+### Perguntas para o Ricardo (pendentes, por importância)
+- **1. Time acompanhar a bola:** os defensores quase não andam e os atacantes terminam sem energia. Sugestão: o bloco inteiro desliza em direção à bola (metade do deslocamento no comprimento, um quarto na largura). Aprova?
+- **20. Tomada de decisão:** hoje quem decide melhor joga pior. Posso fazer decidir rápido só quando pressionado e, com espaço, conduzir ao gol?
+- **21. Passe curto:** jogador ruim deve errar bem mais que o bom? Quanto (ex.: 60% x 85% de acerto)?
+- **2. Faltas e cartões:** ~25 faltas e ~4 amarelos por jogo, falta na área = pênalti, 2 amarelos = expulsão. Aprova?
+- **3. Acréscimos:** 1 min no 1º tempo e 3 no 2º, mais 30 s por substituição/gol. Aprova?
+- **22 (nova). Instruções no máximo:** pedir tudo no máximo deveria ter um custo (cansaço, erros, instruções que se anulam), ou limitamos quantas individuais cada jogador pode ter (ex.: 3)?
+- **23 (nova). Instrução 46 (progressão da defesa):** no nível alto o defensor deve conduzir a bola alguns metros antes de passar?
+- As demais (4–15, 17–19 e as da IA de 05/12) continuam abertas (ver sessões anteriores).
+
+### Próximo passo
+1) Recalibrar a conversão para 2,5–3 gols mantendo 20–25 chutes; 2) aplicar respostas (1 e 20 primeiro); 3) seguir a Fase 11 (atributos com mais amostras, que não foram feitas hoje; IA com mais jogos).
+
+---
+
 ## MOTOR — sessão 2026-12-16 (manhã) — teste de estresse, Fase 11 (atributos) e um defeito corrigido (sem respostas novas)
 
 ### O que foi feito
@@ -20,6 +56,36 @@
 
 ### Próximo passo
 Aplicar as respostas (1 e 20 primeiro). Sem respostas: seguir a Fase 11 (itens 146, 148, 149) com mais amostras por atributo. Faltas/cartões/pênaltis e acréscimos dependem da pergunta 2 e 3.
+
+---
+
+## VISUAL — sessão 2026-12-17 (manhã) — telas de celular (360x640): tática mais fácil de tocar e último lance abaixo do campo
+
+### O que foi feito (src/ui/, tests/ui/)
+- Sem respostas novas do Ricardo em docs/RESPOSTAS.md (última: 05/12); nenhuma regra de jogo nova.
+- **Controles deslizantes no celular:** o alvo de toque tinha 100x16 px; agora cada um fica numa linha própria, com cerca de 276x32 px, e as caixas de marcar têm 22 px. Nas individuais, o controle só aparece na instrução ativada (lista mais curta).
+- **"Aplicar na partida" no rodapé** (celular): com alteração coletiva pendente, o botão acompanha a base da tela, sem precisar voltar ao topo da lista.
+- **Último lance** em uma linha logo abaixo do campo (celular), com altura fixa para os botões não pularem; usa os eventos que o motor já registra.
+- No celular, estatísticas e eventos vêm antes das barras de energia; botões dos dois times lado a lado; nomes dos clubes sem corte no placar a 360 px; botão de fechar a ficha maior.
+
+### Testes (17/12)
+- `node tests/ui/smoke.mjs` -> **SMOKE OK** (08:01 e repetido às 08:06, com o motor final das 07:56; build + unit + Chrome, 164 linhas OK, sem erros de console), com verificações novas a 360x640. `npx tsc -p .` limpo.
+- Integração com o MOTOR: a correção dos dois travamentos (ball.ts e decisions.ts) não exigiu mudança na interface.
+- Capturas conferidas (Read): 37 (partida a 360 px), 33 (celular deitado), 05 (escalação).
+
+### Problemas conhecidos / TODOs
+- A 320 px um nome de clube ainda é cortado no placar (completo no toque longo/title).
+- A tela não é mantida acesa durante a partida no Android; ver junto com a adaptação para Android.
+- Faltas/cartões "—" (`FASE9_PRONTA = false`); formação não muda em jogo (pergunta 4); Electron não feito; partida e rascunhos não sobrevivem a recarregar a página; só Chrome headless testado (falta um Android de verdade).
+
+### Perguntas para o Ricardo (1–7 continuam abertas; nenhuma nova)
+Ver a lista da sessão de 14/12.
+
+### Próximo passo
+Aplicar respostas; ligar `FASE9_PRONTA` quando houver faltas/cartões; conferir as próximas individuais que o MOTOR ligar (faltam 10).
+
+### Melhor captura
+`/home/claude/futebol-manager/tests/ui/screenshots/37-celular-360-partida.png`
 
 ---
 

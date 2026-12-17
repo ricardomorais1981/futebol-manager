@@ -919,6 +919,46 @@ try {
       ok(texto.startsWith(`${gk.numero} ·`), `toque: dica do jogador aparece tocando 16 px ao lado dele ("${texto}")`);
       await toque.close();
     }
+    // celular 360x640: controles deslizantes altos e de largura toda; "Aplicar" acompanha o rodapé; nomes sem corte
+    {
+      const cel = await browser.newContext({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
+      const p3 = await cel.newPage();
+      p3.on('console', (m) => { if (m.type() === 'error') erros.push(m.text()); });
+      p3.on('pageerror', (e) => erros.push(String(e)));
+      await p3.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?seed=7');
+      await p3.waitForSelector('canvas#campo');
+      const cortados = await p3.$$eval('.nome-time', (els) => els.filter((e) => e.scrollHeight > e.clientHeight + 1).length);
+      ok(cortados === 0, '360 px: nomes dos clubes no placar sem corte');
+      await p3.tap('[data-testid=btn-iniciar]');
+      await p3.waitForTimeout(1500);
+      await p3.tap('[data-testid=btn-iniciar]');
+      const lance = await p3.evaluate(() => ({ texto: document.querySelector('[data-testid=ultimo-lance] .txt')?.textContent,
+        motor: window.__fm.ler().eventos.at(-1)?.texto, base: document.querySelector('[data-testid=ultimo-lance]').getBoundingClientRect().bottom,
+        centro: document.querySelector('.painel-centro').getBoundingClientRect().top, energia: document.querySelector('[data-testid=energia-0]').getBoundingClientRect().top }));
+      ok(!!lance.texto && lance.texto === lance.motor && lance.base <= 640, `360 px: último lance visível abaixo do campo ("${lance.texto}")`);
+      ok(lance.centro < lance.energia, '360 px: estatísticas e eventos antes das barras de energia');
+      await p3.screenshot({ path: join(shots, '37-celular-360-partida.png') });
+      // a linha do último lance tem altura fixa: os botões não pulam debaixo do dedo
+      const alturas = await p3.evaluate(() => { const e = document.querySelector('[data-testid=ultimo-lance]'); const h1 = e.offsetHeight;
+        const antes = e.innerHTML; e.textContent = 'x'; const h2 = e.offsetHeight; e.innerHTML = antes; return [h1, h2]; });
+      ok(alturas[0] === alturas[1], `360 px: linha do último lance com altura fixa (${alturas.join(' / ')})`);
+      await p3.tap('[data-testid=aba-tatica]');
+      ok(!(await p3.$('[data-testid=tat-barra-aplicar]')), '360 px: sem barra de rodapé quando não há alteração pendente');
+      const s = await p3.locator('[data-testid=tat-com-attackWidth]').boundingBox();
+      ok(s.height >= 32 && s.width >= 240, `360 px: controle deslizante com alvo de toque grande (${Math.round(s.width)}x${Math.round(s.height)})`);
+      ok(!(await p3.isVisible('[data-testid=ind-withBall-dribbling]')), '360 px: individual não ativada não mostra o controle');
+      await p3.tap('[data-testid=ind-withBall-dribbling-ativa]');
+      ok(await p3.isVisible('[data-testid=ind-withBall-dribbling]'), '360 px: ao ativar, o controle aparece');
+      await p3.fill('[data-testid=tat-com-attackWidth]', '8');
+      await p3.evaluate(() => window.scrollTo(0, 0));
+      const b = await p3.locator('[data-testid=tat-aplicar-rodape]').boundingBox();
+      ok(b.y + b.height <= 640 && b.y > 500, `360 px: "Aplicar" no rodapé da tela com alteração pendente (y ${Math.round(b.y)})`);
+      await p3.screenshot({ path: join(shots, '36-celular-360-tatica.png') });
+      await p3.tap('[data-testid=tat-aplicar-rodape]');
+      ok(!(await p3.$('[data-testid=tat-barra-aplicar]')) && !!(await p3.$('[data-testid=tat-ok]')), '360 px: aplicar pelo rodapé aplica a tática');
+      ok((await p3.evaluate(() => document.documentElement.scrollWidth)) <= 360, '360 px: sem rolagem horizontal');
+      await cel.close();
+    }
     // celular deitado (844x390): campo e botões da partida cabem na tela sem rolar
     await page.click('[data-testid=aba-partida]');
     await page.setViewportSize({ width: 844, height: 390 });

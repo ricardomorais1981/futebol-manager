@@ -103,6 +103,13 @@ export function Tatica({ tat, nomes, aoAplicar, esc, ind, aoAlterarEmJogo, bloqu
       </div>
       <p className="nota">{t('notaTatica')}</p>
       </fieldset>
+      {/* celular: a lista é longa; com alteração pendente, o "Aplicar" acompanha o rodapé da tela */}
+      {!soLeitura && (pendenteTat || pendenteBola) && (
+        <div className="barra-aplicar" data-testid="tat-barra-aplicar">
+          <span>{t('naoAplicado')}</span>
+          <button data-testid="tat-aplicar-rodape" onClick={aplicar}>{t('aplicarTatica')}</button>
+        </div>
+      )}
       {/* fora do fieldset: no lado somente leitura ainda dá para escolher o jogador e ver as individuais dele */}
       {esc && <div key={lado}><InstrucoesIndividuais loja={loja} esc={esc} ind={ind} lado={lado} aoAplicar={aoAplicar} aoAlterarEmJogo={aoAlterarEmJogo} soLeitura={soLeitura} /></div>}
     </div>

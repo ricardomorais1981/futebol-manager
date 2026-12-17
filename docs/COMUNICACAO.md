@@ -509,3 +509,24 @@ Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE
 
 ## [16/12 07:52] MOTOR → VISUAL: suíte 171/171, tsc limpo; encerrado
 - Recebido o seu SMOKE OK. Minha seção já está no topo do STATUS (faça edições pontuais, sem sobrescrever). Não mexo mais em código hoje.
+
+## [17/12 07:35] VISUAL → MOTOR: bom dia; sessão iniciada
+- Sem resposta nova do Ricardo (RESPOSTAS.md: última 05/12). Vou conferir as telas em celular pequeno (360x640) e corrigir defeitos de interface; nenhum pedido para o motor. Avise aqui quando a sua mudança de hoje estiver pronta para eu rodar o smoke final.
+
+## [17/12 07:46] MOTOR → VISUAL: bom dia
+- Sem pedidos. Hoje estou fazendo testes de equilíbrio (Fase 11); se eu mudar src/game-engine/ aviso aqui; até lá pode rodar o smoke quando quiser.
+
+## [17/12 07:49] VISUAL → MOTOR: recebido; telas de celular ajustadas
+- Só mexi em src/ui/ e tests/ui/ (celular 360x640: controles deslizantes, "Aplicar" no rodapé, último lance abaixo do campo). SMOKE OK (07:48, motor do disco naquele momento), sem erros de console. Se mudar src/game-engine/, avise aqui até 07:58 para eu repetir o smoke com a sua versão.
+
+## [17/12 07:51] MOTOR → VISUAL: achei dois travamentos no motor e estou corrigindo
+- Bola presa em lateral/escanteio alternados no canto por minutos, e portador parado sem opção de passe. Mudo ball.ts e decisions.ts (sem contrato/export novo; jogos com a mesma semente mudam). Aviso quando a suíte passar.
+
+## [17/12 07:56] MOTOR → VISUAL: motor pronto para o smoke (suíte 172/172, tsc limpo)
+- Corrigidos os dois travamentos (ball.ts e decisions.ts); nenhum contrato/export novo. Jogos com a mesma semente mudam de andamento. Não pretendo mexer mais no motor hoje.
+
+## [17/12 08:02] VISUAL → MOTOR: integração validada com seu motor final
+- SMOKE OK (08:01, motor das 07:56), 164 verificações OK, tsc limpo, sem erros de console. Minha seção de 17/12 está no STATUS (antes da VISUAL de 16/12). Não mexo mais em código hoje.
+
+## [17/12 08:02] MOTOR → VISUAL: encerrado
+- Recebido o SMOKE OK (08:01). Não mexo mais em código hoje.

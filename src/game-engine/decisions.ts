@@ -40,6 +40,8 @@ export const DECISION_PARAMS = {
   perceptionSdMin: 0.1,
   /** segurando a bola há mais que isto (s), passa para a melhor opção percebida mesmo abaixo de minScore */
   forcePassAfterSeconds: 4,
+  /** portador SEM nenhuma opção de passe: depois deste tempo lança o companheiro mais próximo. PROVISÓRIO */
+  noOptionForcePassSeconds: 30,
   /** pressão: o adversário pressionador fica a esta distância (m) à frente do portador, entre ele e o gol */
   pressStandOffMeters: 1.0,
   /** interceptação: tempo (s) que o adversário leva para "ler" o passe e ir à bola, para Antecipação 1 e 100 */
@@ -461,6 +463,19 @@ export function carrierDecision(s: MatchState, carrier: PlayerMatchState): strin
     DESCRIBED_INSTRUCTION_PARAMS.dribblingMinScorePerLevel * drib;
   const maxHold = DECISION_PARAMS.forcePassAfterSeconds * (1 + DESCRIBED_INSTRUCTION_PARAMS.progressionHoldPerLevel * prog) *
     (1 + DESCRIBED_INSTRUCTION_PARAMS.dribblingHoldPerLevel * drib);
+  // Sem nenhuma opção de passe (todos longe demais) e sem ninguém pressionando, o portador ficava parado
+  // na linha de condução por muitos minutos: depois de um tempo longo, lança o companheiro mais próximo.
+  if (!best && held >= DECISION_PARAMS.noOptionForcePassSeconds) {
+    let mate: PlayerMatchState | undefined;
+    for (const p of s.players) {
+      if (p.side !== carrier.side || p.playerId === carrier.playerId) continue;
+      if (!mate || dist(p.pos, carrier.pos) < dist(mate.pos, carrier.pos)) mate = p;
+    }
+    if (mate) {
+      applyLongBall(s, carrier.playerId, mate.playerId, 'launch');
+      return mate.playerId;
+    }
+  }
   if (best && (bestPerceived >= minScore || held >= maxHold)) {
     if (best.kind === 'short') applyShortPass(s, carrier.playerId, best.receiverId);
     else applyLongBall(s, carrier.playerId, best.receiverId, best.kind);

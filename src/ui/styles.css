@@ -227,3 +227,56 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 
 /* Barra das instruções individuais (seletor + Aplicar + aviso) fica visível ao rolar a lista longa */
 .individuais > .esc-topo { position: sticky; top: 0; z-index: 5; background: #11161b; padding: 6px 4px; border-bottom: 1px solid #2a323a; }
+
+/* 17/12: celular — controle deslizante numa linha própria (largura toda, alvo de toque alto) */
+.barra-aplicar { display: none; }
+@media (max-width: 520px) {
+  .tat-linha, .tat-linha:not(.ind) { grid-template-columns: 1fr minmax(28px, auto); row-gap: 0; padding: 4px 0; }
+  .tat-linha .rot { grid-column: 1 / -1; grid-row: 1; }
+  .tat-linha input[type=range] { grid-column: 1; grid-row: 2; }
+  .tat-linha .val { grid-column: 2; grid-row: 2; }
+  .tat-linha.ind { grid-template-columns: 24px 1fr minmax(28px, auto); column-gap: 8px; }
+  .tat-linha.ind input[type=checkbox] { grid-column: 1; grid-row: 1; }
+  .tat-linha.ind .rot { grid-column: 2 / -1; }
+  .tat-linha.ind input[type=range] { grid-column: 2; }
+  .tat-linha.ind .val { grid-column: 3; }
+  /* botões dos dois times lado a lado */
+  .esc-topo button[data-testid*="lado-"] { flex: 1 1 0; min-width: 0; }
+  .barra-aplicar { display: flex; position: sticky; bottom: 0; z-index: 6; align-items: center; justify-content: space-between; gap: 8px;
+    background: #11161b; border: 1px solid #ffb74d; border-radius: 8px; padding: 6px 8px; color: #ffb74d; font-size: 13px; }
+  .barra-aplicar button { flex: none; min-height: 40px; background: #1f5fbf; color: #fff; border: 1px solid #3a78d6; border-radius: 6px; padding: 6px 12px; font-size: 14px; cursor: pointer; }
+}
+@media (pointer: coarse) {
+  .tat-linha input[type=range] { height: 32px; margin: 0; }
+  .tat-linha input[type=checkbox] { width: 22px; height: 22px; margin: 0; }
+}
+@media (max-width: 520px) {
+  /* individual não ativada: sem controle apagado, a lista fica bem mais curta */
+  .tat-linha.ind.desativada input[type=range], .tat-linha.ind.desativada .val { display: none; }
+  .tat-linha.ind.desativada { min-height: 36px; align-content: center; }
+  .individuais > .esc-topo .rotulo { display: none; }
+}
+/* 360 px (Android comum): nomes dos clubes sem corte no placar */
+@media (max-width: 380px) {
+  .placar { padding-left: 8px; padding-right: 8px; column-gap: 6px; }
+  .placar .time { font-size: 13px; gap: 4px; }
+  .placar .gols { font-size: 22px; padding: 0; }
+  .placar .cor { width: 10px; height: 10px; }
+}
+@media (max-width: 380px) {
+  .painel-time li { grid-template-columns: 18px 1fr 46px 56px 26px; gap: 4px; }
+  .esc-colunas section .esc-slots li, .esc-colunas section:first-child .esc-slots li { column-gap: 3px; }
+  .escalacao .esc-slots select { padding-left: 0; padding-right: 0; }
+}
+@media (pointer: coarse) { .ficha header button { min-width: 40px; min-height: 40px; } }
+
+/* 17/12: último lance abaixo do campo (celular) e estatísticas/eventos antes das barras de energia */
+.ultimo-lance { display: none; }
+@media (max-width: 520px) {
+  .ultimo-lance { display: flex; align-items: center; gap: 6px; margin: 0; height: 42px; flex: none; padding: 4px 10px; background: #1f262e; border-radius: 6px; font-size: 13px; line-height: 1.25; }
+  .ultimo-lance .cor { flex: none; width: 10px; height: 10px; border-radius: 2px; }
+  .ultimo-lance .min { color: #9aa7b2; font-variant-numeric: tabular-nums; }
+  .ultimo-lance .txt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .ultimo-lance.gol { color: #ffe14d; font-weight: 700; }
+  .painel-centro { order: -1; }
+}
