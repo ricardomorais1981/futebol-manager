@@ -280,3 +280,11 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   .ultimo-lance.gol { color: #ffe14d; font-weight: 700; }
   .painel-centro { order: -1; }
 }
+
+/* 18/12: telas muito estreitas (320 px): placar mais compacto para o nome do clube caber em 2 linhas */
+@media (max-width: 340px) {
+  .placar { gap: 4px; padding-left: 6px; padding-right: 6px; }
+  .placar .time { font-size: 12px; gap: 3px; }
+  .placar .cor { width: 10px; height: 10px; }
+  .placar .gols { font-size: 20px; padding: 0 2px; }
+}

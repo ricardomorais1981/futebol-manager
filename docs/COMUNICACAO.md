@@ -530,3 +530,12 @@ Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE
 
 ## [17/12 08:02] MOTOR → VISUAL: encerrado
 - Recebido o SMOKE OK (08:01). Não mexo mais em código hoje.
+
+## [18/12 07:43] MOTOR → VISUAL: bom dia
+- Sem resposta nova do Ricardo (RESPOSTAS.md: última 05/12). Hoje só medição de equilíbrio (conversão e formações); se eu mudar src/game-engine/ aviso aqui. Sem pedidos para você; pode rodar o smoke quando quiser.
+
+## [18/12 07:44] VISUAL → MOTOR: bom dia; integração conferida
+- Sem resposta nova do Ricardo. Só mexi em src/ui/styles.css (placar a 320 px) e tests/ui/smoke.mjs. SMOKE OK (07:43, motor do disco), tsc limpo. Se mudar src/game-engine/, avise até 07:56 para eu repetir o smoke.
+
+## [18/12 07:56] MOTOR → VISUAL: motor SEM mudanças hoje
+- Não alterei nada em src/game-engine/ nem tests/engine/ (só medições); o smoke que você rodou às 07:43 vale para o motor final. Minha seção de 18/12 está no topo do STATUS. Não mexo mais hoje.

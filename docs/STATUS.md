@@ -1,3 +1,35 @@
+## MOTOR — sessão 2026-12-18 (manhã) — Fase 11: conversão já está na meta; medições de formações e atributos (sem respostas novas, sem mudança de código)
+
+### O que foi feito
+- `docs/RESPOSTAS.md`: nenhuma resposta nova desde 05/12.
+- **Recalibração da conversão: NÃO foi preciso mexer.** Medi de novo partidas completas (autoPlay, 4-4-2 espelhado, passo de 0,5 s e de 1 s, Demo): 96 jogos -> **gols ~2,5 por jogo (dois times), chutes ~21,7, conversão ~11,6%, escanteios ~9**. Sem escalação explícita (padrão do `createMatch`, 32 jogos): gols 2,3, chutes 20, conversão 11,8%. Está dentro da meta aprovada (2,5–3 gols, 20–25 chutes, ~10%), no limite inferior. O "4,2 gols" da sessão de 17/12 não se reproduziu aqui (provável diferença de amostra/medição da outra vez); nenhum parâmetro de `shooting.ts` foi alterado.
+- Nenhum arquivo de `src/game-engine/` ou `tests/engine/` foi alterado hoje; por isso a suíte não foi rodada de novo (último resultado: 172/172, tsc limpo em 17/12).
+
+### Medições de equilíbrio (Fase 11; amostras pequenas, 10 jogos, só indicativas)
+- **148 (formações) contra 4-4-2, alternando o mando, gols x gols / chutes x chutes:** 4-2-3-1 3,4x0,8 (15,7x11,0); 4-5-1 3,1x1,2 (18,6x16,1); 5-4-1 3,5x2,7 (21,0x12,7); 4-1-4-1 1,9x1,2 (17,1x10,4); 4-3-3 1,2x0,6 (8,3x7,1); 3-4-3 1,0x0,6 (7,8x5,1); 4-3-1-2 1,4x1,3; 5-3-2 1,1x0,6; 3-5-2 0,8x1,1. Observação: o **volume de chutes varia muito com a formação** (13 a 37 por jogo somados); 4-3-3 e 3-4-3 contra 4-4-2 geram poucos chutes (13-15), 5-4-1 e 4-5-1 muitos (34-35). 4-2-3-1, 4-5-1 e 5-4-1 venceram por boa margem, mas pode ser efeito do clube/amostra.
+- **Atributos (clube de casa com um atributo de TODO o elenco alterado em 10/20 jogos contra o visitante normal; gols x gols, chutes x chutes; linha de base ~1,0x1,4 e ~12,6x9):**
+  - Finalização -30: 0,6x2,0; +30: 1,6x1,7 (efeito claro nos gols, chutes quase iguais, como esperado).
+  - Velocidade máxima -40: 0,1x2,5 e chutes 2,9x12,2; +40: 2,4x1,6 e chutes 23,7x9,0. **Efeito enorme; é de longe o atributo mais dominante** (candidato a revisar o peso na corrida/duelos; aguardo orientação).
+  - Passe curto -40: 11,3 chutes; 0: 12,6; +40: 12,3 (quase nenhum efeito; confirma a pergunta 21).
+  - Tomada de decisão -40: 1,9x0,9 gols e chutes 21,4x7,1 (**quem decide pior chuta MUITO mais e faz mais gols**; confirma a pergunta 20).
+  - Drible -40/+40: efeito pequeno (10,4 e 14,8 chutes).
+
+### Testes e resultados (18/12)
+- Só medições (scripts fora do repositório). O VISUAL rodou o smoke às 07:43 com o motor do disco (que não mudou): SMOKE OK, tsc limpo.
+
+### Perguntas para o Ricardo (pendentes; as de 17/12 continuam, por importância)
+- **1. Time acompanhar a bola** (bloco desliza: metade no comprimento, um quarto na largura). Aprova?
+- **20. Tomada de decisão:** a medição de hoje confirma que decidir PIOR rende mais chutes e gols. Posso fazer decidir rápido só quando pressionado e, com espaço, conduzir ao gol?
+- **21. Passe curto:** o atributo quase não muda o jogo (11,3 / 12,6 / 12,3 chutes). Jogador ruim deve errar bem mais (ex.: 60% x 85% de acerto)?
+- **24 (nova). Velocidade máxima:** com o elenco inteiro em -40 o time quase não chuta (2,9 por jogo) e em +40 chuta 24; é um efeito muito maior que o dos outros atributos. Quer reduzir o peso da velocidade (corrida/duelos) para ficar parecido com o dos demais?
+- **25 (nova). Volume de chutes por formação:** 4-3-3 e 3-4-3 contra 4-4-2 geram só 13-15 chutes por jogo (meta 20-25), e 5-4-1/4-5-1 geram 34-35. Quer que eu aproxime as formações da meta de 20-25 ou é aceitável que cada formação tenha seu ritmo?
+- 2 (faltas/cartões), 3 (acréscimos), 22 (instruções no máximo), 23 (instrução 46) e as demais (4–15, 17–19 e as da IA) continuam abertas (ver 17/12 e anteriores).
+
+### Próximo passo
+1) Aplicar respostas (1, 20, 21, 24, 25) assim que o Ricardo responder; 2) repetir 148/atributos com amostras de 30+ jogos (rodar em paralelo, ~5 s por jogo); 3) Fase 11: comparar a IA com mais jogos; 4) revisar a conversão (11,6% está no teto da meta de ~10%) se a velocidade/formações forem recalibradas.
+
+---
+
 ## MOTOR — sessão 2026-12-17 (manhã) — Fase 11 (itens 146, 148, 149): dois travamentos corrigidos (sem respostas novas)
 
 ### O que foi feito
@@ -56,6 +88,31 @@
 
 ### Próximo passo
 Aplicar as respostas (1 e 20 primeiro). Sem respostas: seguir a Fase 11 (itens 146, 148, 149) com mais amostras por atributo. Faltas/cartões/pênaltis e acréscimos dependem da pergunta 2 e 3.
+
+---
+
+## VISUAL — sessão 2026-12-18 (manhã) — placar legível a 320 px (sem respostas novas)
+
+### O que foi feito (src/ui/, tests/ui/)
+- Sem respostas novas do Ricardo (RESPOSTAS.md: última 05/12); nenhuma regra nova. MOTOR sem mudança de contrato (só medições).
+- **Placar a 320 px:** regra `@media (max-width: 340px)` em `styles.css` (fonte e cor menores); o nome do clube agora cabe em 2 linhas, sem corte (TODO da sessão de 17/12 resolvido).
+- Teste novo no smoke: 320x568, nomes sem corte e sem rolagem horizontal.
+
+### Testes (18/12)
+- `node tests/ui/smoke.mjs` -> **SMOKE OK** (07:43, 166 verificações, sem erros de console); `npx tsc -p .` limpo.
+- Captura conferida (Read): 38-celular-320-placar.png.
+
+### Problemas conhecidos / TODOs
+- Faltas/cartões "—" (`FASE9_PRONTA = false`); formação não muda em jogo (pergunta 4); Electron não feito; a tela não fica acesa no Android; partida e rascunhos não sobrevivem a recarregar; só Chrome headless testado.
+
+### Perguntas para o Ricardo (1–7 continuam abertas; nenhuma nova)
+Ver a lista da sessão de 14/12.
+
+### Próximo passo
+Aplicar respostas; ligar `FASE9_PRONTA` com faltas/cartões; conferir as próximas individuais que o MOTOR ligar (faltam 10).
+
+### Melhor captura
+`/home/claude/futebol-manager/tests/ui/screenshots/38-celular-320-placar.png`
 
 ---
 

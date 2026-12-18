@@ -919,6 +919,20 @@ try {
       ok(texto.startsWith(`${gk.numero} ·`), `toque: dica do jogador aparece tocando 16 px ao lado dele ("${texto}")`);
       await toque.close();
     }
+    // celular 320x568: nome do clube no placar sem corte e sem rolagem horizontal
+    {
+      const c320 = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+      const p2 = await c320.newPage();
+      p2.on('console', (m) => { if (m.type() === 'error') erros.push(m.text()); });
+      p2.on('pageerror', (e) => erros.push(String(e)));
+      await p2.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?seed=7');
+      await p2.waitForSelector('canvas#campo');
+      const cort = await p2.$$eval('.nome-time', (els) => els.filter((e) => e.scrollHeight > e.clientHeight + 1).length);
+      ok(cort === 0, '320 px: nomes dos clubes no placar sem corte');
+      ok((await p2.evaluate(() => document.documentElement.scrollWidth)) <= 320, '320 px: sem rolagem horizontal');
+      await p2.screenshot({ path: join(shots, '38-celular-320-placar.png') });
+      await c320.close();
+    }
     // celular 360x640: controles deslizantes altos e de largura toda; "Aplicar" acompanha o rodapé; nomes sem corte
     {
       const cel = await browser.newContext({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
