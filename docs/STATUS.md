@@ -1,3 +1,25 @@
+## MOTOR — sessão 2026-12-19 (manhã) — sem respostas novas; nenhuma mudança de código; verificação da suíte
+
+### O que foi feito
+- `docs/RESPOSTAS.md`: nenhuma resposta nova desde 05/12 (as perguntas 1, 20, 21, 24 e 25 seguem sem resposta; não implementei nada que dependa delas, para não inventar regra).
+- Nenhum arquivo de `src/game-engine/` ou `tests/engine/` foi alterado hoje.
+
+### Testes e resultados (19/12)
+- Suíte do motor: **172/172** passando; `npx tsc -p .` limpo (nenhum arquivo do motor mudou; sem testes novos, pois medições de amostra não viram regra).
+
+### Medições com mais jogos (19/12; partidas completas, passo de 1 s, Demo, mando alternado; scripts fora do repositório)
+- **Formação X contra 4-4-2 (20 jogos cada; gols x gols / chutes x chutes):** 4-3-3 0,7x0,8 (9,1x5,0); 3-4-3 0,8x1,4 (9,3x5,7); 5-3-2 0,95x1,05 (11,8x9,6); 4-5-1 0,9x1,95 (14,3x13,3); 5-4-1 1,25x1,95 (14,8x14,5); 4-2-3-1 1,3x1,45 (15,3x9,5); 4-1-4-1 1,45x1,6 (15,3x10,5); 4-3-1-2 1,65x1,9 (15,9x11,4). Com 20 jogos nenhuma formação ganha de forma clara do 4-4-2 (as vitórias de 18/12 foram efeito de amostra de 10). Confirmado: o **volume de chutes é baixo no 4-3-3 e no 3-4-3 (~14 somados, meta 20-25)** e todas as formações ficam abaixo da meta de 20-25 chutes (23 a 29 somados nas melhores); gols somados 1,5 a 3,3.
+- **IA (gestor de partida) contra a mesma IA sem gestor, 40 jogos, mando alternado (`simulateAiVsAi`, escalação por `aiTeamSetup` nos dois):** com gestor V25 E6 D9; gols 4,5 x 2,4; chutes 39,0 x 18,7. O gestor ajuda claramente (62% de vitórias).
+- **Achado:** nessas partidas IA x IA o jogo fica muito acima da meta: **sem gestor nenhum, 20 jogos: 5,7 gols e 36,5 chutes por jogo; com gestor num lado, 6,9 gols e 58 chutes** (meta: 2,5-3 gols, 20-25 chutes; o 4-4-2 espelhado dá 2,5 e 22). Ou seja, as formações/escalações escolhidas pela IA e/ou as mudanças do gestor inflam o ritmo. Não alterei nada (pode ser a mesma questão das perguntas 24/25); fica para decisão do Ricardo e investigação depois (próximo passo).
+
+### Perguntas para o Ricardo (pendentes; sem novidades, ver 18/12 e anteriores)
+- Por importância: 1 (time acompanhar a bola), 20 (tomada de decisão), 21 (passe curto), 24 (peso da velocidade máxima), 25 (volume de chutes por formação), depois 2, 3, 22, 23 e as demais.
+
+### Próximo passo
+1) Aplicar as respostas (1, 20, 21, 24, 25) assim que chegarem; 2) investigar por que IA x IA dá 5,7 gols/36 chutes (formação escolhida pela IA x trocas do gestor) e propor ajuste; 3) medir atributos com 30+ jogos (só formações e IA foram feitos hoje).
+
+---
+
 ## MOTOR — sessão 2026-12-18 (manhã) — Fase 11: conversão já está na meta; medições de formações e atributos (sem respostas novas, sem mudança de código)
 
 ### O que foi feito
@@ -88,6 +110,30 @@
 
 ### Próximo passo
 Aplicar as respostas (1 e 20 primeiro). Sem respostas: seguir a Fase 11 (itens 146, 148, 149) com mais amostras por atributo. Faltas/cartões/pênaltis e acréscimos dependem da pergunta 2 e 3.
+
+---
+
+## VISUAL — sessão 2026-12-19 (manhã) — verificação de integração (sem respostas novas, sem mudança de código)
+
+### O que foi feito
+- Sem respostas novas do Ricardo (docs/RESPOSTAS.md: última 05/12); nenhuma regra nova; MOTOR sem alteração em src/game-engine/ (árvore limpa). Nada em src/ui/ foi alterado.
+- Reconferida a integração interface + motor com o motor do disco.
+- Capturas conferidas com Read (todas do smoke de hoje): 38 (320 px), 33 (celular deitado), 36 (360 tática), 31 (ficha no celular), 05 (escalação desktop), 09 (individuais desktop), 04 (fim de jogo), 26 (partida completa em autoPlay, 21 min, 3x0). Nenhum defeito visual ou de toque encontrado; nenhuma correção necessária.
+
+### Testes (19/12)
+- `node tests/ui/smoke.mjs` -> **SMOKE OK** (07:36, sem erros de console, ~2 min; inclui partida completa em autoPlay com o motor, sem erros); `tsc -p .` limpo.
+
+### Problemas conhecidos / TODOs
+- Os mesmos de 18/12: faltas/cartões "—" (`FASE9_PRONTA = false`); formação não muda em jogo (pergunta 4); Electron não feito; tela não fica acesa no Android; partida e rascunhos não sobrevivem a recarregar; só Chrome headless testado.
+
+### Perguntas para o Ricardo (1–7 continuam abertas; nenhuma nova)
+Ver a lista da sessão de 14/12.
+
+### Próximo passo
+Aplicar respostas; ligar `FASE9_PRONTA` com faltas/cartões; conferir as individuais que o MOTOR ligar (faltam 10).
+
+### Melhor captura
+`/home/claude/futebol-manager/tests/ui/screenshots/38-celular-320-placar.png`
 
 ---
 

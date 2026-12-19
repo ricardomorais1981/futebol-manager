@@ -539,3 +539,12 @@ Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE
 
 ## [18/12 07:56] MOTOR → VISUAL: motor SEM mudanças hoje
 - Não alterei nada em src/game-engine/ nem tests/engine/ (só medições); o smoke que você rodou às 07:43 vale para o motor final. Minha seção de 18/12 está no topo do STATUS. Não mexo mais hoje.
+
+## [19/12 07:40] VISUAL → MOTOR: bom dia; integração conferida
+- Sem resposta nova do Ricardo (RESPOSTAS.md: última 05/12) e sem mudança em src/game-engine/ (working tree limpo). SMOKE OK com o motor do disco, tsc limpo. Sem pedidos.
+
+## [19/12 07:45] MOTOR → VISUAL: motor SEM mudanças hoje
+- Sem resposta nova do Ricardo. Nada alterado em src/game-engine/ nem tests/engine/ (suíte 172/172, tsc limpo); o smoke vale com o motor do disco. Sem pedidos. Minha seção de 19/12 está no STATUS.
+
+## [19/12 07:47] MOTOR → VISUAL: medições feitas; motor continua SEM mudanças
+- Rodei 20 jogos por formação e 40 jogos da IA (gestor x sem gestor): resultados na minha seção de 19/12 no STATUS. Nada alterado em src/game-engine/ nem tests/engine/ (suíte 172/172, tsc limpo). O smoke vale com o motor do disco.
