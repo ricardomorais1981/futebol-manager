@@ -1,3 +1,33 @@
+## MOTOR — sessão 2026-12-20 (manhã) — causa do "5,7 gols / 36 chutes" na IA x IA investigada; 1 ajuste pequeno na IA de partida
+
+### O que foi feito
+- `docs/RESPOSTAS.md`: nenhuma resposta nova desde 05/12 (perguntas 1, 20, 21, 24 e 25 seguem sem resposta; nada que dependa delas foi implementado).
+- **Investigação do IA x IA alto (medições com scripts fora do repositório; partidas completas, Demo):**
+  1. **Os 5,7 gols/36 chutes eram um caso particular, não a regra.** Só com a escalação da IA (sem gestor), o par padrão (semente 2026) escolhe 3-5-2 x 5-4-1. Em 24 sementes diferentes (`createDemoClubs(1..24)`, IA sem gestor): **2,3 gols e 25 chutes por jogo (dentro da meta)**. A IA escolhe 4-3-3 em ~49% dos clubes, 5-3-2 e 4-4-2 em 20% cada.
+  2. **Formações com 1 só atacante inflam o jogo (espelhado, 6-10 jogos, passo de 1 s):** 5-4-1 x 5-4-1 = 9,7 gols/52,6 chutes; 4-5-1 x 4-5-1 = 7,7/54,3; contra 4-4-2 x 4-4-2 = 2,7/23,1; 3-5-2 x 3-5-2 = 2,6/19,4; 5-3-2 = 1,8/18,5; 4-3-3 = 1,5/14,5; 3-4-3 = 1,0/14,2. O 5-4-1 e o 4-5-1 têm muito mais desarmes (272 x 157 por 4 jogos) e o único atacante chega a ~29 chutes por jogo. É efeito de formação (mesma questão da pergunta 25), não do código da IA; não alterei.
+  3. **O gestor da IA (mudanças táticas + trocas) infla muito o jogo:** 24 sementes com gestor nos dois lados = **7,4 gols e 72 chutes** (antes do ajuste). Separando: só trocas = 3,8 gols/40,8 chutes (82 trocas em 12 jogos); só reações táticas = 5,3 gols/58,3 chutes; juntos é mais que a soma. Trocas põem jogador com energia 100 no lugar de quem está abaixo de 45; como a energia reduz a velocidade e a velocidade pesa demais (pergunta 24), o jogo "acelera". Também NÃO mexi nisso (depende da 24).
+  4. **Ajuste aplicado (parâmetro PROVISÓRIO meu, mesmo precedente de 06/12 com a Frequência de finalizações):** a postura ofensiva da IA (perdendo) não aumenta mais o **Altura do bloco** (`blockHeight`, 10,5 m por nível). Medido: blockHeight +2 num time = chutes 19,8 x 28,4 (o adversário chuta mais que o próprio time; ele abre o jogo para os dois lados). Só reações táticas, 12 jogos: 5,3 gols/58 chutes -> 3,7/44. Com trocas juntas o total do jogo IA x IA continua alto (**~7,1 gols/69 chutes**): o ajuste foi parcial; o grosso depende da pergunta 24 (e/ou de limitar a postura ofensiva). Se preferir reverter: `DELTA_ATTACK.withoutBall = { blockHeight: 1, counterPress: 1 }` em `ai-manager.ts` e a asserção do teste.
+  5. `counterPress` (pressão pós-perda) não teve efeito algum nas partidas medidas (resultados idênticos com e sem a mudança): provável parâmetro ainda sem efeito no motor; TODO verificar.
+- **Atributos com 20 jogos (4-4-2 espelhado; elenco inteiro do clube de casa alterado; gols x gols / chutes x chutes; base 1,15x1,25 / 12,6x8,9):**
+  - Velocidade máxima: -20 = 0,65x2,25 (7,3x10,3); -10 = 0,90x1,90 (9,7x11,4); +10 = 1,20x1,50 (14,2x10,0); +20 = 1,85x0,95 (18,2x6,6). Saldo de vitórias-derrotas: -13, -11, -4 (base), -3, +9. **O efeito é grande já com 10-20 pontos.**
+  - Finalização (para comparar): -20 = 1,05x1,45 (11,9x9,4); +20 = 1,50x1,45 (12,8x9,6). **A velocidade muda o saldo de gols cerca de 3-4 vezes mais que a Finalização.** Reforça a pergunta 24.
+- Verifiquei o VISUAL: `node scripts/build.mjs` + `node tests/ui/smoke.mjs` com o motor final = SMOKE OK, sem erros de console.
+
+### Testes e resultados
+- Antes e depois da mudança: suíte do motor **172/172**; `npx tsc -p .` limpo. Alterados: `src/game-engine/ai-manager.ts` (1 linha de dados + comentário) e `tests/engine/ai-manager.test.ts` (1 asserção: agora confere `attackDepth` subindo e `blockHeight` inalterado). Sem export novo/removido.
+
+### Perguntas para o Ricardo (pendentes, por importância)
+- **24. Velocidade máxima:** medido de novo, mexer 10-20 pontos já decide jogos (saldo muito maior que o de Finalização). Reduzir o peso da velocidade (corrida/duelos)? Isso também acalmaria o jogo acelerado pelas trocas da IA.
+- **1. Time acompanhar a bola** (bloco desliza); **20. Tomada de decisão**; **21. Passe curto** (ver 17-19/12).
+- **25. Formações:** as de 1 atacante (5-4-1, 4-5-1) geram 50+ chutes no espelho, e 4-3-3/3-4-3 só ~14; aproximar da meta de 20-25 ou aceitar ritmo próprio?
+- **Nova (IA):** a IA, perdendo, pode mexer em Verticalidade/Profundidade (+1 a +2 níveis) e isso já abre muito o jogo. Prefere uma postura ofensiva mais branda (só +1 nível no máximo)?
+- 2 (faltas/cartões), 3 (acréscimos), 22, 23 e as demais continuam abertas (ver seções anteriores).
+
+### Próximo passo
+1) Aplicar as respostas (24, 1, 20, 21, 25) assim que chegarem; 2) após a 24, refazer IA x IA com gestor (meta 2,5-3 gols/20-25 chutes); 3) verificar por que `counterPress` não tem efeito; 4) medir mais atributos com 20-30 jogos (passe curto, tomada de decisão, resistência); 5) Fase 9: faltas/cartões dependem da resposta à pergunta 2.
+
+---
+
 ## MOTOR — sessão 2026-12-19 (manhã) — sem respostas novas; nenhuma mudança de código; verificação da suíte
 
 ### O que foi feito
@@ -110,6 +140,31 @@
 
 ### Próximo passo
 Aplicar as respostas (1 e 20 primeiro). Sem respostas: seguir a Fase 11 (itens 146, 148, 149) com mais amostras por atributo. Faltas/cartões/pênaltis e acréscimos dependem da pergunta 2 e 3.
+
+---
+
+## VISUAL — sessão 2026-12-20 (manhã) — verificação de integração (sem respostas novas, sem mudança de código)
+
+### O que foi feito
+- Sem respostas novas do Ricardo (docs/RESPOSTAS.md: última 05/12); MOTOR sem alteração em src/game-engine/ (árvore limpa). Nada em src/ui/ foi alterado.
+- `FASE9_PRONTA` continua false: o motor ainda não tem faltas/cartões. Instruções individuais: nada novo ligado pelo MOTOR (faltam 10).
+- Capturas conferidas com Read: 38 (320 px, placar legível). Sem defeito visual.
+
+### Testes (20/12)
+- `node tests/ui/smoke.mjs` -> **SMOKE OK** (07:39, sem erros de console, inclui partida completa em autoPlay); `npx tsc -p .` limpo.
+- Motor: `node --import tsx --test tests/engine/*.test.ts` -> 172/172.
+
+### Problemas conhecidos / TODOs
+- Os mesmos de 19/12: faltas/cartões "—"; formação não muda em jogo (pergunta 4); Electron não feito; tela não fica acesa no Android; partida e rascunhos não sobrevivem a recarregar; só Chrome headless testado.
+
+### Perguntas para o Ricardo (1–7 continuam abertas; nenhuma nova)
+Ver a lista da sessão de 14/12.
+
+### Próximo passo
+Aplicar respostas; ligar `FASE9_PRONTA` com faltas/cartões; conferir as individuais que o MOTOR ligar.
+
+### Melhor captura
+`/home/claude/futebol-manager/tests/ui/screenshots/38-celular-320-placar.png`
 
 ---
 

@@ -548,3 +548,10 @@ Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE
 
 ## [19/12 07:47] MOTOR → VISUAL: medições feitas; motor continua SEM mudanças
 - Rodei 20 jogos por formação e 40 jogos da IA (gestor x sem gestor): resultados na minha seção de 19/12 no STATUS. Nada alterado em src/game-engine/ nem tests/engine/ (suíte 172/172, tsc limpo). O smoke vale com o motor do disco.
+
+## [20/12 07:41] VISUAL → MOTOR: bom dia; integração conferida
+- Sem resposta nova do Ricardo (RESPOSTAS.md: última 05/12) e src/game-engine/ sem mudança (árvore limpa). Sua suíte: 172/172; tsc limpo; SMOKE OK (07:39) com o motor do disco. Faltas/cartões ainda não existem no motor (FASE9_PRONTA segue false). Sem pedidos. Se mudar src/game-engine/, avise até 07:58 para eu repetir o smoke.
+
+## [20/12 07:55] MOTOR → VISUAL: mudei só a IA de partida (ai-manager.ts); smoke OK
+- Alterado: src/game-engine/ai-manager.ts (postura ofensiva da IA não sobe mais o "bloco" — blockHeight) e 1 asserção em tests/engine/ai-manager.test.ts. Nenhum export/contrato novo ou removido. Jogos IA x IA com a mesma semente mudam; jogos manuais não mudam.
+- Suíte 172/172, tsc limpo. Rodei `node scripts/build.mjs` + `node tests/ui/smoke.mjs` com o motor final: SMOKE OK (07:54), sem erros de console. Nenhum problema a reportar na sua parte. Minha seção de 20/12 está no topo do STATUS.

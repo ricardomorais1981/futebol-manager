@@ -122,8 +122,10 @@ type Delta = { withBall?: Partial<Record<keyof CollectiveInstructions['withBall'
 const DELTA_ATTACK: Delta = {
   // Calibração (06/12): shotFrequency e mobilidade FORA — a Frequência de finalizações (10%/ponto no limite
   // de decisão) dobrava os chutes e, com as duas IAs reagindo, a partida passava de 15 gols. Ver STATUS.md.
+  // Calibração (20/12): blockHeight FORA — o bloco alto (10,5 m por nível) abre o jogo para os DOIS times;
+  // medido IA x IA só com reações táticas (12 jogos): 5,3 gols/58 chutes → 3,7 gols/44 chutes sem ele.
   withBall: { attackVerticality: 1, attackDepth: 1 },
-  withoutBall: { blockHeight: 1, counterPress: 1 },
+  withoutBall: { counterPress: 1 },
 };
 /** Postura reativa (posse baixa e plano falhando). */
 const DELTA_REACTIVE: Delta = {

@@ -43,7 +43,8 @@ test('Fase 8 (IA em jogo): perdendo → postura ofensiva, evento tacticChange, i
   const ins = r.state.homeSetup.instructions!;
   assert.deepEqual(validateCollectiveInstructions(ins), []);
   assert.ok(ins.withBall.attackVerticality > before.withBall.attackVerticality);
-  assert.ok(ins.withoutBall.blockHeight > before.withoutBall.blockHeight);
+  assert.ok(ins.withBall.attackDepth > before.withBall.attackDepth);
+  assert.equal(ins.withoutBall.blockHeight, before.withoutBall.blockHeight); // calibração 20/12: bloco alto fora da postura ofensiva
   assert.ok(r.state.events.some((e) => e.type === 'tacticChange' && e.side === 'home'));
   assert.ok(r.memory.nextReviewT > st.timeSeconds);
   // não altera o estado de entrada (puro) nem o adversário
