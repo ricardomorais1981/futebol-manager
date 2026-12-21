@@ -987,6 +987,46 @@ try {
     await page.setViewportSize({ width: 1280, height: 820 });
   }
 
+  // tela acesa (Wake Lock): API simulada para observar pedido/liberação; e degradação sem suporte ou com recusa
+  for (const modo of ['ok', 'recusa', 'ausente']) {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 640 } });
+    await ctx.addInitScript((m) => {
+      const reg = window.__trava = { pedidos: 0, ativas: 0, travas: [] };
+      if (m === 'ausente') { delete Navigator.prototype.wakeLock; return; }
+      Object.defineProperty(Navigator.prototype, 'wakeLock', { configurable: true, get: () => ({ request: async () => {
+        reg.pedidos++;
+        if (m === 'recusa') throw new DOMException('negado', 'NotAllowedError');
+        const t = { released: false, release: async () => { if (!t.released) { t.released = true; reg.ativas--; } } };
+        reg.ativas++; reg.travas.push(t);
+        return t;
+      } }) });
+    }, modo);
+    const p4 = await ctx.newPage();
+    p4.on('console', (m) => { if (m.type() === 'error') erros.push(m.text()); });
+    p4.on('pageerror', (e) => erros.push(String(e)));
+    await p4.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?seed=7');
+    await p4.waitForSelector('canvas#campo');
+    const ler = () => p4.evaluate(() => ({ pedidos: window.__trava.pedidos, ativas: window.__trava.ativas, t: window.__fm.ler().segundos }));
+    const antes = await ler();
+    await p4.click('[data-testid=btn-iniciar]');
+    await p4.waitForTimeout(400);
+    const rodando = await ler();
+    if (modo === 'ok') {
+      ok(antes.pedidos === 0 && rodando.ativas === 1, `tela acesa: trava pedida só ao iniciar (${rodando.ativas} ativa)`);
+      // o sistema solta a trava ao esconder a página; na volta ela é pedida de novo
+      await p4.evaluate(async () => { await window.__trava.travas.at(-1).release(); document.dispatchEvent(new Event('visibilitychange')); });
+      const volta = await ler();
+      ok(volta.pedidos === 2 && volta.ativas === 1, `tela acesa: trava refeita ao voltar para o jogo (${volta.pedidos} pedidos)`);
+    }
+    await p4.click('[data-testid=btn-iniciar]'); // pausa
+    await p4.waitForTimeout(100);
+    const pausado = await ler();
+    if (modo === 'ok') ok(pausado.ativas === 0, 'tela acesa: trava liberada ao pausar');
+    else ok(rodando.t > 0 && (modo === 'ausente' ? rodando.pedidos === 0 : rodando.pedidos === 1),
+      `tela acesa: partida roda normalmente com a API ${modo === 'ausente' ? 'ausente' : 'recusando o pedido'}`);
+    await ctx.close();
+  }
+
   ok(erros.length === 0, `sem erros no console${erros.length ? ': ' + erros.join(' | ') : ''}`);
   console.log(`fonte: ${fonte}; capturas em ${shots}`);
 } finally {

@@ -9,6 +9,7 @@ import type { PartidaView } from './viewModel';
 import type { LojaRascunhos } from './rascunho';
 import { formatarRelogio, golRecente } from './viewModel';
 import { adversarioBloqueadoAtivo } from './fontePadrao';
+import { useTelaAcesa } from './telaAcesa';
 
 // Resp. 12 do Ricardo (30/11): só 4x, 8x e 16x (1x = tempo real). Padrão 4x.
 // 16x: ~16 s de jogo por segundo = ~160 passos de 0,1 s/s (vários passos por quadro em fonte.avancar).
@@ -35,6 +36,7 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
   velRef.current = velocidade;
   const rodandoRef = useRef(false);
   rodandoRef.current = rodando;
+  useTelaAcesa(rodando); // celular: tela não apaga com a partida rodando
 
   useEffect(() => {
     window.__fm = { ler: () => fonte.ler(), fonte: fonte.nome, rodando: () => rodandoRef.current,

@@ -1,3 +1,33 @@
+## MOTOR — sessão 2026-12-21 (manhã) — sem respostas novas; `counterPress` explicado (não é defeito), teste de estresse limpo, mais atributos medidos; nenhuma mudança de código
+
+### O que foi feito
+- `docs/RESPOSTAS.md`: nenhuma resposta nova desde 05/12.
+- **`counterPress` (52 Pressão pós-perda), pendência de 20/12: não é defeito.** O Documento Mestre só dá o nome; por isso a instrução nunca foi ligada ao jogo (fica fora de `COLLECTIVE_INSTRUCTIONS_WITH_EFFECT` e a tela a marca como sem efeito). A IA mexe nela ao ficar atrás no placar, sem efeito. Não implementei (seria regra nova): ver pergunta 26.
+- **Teste de estresse** (200 partidas: 188 numa rodada e 12 noutra, formações e instruções coletivas/individuais sorteadas, trocas aleatórias, passos de 0,1 a 3 s; script fora do repositório): **nenhum defeito**. Conferido: 11 jogadores por time, sem valor inválido, jogadores e bola no campo, chutes = no gol + bloqueados + fora, placar = eventos de gol, posse coerente com quem tem a bola, bola nunca parada > 45 s nem 90 s sem lance, `step` não altera o estado de entrada, e salvar/recarregar o estado (JSON) dá o mesmo jogo (útil para um futuro "salvar partida"). O único aviso foi do próprio script (trocar depois do apito final, erro esperado).
+- **Atributos, 24 jogos cada** (4-4-2 espelhado, mando alternado, elenco inteiro de um time com -20 e +20; V/E/D desse time; chutes dele x do adversário). Base: V11 E6 D7, chutes 13,9x12,8.
+  - Resistência física: -20 = V7 E7 D10 (11,8x11,4); +20 = V11 E7 D6 (18,3x13,0). Sentido correto.
+  - Desarme: -20 = V7 E9 D8; +20 = V10 E8 D6 (15,9x9,9). Sentido correto, efeito moderado.
+  - Visão de jogo: -20 = V10 E7 D7; +20 = V10 E6 D8. Quase sem efeito nesta amostra.
+  - **Tomada de decisão: INVERTIDO e forte.** -20 = V14 E4 D6 (19,0x9,2); +20 = V6 E5 D13 (9,6x14,3). Confirma a pergunta 20.
+  - **Passe curto:** -20 = V15 E2 D7; +20 = V11 E8 D5. Melhorar o passe não rende mais vitórias (pergunta 21).
+- VISUAL: li `src/ui/telaAcesa.ts` e o diff de `App.tsx` (sem observações). Não rodei o smoke (o motor não mudou e o VISUAL rodou às 07:36: SMOKE OK).
+
+### Testes e resultados
+- Suíte do motor **172/172**; `npx tsc -p .` limpo. Nenhum arquivo de `src/game-engine/` ou `tests/engine/` alterado.
+
+### Perguntas para o Ricardo (por importância)
+- **20. Tomada de decisão:** hoje um time que decide melhor PERDE mais (números acima). Posso fazer o jogador decidir rápido só quando pressionado e, com espaço, seguir conduzindo em direção ao gol?
+- **24. Velocidade máxima:** 10-20 pontos já decidem jogos. Reduzir o peso dela?
+- **21. Passe curto** (melhorar não ajuda) e **1. time acompanhar a bola** (o bloco deslizar).
+- **25. Formações** de 1 atacante geram 50+ chutes no espelho; 4-3-3 e 3-4-3 só ~14. Aproximar da meta ou aceitar?
+- **Nova 26. Pressão pós-perda** (e Contra-ataque, que a IA também usa): o que devem fazer? Sugestão, só se você aprovar: ao perder a bola, por alguns segundos, mais jogadores próximos pressionam quem a recuperou, conforme o nível.
+- Continuam abertas: postura da IA perdendo (20/12), 2 (faltas/cartões), 3 (acréscimos), 22, 23 e as demais.
+
+### Próximo passo
+1) Aplicar as respostas (20, 24, 1, 21, 25, 26) assim que chegarem; 2) após a 24, refazer IA x IA com gestor (meta 2,5-3 gols/20-25 chutes); 3) Fase 9 (faltas/cartões) depende da resposta 2.
+
+---
+
 ## MOTOR — sessão 2026-12-20 (manhã) — causa do "5,7 gols / 36 chutes" na IA x IA investigada; 1 ajuste pequeno na IA de partida
 
 ### O que foi feito
@@ -140,6 +170,32 @@
 
 ### Próximo passo
 Aplicar as respostas (1 e 20 primeiro). Sem respostas: seguir a Fase 11 (itens 146, 148, 149) com mais amostras por atributo. Faltas/cartões/pênaltis e acréscimos dependem da pergunta 2 e 3.
+
+---
+
+## VISUAL — sessão 2026-12-21 (manhã) — tela acesa no celular durante a partida (sem respostas novas)
+
+### O que foi feito (src/ui/, tests/ui/)
+- Sem respostas novas do Ricardo (RESPOSTAS.md: última 05/12); nenhuma regra de jogo nova.
+- **Tela acesa (Wake Lock API):** novo `src/ui/telaAcesa.ts`, ligado em `App.tsx`. A tela não apaga enquanto a partida está rodando; ao pausar, no intervalo, no fim ou ao sair da aba Partida para Escalação/Tática a trava é liberada. Ao voltar de outro app a trava é pedida de novo. Sem suporte ou com o pedido recusado (ex.: economia de bateria), o jogo segue sem aviso nem erro.
+
+### Testes (21/12)
+- `node tests/ui/smoke.mjs` -> **SMOKE OK** (07:36, sem erros de console); `npx tsc -p .` limpo.
+- Novos no smoke: trava pedida só ao iniciar, refeita ao voltar para a página, liberada ao pausar; partida roda com a API ausente ou recusando. Usam uma API simulada.
+- Conferido à parte: o Chrome headless aceita o pedido real com `dist/index.html` aberto por `file://`. **Não testado em celular Android de verdade** (o apagar da tela não é observável no headless).
+- Capturas conferidas com Read: 12 (gol), 20 (IA), 37 (celular 360). Sem defeito visual.
+
+### Problemas conhecidos / TODOs
+- Faltas/cartões "—" (`FASE9_PRONTA = false`); formação não muda em jogo (pergunta 4); Electron não feito; partida e rascunhos não sobrevivem a recarregar; só Chrome headless testado.
+
+### Perguntas para o Ricardo (1–7 continuam abertas)
+Ver a lista da sessão de 14/12. Para conferir no celular (não é regra de jogo): a tela deve ficar acesa só com a partida rodando (como está) ou também pausada?
+
+### Próximo passo
+Aplicar respostas; ligar `FASE9_PRONTA` com faltas/cartões; conferir as individuais que o MOTOR ligar; Ricardo testar a tela acesa no Android.
+
+### Melhor captura
+`/home/claude/futebol-manager/tests/ui/screenshots/37-celular-360-partida.png`
 
 ---
 
