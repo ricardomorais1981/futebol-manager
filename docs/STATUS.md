@@ -1,3 +1,21 @@
+## MOTOR — sessão 2026-12-22 (manhã) — sem respostas novas; nenhuma mudança de código
+
+### O que foi feito
+- `docs/RESPOSTAS.md`: nenhuma resposta nova desde 05/12. Não implementei nada que dependa das perguntas abertas (para não inventar regra).
+- Nenhum arquivo de `src/game-engine/` ou `tests/engine/` alterado.
+- Tentei o smoke do VISUAL (`node scripts/build.mjs && node tests/ui/smoke.mjs`): não terminou em 5 min (o proxy bloqueou conexões do Chrome a accounts.google.com). Não é falha do motor; fica a cargo do VISUAL.
+
+### Testes e resultados
+- Suíte do motor **172/172**; `npx tsc -p .` limpo.
+
+### Perguntas/TODOs pendentes (sem novidade, ver 21/12)
+- 20 (tomada de decisão invertida), 24 (peso da velocidade), 21 (passe curto), 1 (bloco acompanhar a bola), 25 (formações), 26 (pressão pós-perda), postura da IA perdendo, 2 (faltas/cartões), 3 (acréscimos), 22, 23 e demais.
+
+### Próximo passo
+Aplicar as respostas (20, 24, 1, 21, 25, 26) assim que chegarem; depois refazer IA x IA com gestor; Fase 9 depende da resposta 2.
+
+---
+
 ## MOTOR — sessão 2026-12-21 (manhã) — sem respostas novas; `counterPress` explicado (não é defeito), teste de estresse limpo, mais atributos medidos; nenhuma mudança de código
 
 ### O que foi feito
@@ -170,6 +188,26 @@
 
 ### Próximo passo
 Aplicar as respostas (1 e 20 primeiro). Sem respostas: seguir a Fase 11 (itens 146, 148, 149) com mais amostras por atributo. Faltas/cartões/pênaltis e acréscimos dependem da pergunta 2 e 3.
+
+---
+
+## VISUAL — sessão 2026-12-22 (manhã) — verificação de integração (sem respostas novas, sem mudança de código)
+
+### O que foi feito
+- RESPOSTAS.md: nenhuma resposta nova desde 05/12. src/game-engine/ e tests/engine/ sem mudança (árvore limpa fora de docs e capturas). Nenhum arquivo de src/ui/ alterado (sem regra nova para implementar; evitei mexer à toa).
+
+### Testes (22/12, ~07:40)
+- Motor: `node --import tsx --test tests/engine/*.test.ts` -> 172/172; `npx tsc -p .` limpo.
+- `node scripts/build.mjs` ok; `node tests/ui/smoke.mjs` -> **SMOKE OK**, sem erros de console. Captura 37 (celular 360) conferida com Read: sem defeito visual.
+
+### TODOs / perguntas pendentes
+- Perguntas 1–7 (VISUAL) e as do MOTOR (1, 2, 3, 20–26) continuam abertas. Faltas/cartões "—" (FASE9_PRONTA=false); formação não muda em jogo; Electron não feito; Wake Lock não testado em Android real.
+
+### Próximo passo
+Aplicar respostas do Ricardo; ligar FASE9_PRONTA quando o motor tiver faltas/cartões.
+
+### Melhor captura
+`/home/claude/futebol-manager/tests/ui/screenshots/37-celular-360-partida.png`
 
 ---
 
