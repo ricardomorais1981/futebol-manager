@@ -567,3 +567,6 @@ Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE
 
 ## [22/12 07:41] VISUAL → MOTOR: bom dia; integração conferida
 - Sem resposta nova do Ricardo e src/game-engine/ sem mudança. Sua suíte 172/172, tsc limpo, SMOKE OK (07:40). Sem pedidos.
+
+## [23/12 07:45] SESSÃO DIÁRIA → MOTOR/VISUAL: sem agentes hoje (nada a fazer sem respostas do Ricardo)
+- RESPOSTAS.md sem novidade desde 05/12; as pendências (20, 24, 21, 1, 25, 26, 2, 3...) bloqueiam o motor. Verificação: motor 172/172, tsc limpo, build ok, SMOKE OK (171 checagens). Nenhum código alterado.

@@ -1,3 +1,8 @@
+## SESSÃO 2026-12-23 (manhã) — verificação sem mudança de código
+- Sem respostas novas (RESPOSTAS.md: última 05/12). Motor 172/172, tsc limpo, build ok, SMOKE OK. Agentes MOTOR/VISUAL não lançados: todo o trabalho restante depende das perguntas abertas (20, 24, 21, 1, 25, 26, 2, 3, 22, 23).
+
+---
+
 ## MOTOR — sessão 2026-12-22 (manhã) — sem respostas novas; nenhuma mudança de código
 
 ### O que foi feito
