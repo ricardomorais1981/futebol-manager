@@ -95,3 +95,6 @@ Manter como está (probabilidades 0,20 nas novas origens; ~8,7 escanteios/jogo, 
 
 ## 25/12/2026 — resposta do Ricardo (pergunta 1 da sessão)
 - **Pênalti:** o melhor cobrador, com as características fundamentais para o êxito (atributo Pênaltis alto), deve chegar a ~90% de gol. DEFINIDO (MOTOR; inclinação 0,0026 por ponto: Pênaltis 100 ≈ 90%, média 50 ≈ 77%).
+
+## 25/12/2026 — resposta do Ricardo (pergunta 2: defensor na área)
+- **Cautela do defensor:** SIM, mais cauteloso dentro da área E perto dela (falta próxima da área gera chance de gol). DEFINIDO (MOTOR; faixa de 10 m além da área com chance de falta ×0,4; valores PROVISÓRIOS).

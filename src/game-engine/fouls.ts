@@ -12,6 +12,9 @@ export const FOUL_PARAMS = {
   baseChance: 0.05,
   /** dentro da própria grande área o defensor tem muito mais cuidado: multiplica a chance (PROVISÓRIO; sem isso saíam ~20 pênaltis por jogo) */
   boxCaution: 0.06,
+  /** 25/12 (Ricardo): defensor também cauteloso perto da área (falta ali gera chance de gol): faixa (m) além da área e multiplicador */
+  nearBoxMargin: 10,
+  nearBoxCaution: 0.4,
   /** por nível de Intensidade da pressão acima de 5 (±): multiplica a chance */
   perPressLevel: 0.08,
   /** Agressividade competitiva (1–100) desloca a chance em ±aggressionSpan (em fração) em torno de 50 */
@@ -31,16 +34,23 @@ export const FOUL_PARAMS = {
 } as const;
 
 /** Chance de um desarme falho virar falta. `pressDelta` = Intensidade da pressão do time (nível − 5). */
-export function foulChance(aggression: number, pressDelta: number, inOwnBox = false): number {
+export function foulChance(aggression: number, pressDelta: number, inOwnBox = false, nearOwnBox = false): number {
   const a = 1 + FOUL_PARAMS.aggressionSpan * ((aggression - 50) / 50);
   const p = Math.max(0.2, 1 + FOUL_PARAMS.perPressLevel * pressDelta);
-  return Math.max(0, Math.min(0.9, FOUL_PARAMS.baseChance * a * p * (inOwnBox ? FOUL_PARAMS.boxCaution : 1)));
+  return Math.max(0, Math.min(0.9, FOUL_PARAMS.baseChance * a * p * (inOwnBox ? FOUL_PARAMS.boxCaution : nearOwnBox ? FOUL_PARAMS.nearBoxCaution : 1)));
 }
 
 /** true se o ponto está na grande área defendida por quem ataca para o lado `dir`. */
 export function inDefendedBox(pos: { x: number; y: number }, attackDir: 1 | -1): boolean {
   const endX = attackDir > 0 ? PITCH_LENGTH : 0;
   return Math.abs(pos.x - endX) <= FOUL_PARAMS.boxDepth && Math.abs(pos.y - PITCH_WIDTH / 2) <= FOUL_PARAMS.boxHalfWidth;
+}
+
+/** true se o ponto está na faixa logo à frente da grande área defendida (fora dela). */
+export function nearDefendedBox(pos: { x: number; y: number }, attackDir: 1 | -1): boolean {
+  if (inDefendedBox(pos, attackDir)) return false;
+  const endX = attackDir > 0 ? PITCH_LENGTH : 0;
+  return Math.abs(pos.x - endX) <= FOUL_PARAMS.boxDepth + FOUL_PARAMS.nearBoxMargin && Math.abs(pos.y - PITCH_WIDTH / 2) <= FOUL_PARAMS.boxHalfWidth + FOUL_PARAMS.nearBoxMargin;
 }
 
 function nameOf(s: MatchState, id: string): string {

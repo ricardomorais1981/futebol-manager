@@ -15,7 +15,7 @@
 import { BALL_PARAMS, PASS_PARAMS, RESTART_PARAMS, applyLongBall, applyShortPass, attachBall, ballOutOfPlay, launchBall, launchTargetFor } from './ball';
 import { wideShareOf, gkPositioningZOffset, SHOOTING_PARAMS, SHOT_TRAJECTORY_PARAMS, shotTargetPoint, shotBlocker, reboundVelocity, goalkeeperParryChance, typicalXg, goalkeeperReachOf, chanceQuality, goalkeeperCoverage, finisherRating, geometricInputs, goalProbability, goalkeeperRating } from './shooting';
 import { maxSpeedOf } from './movement';
-import { inDefendedBox, foulChance, resolveFoul, addStoppage } from './fouls';
+import { inDefendedBox, nearDefendedBox, foulChance, resolveFoul, addStoppage } from './fouls';
 import { TACTICS_PARAMS } from './tactics';
 import { createRng, nextFloat, nextGaussian } from './rng';
 import { PITCH_LENGTH, PITCH_WIDTH, type TeamSetup, type IndividualInstructions, type IndividualWithBallKey, type IndividualWithoutBallKey, type MatchState, type Player, type PlayerMatchState, type ShotOutcome, type Side, type Vec2, type WithBallInstructionKey, type WithoutBallInstructionKey } from './types';
@@ -728,7 +728,7 @@ export function tryTackle(s: MatchState, carrier: PlayerMatchState, presser: Pla
   let foul = false;
   if (attempt && !ok) {
     const pkey = (['pressOnDefenders', 'midPressIntensity', 'defPressIntensity'] as const)[thirdOf(s, carrier)];
-    foul = nextFloat(rng) < foulChance(s.roster[presser.playerId]!.attributes.mental.competitiveAggression, withoutBallLevel(s, presser.side, pkey), inDefendedBox(carrier.pos, attackDirection(carrier.side, s.period)));
+    foul = nextFloat(rng) < foulChance(s.roster[presser.playerId]!.attributes.mental.competitiveAggression, withoutBallLevel(s, presser.side, pkey), inDefendedBox(carrier.pos, attackDirection(carrier.side, s.period)), nearDefendedBox(carrier.pos, attackDirection(carrier.side, s.period)));
   }
   s.rngState = rng.state;
   if (foul) {
