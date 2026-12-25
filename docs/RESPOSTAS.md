@@ -72,3 +72,13 @@ Ainda abertas (STATUS.md): xG livre × marcado, compactação na largura, posiç
 
 ## 05/12/2026 — resposta do Ricardo sobre escanteios de outras origens
 Manter como está (probabilidades 0,20 nas novas origens; ~8,7 escanteios/jogo, chutes ~27, gols ~3,5). Não baixar para 0,15 e não implementar cruzamentos/cobrança específica por enquanto. DEFINIDO (PROVISÓRIO).
+
+## 24/12/2026 — respostas do Ricardo (por botões no chat)
+- **20. Tomada de decisão:** SIM — decidir rápido só quando pressionado; com espaço, seguir conduzindo em direção ao gol. DEFINIDO (MOTOR; parâmetros PROVISÓRIOS).
+- **24. Velocidade máxima:** SIM — reduzir o peso; depois refazer IA x IA com gestor. DEFINIDO (MOTOR).
+- **25. Formações:** APROXIMAR da meta (~20–25 chutes por jogo em todas). DEFINIDO (MOTOR).
+- **26. Pressão pós-perda / Contra-ataque:** APROVADA a sugestão (ao perder a bola, por alguns segundos mais jogadores próximos pressionam quem a recuperou, conforme o nível). DEFINIDO (MOTOR; PROVISÓRIO).
+- **2. Faltas e cartões:** APROVADO (~25 faltas, ~4 amarelos; desarme que falha pode virar falta, mais chance com Intensidade; falta na área = pênalti; 2 amarelos = expulsão). DEFINIDO (MOTOR; depois VISUAL liga FASE9_PRONTA).
+- **3. Acréscimos:** APROVADO (1 min no 1º tempo, 3 min no 2º, +30 s por substituição/gol). DEFINIDO (MOTOR).
+- **Postura da IA (perdendo/ganhando):** MANTER como está. DEFINIDO.
+- **21 / 1. Passe curto e bloco acompanhar a bola:** CORRIGIR OS DOIS. DEFINIDO (MOTOR).
