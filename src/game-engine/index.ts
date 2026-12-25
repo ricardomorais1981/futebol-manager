@@ -83,4 +83,4 @@ export {
 export { DETAILED_POSITIONS, DETAILED_POSITION_LABELS_PT, SECTOR_OF_POSITION, detailedPositionsOf, detailedPositionOfSlot, positionExperienceOf, type DetailedPosition } from './positions';
 export { aiChooseFormation, aiTeamSetup, formationFitOf } from './ai';
 export { AI_MANAGER_PARAMS, aiManagerInit, aiManagerReview, aiPlanScore, aiTacticReaction, aiChooseSubstitutions, simulateAiVsAi, type AiManagerMemory, type AiManagerAction, type AiManagerReason } from './ai-manager';
-export { FOUL_PARAMS, foulChance, inDefendedBox, nearDefendedBox, resolveFoul, addStoppage } from './fouls';
+export { FOUL_PARAMS, foulChance, inDefendedBox, nearDefendedBox, resolveFoul, addStoppage, foulContext, isDogso, isPromisingAttack, disciplineFor, wallSlots, wallSizeFor, freeKickWallTargets, enforceFreeKickDistances } from './fouls';

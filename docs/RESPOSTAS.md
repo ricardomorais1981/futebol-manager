@@ -98,3 +98,6 @@ Manter como está (probabilidades 0,20 nas novas origens; ~8,7 escanteios/jogo, 
 
 ## 25/12/2026 — resposta do Ricardo (pergunta 2: defensor na área)
 - **Cautela do defensor:** SIM, mais cauteloso dentro da área E perto dela (falta próxima da área gera chance de gol). DEFINIDO (MOTOR; faixa de 10 m além da área com chance de falta ×0,4; valores PROVISÓRIOS).
+
+## 25/12/2026 — resposta do Ricardo (pergunta 3: vermelho direto e barreira)
+- **Vermelho direto e barreira a 9,15 m:** SIM, agora. Aplicar as regras e recomendações do site de arbitragem da CBF. DEFINIDO (MOTOR; ver docs/REGRAS-ARBITRAGEM-CBF.md; VISUAL deve ligar motivo do cartão e barreira, ver COMUNICACAO.md).

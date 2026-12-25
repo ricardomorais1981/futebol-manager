@@ -24,7 +24,7 @@ import { MOVEMENT_PARAMS } from './movement';
 import { applyCollectiveInstructions, individualShiftX, TACTICS_PARAMS, validateCollectiveInstructions, validateIndividualInstructions } from './tactics';
 import { advanceBall, applyShortPass, attachBall, carrySpeedFactorOf } from './ball';
 import { GK_POSITIONING_PARAMS, goalkeeperPositioningOf, goalkeeperPositioningTarget } from './shooting';
-import { addStoppage } from './fouls';
+import { addStoppage, freeKickWallTargets, enforceFreeKickDistances } from './fouls';
 import { anticipateReactionFactor, carrierDecision, carryTarget, choosePressers, individualOffBallTarget, looseBallChasers, tryTackle } from './decisions';
 
 function getPlayer(state: MatchState, id: string): Player {
@@ -388,6 +388,7 @@ function advance(s: MatchState, dt: number) {
   if (s.autoPlay && ball.carrierId && ball.presserId) {
     for (const pr of choosePressers(s, s.players.find((p) => p.playerId === ball.carrierId)!)) presserTargets.set(pr.id, pr.target);
   }
+  const wallTargets = freeKickWallTargets(s);
   const loose = !ball.carrierId;
   const chasers = s.autoPlay && loose ? looseBallChasers(s) : undefined;
   ball.chaserIds = chasers && chasers.size ? [...chasers.keys()] : undefined;
@@ -410,6 +411,8 @@ function advance(s: MatchState, dt: number) {
     }
     // quem vai buscar a bola livre não espera o tempo de reação da transição (já está reagindo à bola)
     if (chase) ps.target = chase;
+    const wallT = wallTargets.get(ps.playerId);
+    if (wallT) ps.target = wallT; // Regra 13: barreira
     const pt = presserTargets.get(ps.playerId);
     const pressing = !!pt;
     if (pt) ps.target = pt;
@@ -417,6 +420,7 @@ function advance(s: MatchState, dt: number) {
     const pl = getPlayer(s, ps.playerId);
     movePlayer(ps, pl, dt, involved, ps.playerId === ball.carrierId ? carrySpeedFactorOf(pl) : 1);
   }
+  if (s.ball.freeKick) enforceFreeKickDistances(s); // Regra 13: adversários a ≥ 9,15 m até a bola entrar em jogo
   if (ball.kickoff && ball.carrierId) {
     const kicker = s.players.find((p) => p.playerId === ball.carrierId)!;
     keepKickoffPositions(s, kicker.side);

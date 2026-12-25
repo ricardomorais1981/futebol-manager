@@ -412,7 +412,7 @@ export interface BallState {
   /** Fase 9: bola parada de reinício (lateral/escanteio) esperando o cobrador; só o time `side` pode dominá-la. Some quando alguém a domina. */
   restart?: { type: RestartType; side: Side };
   /** Fase 9 (24/12): tiro livre (após falta) esperando o cobrador; só o time `side` pode dominar a bola. Campo separado de `restart` para não ampliar RestartType. */
-  freeKick?: { side: Side };
+  freeKick?: { side: Side; /** 25/12 (Regra 13): ids dos defensores da barreira a 9,15 m (falta direta perto do gol); ausente = sem barreira */ wall?: string[] };
   /** Fase 6: adversário (1, PROVISÓRIO) que pressiona o portador com autoPlay. */
   presserId?: string;
   /** Resp. 5 (30/11): todos os pressionadores do portador (o 1º = presserId). Ausente = nenhum. */
@@ -447,6 +447,9 @@ export interface ShotTrajectory {
   blockerId?: string;
 }
 
+/** 25/12 (Regra 12): motivo do cartão (campo `reason` de yellowCard/redCard). */
+export type CardReason = 'reckless' | 'promisingAttack' | 'dogsoAttempt' | 'secondYellow' | 'seriousFoulPlay' | 'dogso' | 'dogsoHolding';
+
 export interface MatchEvent {
   t: number; // segundos de jogo
   type: MatchEventType;
@@ -454,6 +457,8 @@ export interface MatchEvent {
   text: string; // em português, pronto para exibir
   /** só em eventos `corner`: de onde veio o escanteio (aditivo; análise/testes). */
   origin?: 'save' | 'block' | 'passDeflect' | 'interception' | 'wideDeflect' | 'loose';
+  /** 25/12: só em `yellowCard`/`redCard`: motivo (aditivo). */
+  reason?: CardReason;
 }
 
 export interface MatchConfig {

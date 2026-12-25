@@ -1,3 +1,16 @@
+## MOTOR — 25/12 (tarde) — arbitragem pelas regras IFAB/CBF: vermelho direto (DOGSO, jogo brusco grave), ataque promissor, barreira a 9,15 m
+- Fonte e detalhes: `docs/REGRAS-ARBITRAGEM-CBF.md` (cbf.com.br: só a página "Falta tática" de 2017 foi legível; Leis 12/13 pelo site do IFAB; PDFs em português bloqueados). Código em `fouls.ts` (`disciplineFor`, `isDogso`, `wallSlots`, `enforceFreeKickDistances`), `match.ts` (alvos da barreira), `types.ts` (`CardReason`, `freeKick.wall`). Testes: `tests/engine/arbitragem.test.ts` (11). Suíte 196/196, `npx tsc -p .` limpo. Para o VISUAL: final de `COMUNICACAO.md`.
+- Calibração: ~23 faltas, ~3,5 amarelos, vermelho direto ~0,1–0,2 por jogo (jogo brusco grave 0,4% das faltas + DOGSO raro), pênalti ~0,15/jogo.
+
+### Perguntas para o Ricardo
+1. Vermelho direto está raro (~0,1/jogo, como no futebol real). Quer mais frequente para o jogo ficar mais dramático?
+2. DOGSO na área: 80% amarelo (tentou a bola) e 20% vermelho (agarrou). Ok? (a regra manda assim, mas a divisão é minha)
+3. Barreira só em falta a ≤ 33 m do gol com 3–5 jogadores; o cobrador ainda é o jogador mais perto da bola. Quer que o cobrador seja o melhor em "Bola parada – faltas" (como no pênalti)?
+4. Vantagem, conduta violenta e outras advertências (simulação, reclamação) ficaram de fora. Quer algum agora?
+5. Segundos amarelos (~0,5–0,9 por jogo) estão altos porque as faltas se concentram nos mesmos marcadores; quer que eu distribua melhor?
+
+---
+
 ## MOTOR — sessão 2026-12-25 (manhã) — respostas de 24/12 aplicadas: Fase 9 (faltas, cartões, pênalti, acréscimos) + itens 1, 20, 21, 24, 26
 
 ### O que foi feito (tudo PROVISÓRIO salvo onde o Ricardo definiu)
