@@ -7,7 +7,7 @@ import type { FontePartida } from './fonte';
 import { t } from './i18n';
 import type { PartidaView } from './viewModel';
 import type { LojaRascunhos } from './rascunho';
-import { formatarRelogio, golRecente } from './viewModel';
+import { golRecente, tempoExibido } from './viewModel';
 import { adversarioBloqueadoAtivo } from './fontePadrao';
 import { useTelaAcesa } from './telaAcesa';
 
@@ -110,7 +110,7 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
           {partida.posse === 1 && <b className="bola-posse" title={t('posse')}>●</b>}
           <i className="cor" style={{ background: fora.cores.camisa }} />
         </span>
-        <span className="relogio" data-testid="relogio">{formatarRelogio(partida.segundos)}</span>
+        <span className="relogio" data-testid="relogio">{tempoExibido(partida.segundos, partida)}</span>
         <span className="periodo">{periodo}</span>
       </header>
 

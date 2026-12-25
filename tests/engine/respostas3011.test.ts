@@ -106,7 +106,7 @@ test('resp. 5: recuperação no intervalo de 10 a 30 pontos conforme Capacidade 
   const withRec = (v: number) => ({ ...p, attributes: { ...p.attributes, physical: { ...p.attributes.physical, recoveryCapacity: v } } }) as Player;
   assert.equal(halfTimeRecoveryOf(withRec(1)), 10);
   assert.equal(halfTimeRecoveryOf(withRec(100)), 30);
-  let s = createMatch(h, a, { seed: 2, autoPlay: true, halfLengthSeconds: 120 });
+  let s = createMatch(h, a, { seed: 2, autoPlay: true, halfLengthSeconds: 120, stoppage: false });
   s = step(s, 119.9);
   const before = new Map(s.players.map((ps) => [ps.playerId, ps.energy]));
   s = step(s, 0.2);
@@ -134,7 +134,9 @@ test('resp. 10: MatchState.stats coerente com os eventos em 90 min', () => {
     assert.ok(t.passesCompleted > 0 && t.passesFailed > 0);
     assert.ok(t.passesCompleted + t.passesFailed <= ev('pass', side));
     assert.equal(t.corners, ev('corner', side)); // escanteios: após defesa/bloqueio (resp. 04/12) e bola livre pela linha de fundo
-    assert.equal(t.fouls + t.yellowCards + t.redCards, 0);
+    assert.equal(t.fouls, ev('foul', side)); // Fase 9 (24/12)
+    assert.equal(t.yellowCards, ev('yellowCard', side));
+    assert.equal(t.redCards, ev('redCard', side));
   }
   assert.ok(Math.abs(st.home.possessionPct + st.away.possessionPct - 100) < 1e-9);
   assert.ok(st.home.possessionPct > 20 && st.home.possessionPct < 80);

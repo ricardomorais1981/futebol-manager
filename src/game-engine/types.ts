@@ -411,6 +411,8 @@ export interface BallState {
   cornerOrigin?: 'save' | 'block' | 'passDeflect' | 'interception' | 'wideDeflect' | 'loose';
   /** Fase 9: bola parada de reinício (lateral/escanteio) esperando o cobrador; só o time `side` pode dominá-la. Some quando alguém a domina. */
   restart?: { type: RestartType; side: Side };
+  /** Fase 9 (24/12): tiro livre (após falta) esperando o cobrador; só o time `side` pode dominar a bola. Campo separado de `restart` para não ampliar RestartType. */
+  freeKick?: { side: Side };
   /** Fase 6: adversário (1, PROVISÓRIO) que pressiona o portador com autoPlay. */
   presserId?: string;
   /** Resp. 5 (30/11): todos os pressionadores do portador (o 1º = presserId). Ausente = nenhum. */
@@ -421,7 +423,7 @@ export interface BallState {
   chaserIds?: string[];
 }
 
-export type MatchEventType = 'kickoff' | 'possessionChange' | 'halfTime' | 'fullTime' | 'pass' | 'reception' | 'tackle' | 'interception' | 'shot' | 'goal' | 'save' | 'substitution' | 'shotOffTarget' | 'shotBlocked' | 'throwIn' | 'goalKick' | 'corner' | 'tacticChange';
+export type MatchEventType = 'kickoff' | 'possessionChange' | 'halfTime' | 'fullTime' | 'pass' | 'reception' | 'tackle' | 'interception' | 'shot' | 'goal' | 'save' | 'substitution' | 'shotOffTarget' | 'shotBlocked' | 'throwIn' | 'goalKick' | 'corner' | 'tacticChange' | 'foul' | 'yellowCard' | 'redCard' | 'penalty';
 
 /** Fase 9: tipo de reinício de bola parada (por ora: lateral, tiro de meta, escanteio). */
 export type RestartType = 'throwIn' | 'goalKick' | 'corner';
@@ -458,6 +460,8 @@ export interface MatchConfig {
   seed: number; // semente do gerador aleatório
   /** duração de cada tempo em segundos (padrão 45*60). */
   halfLengthSeconds?: number;
+  /** Fase 9: false desliga os acréscimos (padrão: ligados — 1 min no 1º tempo, 3 min no 2º, +30 s por gol/substituição). */
+  stoppage?: boolean;
   homeSetup?: TeamSetup; // se ausente, escolha automática (4-4-2)
   awaySetup?: TeamSetup;
   /**
@@ -500,6 +504,22 @@ export interface MatchState {
   substitutions?: { home: number; away: number };
   /** playerIds que saíram por substituição (não podem voltar). */
   substitutedOut?: string[];
+  /** Fase 9 (24/12): cartões por jogador (amarelos acumulados; `red` = expulso). Ausente = ninguém tem cartão. */
+  cards?: Record<string, { yellow: number; red: boolean }>;
+  /** Fase 9: playerIds expulsos (saem de `players`; o time joga com menos, sem reposição). */
+  sentOff?: string[];
+  /** Fase 9 (3. Acréscimos): fim do 1º tempo em segundos de jogo (inclui o acréscimo); ausente até o 1º tempo acabar. */
+  firstHalfEndSeconds?: number;
+  /** Fase 9: segundos extras já somados ao acréscimo do período atual (+30 s por gol/substituição, escalados pela duração do tempo). */
+  addedExtraSeconds?: number;
+  /** Fase 9: acréscimo total anunciado do período atual (base + extras), em segundos de jogo; ausente com `noStoppage`. */
+  addedSeconds?: number;
+  /** 26 Pressão pós-perda (24/12): time que acabou de perder a bola e quando (s de jogo). */
+  lostBall?: { side: Side; t: number };
+  /** Fase 9: desliga os acréscimos (testes antigos). Cópia de MatchConfig.stoppage === false. */
+  noStoppage?: boolean;
+  /** Fase 9 (uso interno): time que sofreu gol de pênalti e deve dar a saída (consumido por `step`). */
+  kickoffPending?: Side;
 }
 
 /** Estatísticas de um time na partida (resp. 10, 30/11). */
@@ -519,7 +539,7 @@ export interface TeamMatchStats {
   interceptions: number;
   /** oportunidades criadas: posses em que o portador tinha chance de chute direto avaliada (mesmo sem chutar) */
   chancesCreated: number;
-  /** Fase 9 (ainda 0) */
+  /** Fase 9 (24/12): escanteios, faltas cometidas, cartões */
   corners: number;
   fouls: number;
   yellowCards: number;

@@ -11,8 +11,9 @@ import { PITCH_LENGTH, PITCH_WIDTH } from './types';
 
 export const MOVEMENT_PARAMS = {
   /** velocidade máxima (m/s) para atributo 1 e 100 */
-  topSpeedMin: 5.5,
-  topSpeedMax: 9.5,
+  /** 24 (24/12): peso da Velocidade máxima reduzido (faixa 5,5–9,5 → 6,3–9,0) */
+  topSpeedMin: 6.3,
+  topSpeedMax: 9.0,
   /** aceleração (m/s²) para atributo 1 e 100 */
   accelMin: 2.5,
   accelMax: 5.5,

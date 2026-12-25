@@ -12,6 +12,8 @@ export interface JogadorView {
   rotulo?: string; // posição estrutural atual, ex.: "ATA"
   nome?: string;
   energia?: number; // 0..100
+  /** Fase 9: cartões amarelos acumulados (2 = expulso e sai do campo) */
+  amarelos?: number;
 }
 
 export interface PartidaView {
@@ -39,7 +41,15 @@ export interface PartidaView {
   /** Fase 7: última finalização (trajetória em linha reta do motor, `MatchState.lastShot`), se houver */
   ultimoChute?: ChuteView;
   /** Fase 9: bola parada de reinício esperando o cobrador (`ball.restart` do motor), se houver */
-  reinicio?: { tipo: 'throwIn' | 'goalKick' | 'corner'; lado: 0 | 1 };
+  reinicio?: { tipo: 'throwIn' | 'goalKick' | 'corner' | 'freeKick'; lado: 0 | 1 };
+  /**
+   * Fase 9 (resp. 3 de 24/12): acréscimos. `duracaoTempo` = duração regulamentar de cada tempo (s);
+   * `fimPrimeiroTempo` = instante em que o 1º tempo acabou (inclui o acréscimo; ausente até acabar);
+   * `acrescimo` = acréscimo anunciado do período atual (s). Sem esses campos o relógio é o cru.
+   */
+  duracaoTempo?: number;
+  fimPrimeiroTempo?: number;
+  acrescimo?: number;
   /** partida jogando sozinha (autoPlay) */
   automatico?: boolean;
   /** estatísticas por time [casa, fora] (resp. 10 do Ricardo, 30/11); null = sem dado ("—") */
@@ -76,6 +86,21 @@ export function formatarRelogio(segundos: number): string {
   const mm = Math.floor(s / 60);
   const ss = s % 60;
   return `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+}
+
+/**
+ * Relógio exibido no formato do futebol: "45:00 +00:42" dentro do acréscimo; no 2º tempo o relógio recomeça
+ * em 45:00 (o motor soma o acréscimo do 1º tempo ao tempo de jogo; aqui só subtraímos para exibir).
+ */
+export function tempoExibido(segundos: number, p: Pick<PartidaView, 'duracaoTempo' | 'fimPrimeiroTempo'>): string {
+  const meio = p.duracaoTempo;
+  const fim1 = p.fimPrimeiroTempo;
+  if (!meio) return formatarRelogio(segundos);
+  const segundoTempo = fim1 !== undefined && segundos >= fim1;
+  const exibido = segundoTempo ? segundos - (fim1 - meio) : segundos;
+  const limite = segundoTempo ? 2 * meio : meio;
+  if (exibido <= limite) return formatarRelogio(exibido);
+  return `${formatarRelogio(limite)} +${formatarRelogio(exibido - limite)}`;
 }
 
 /** luminância relativa aproximada (0..1) de uma cor hex #rrggbb */

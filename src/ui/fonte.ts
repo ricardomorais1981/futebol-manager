@@ -61,6 +61,8 @@ export interface SituacaoSubstituicoes {
   paradas: number;
   /** ids de quem já saiu (não pode voltar) */
   sairam: string[];
+  /** Fase 9: ids de expulsos (saíram do campo sem reposição; não podem voltar nem ser trocados) */
+  expulsos?: string[];
   /** ids de quem entrou */
   entraram: string[];
   /** a parada atual já foi contada (outra troca agora não gasta parada) */

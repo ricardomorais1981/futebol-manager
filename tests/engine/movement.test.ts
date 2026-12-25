@@ -99,14 +99,14 @@ test('energia: parado fora do lance não gasta; correndo gasta; nunca sai de 0�
 
 test('relógio: intervalo aos 45 min, troca de lado, fim aos 90 min', () => {
   let s = newMatch(1);
-  s = step(s, 45 * 60 + 1);
+  s = step(s, 45 * 60 + 61); // 1º tempo + 1 min de acréscimo (24/12)
   assert.equal(s.period, 2);
   assert.ok(s.events.some((e) => e.type === 'halfTime'));
   const home = s.players.filter((p) => p.side === 'home');
   for (const p of home) assert.ok(p.pos.x > 52.5, 'casa defende o outro lado no 2º tempo');
-  s = step(s, 46 * 60);
+  s = step(s, 50 * 60);
   assert.equal(s.finished, true);
-  assert.equal(s.timeSeconds, 90 * 60);
+  assert.equal(s.timeSeconds, 90 * 60 + 60 + 180); // acréscimos: 1 min no 1º tempo e 3 min no 2º (sem gols/trocas)
   assert.ok(s.events.some((e) => e.type === 'fullTime'));
 });
 

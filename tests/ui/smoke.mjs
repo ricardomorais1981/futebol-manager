@@ -609,7 +609,7 @@ try {
     const atual = await page.evaluate(() => window.__fm.ler().jogadores.filter((j) => j.lado === 1).length);
     ok(atual === 11, `visitante com 11 em campo na escalação da IA (bloq=1)`);
     // Fase 8: IA adaptativa do visitante — avança a partida (passo manual, ~2 horas simuladas no máx.) até a IA mexer; evento aparece na lista
-    const nIA = await page.evaluate(() => { for (let i = 0; i < 60000; i++) { window.__fm.avancar(0.1); const l = window.__fm.ler(); if (l.eventos.some((e) => e.lado === 1 && (e.tipo === 'substitution' || e.tipo === 'tacticChange'))) return l.eventos.filter((e) => e.tipo === 'substitution' || e.tipo === 'tacticChange').length; if (l.periodo === 'fim') break; } return 0; });
+    const nIA = await page.evaluate(() => { for (let i = 0; i < 90000; i++) { window.__fm.avancar(0.1); const l = window.__fm.ler(); if (l.eventos.some((e) => e.lado === 1 && (e.tipo === 'substitution' || e.tipo === 'tacticChange'))) return l.eventos.filter((e) => e.tipo === 'substitution' || e.tipo === 'tacticChange').length; if (l.periodo === 'fim') break; } return 0; });
     ok(nIA > 0, `IA do visitante (bloq=1) fez troca/mudança tática em jogo (${nIA} evento(s))`);
     await page.waitForTimeout(400);
     const naLista = await page.locator('[data-testid=eventos] li.ev-substitution, [data-testid=eventos] li.ev-tacticChange').count();
@@ -628,7 +628,7 @@ try {
     // semente em que a IA muda a tática em jogo -> linhas destacadas com o valor inicial
     await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + `?bloq=1&seed=${sementes.tatica}`);
     await page.waitForSelector('canvas#campo');
-    const mudouTat = await page.evaluate(() => { for (let i = 0; i < 60000; i++) { window.__fm.avancar(0.1); const l = window.__fm.ler(); if (l.eventos.some((e) => e.tipo === 'tacticChange')) return true; if (l.periodo === 'fim') break; } return false; });
+    const mudouTat = await page.evaluate(() => { for (let i = 0; i < 90000; i++) { window.__fm.avancar(0.1); const l = window.__fm.ler(); if (l.eventos.some((e) => e.tipo === 'tacticChange')) return true; if (l.periodo === 'fim') break; } return false; });
     ok(mudouTat, `semente ${sementes.tatica} (bloq=1): IA mudou a tática em jogo`);
     await page.click('[data-testid=aba-tatica]');
     await page.click('[data-testid=tat-lado-1]');
@@ -705,7 +705,7 @@ try {
       await page.click('[data-testid=tat-aplicar]');
       const aplicada = !!(await page.$('[data-testid=tat-ok]'));
       const r = await page.evaluate(() => {
-        for (let i = 0; i < 60000; i++) { window.__fm.avancar(0.1); if (window.__fm.ler().periodo === 'fim') break; }
+        for (let i = 0; i < 90000; i++) { window.__fm.avancar(0.1); if (window.__fm.ler().periodo === 'fim') break; }
         const l = window.__fm.ler();
         return { fim: l.periodo === 'fim', chutes: l.estatisticas?.finalizacoes?.[0] ?? null, fora: l.estatisticas?.finalizacoes?.[1] ?? null };
       });
@@ -985,6 +985,40 @@ try {
     ok(deitado.base <= 390 && deitado.campo > 230 && deitado.largura <= 844, `celular deitado: campo (${Math.round(deitado.campo)} px) e controles (base ${Math.round(deitado.base)}) cabem em 844x390`);
     await page.screenshot({ path: join(shots, '33-celular-deitado.png') });
     await page.setViewportSize({ width: 1280, height: 820 });
+  }
+
+  // Fase 9 (25/12): faltas, cartões, expulsão e acréscimos na tela, com o motor
+  if (fonte === 'motor') {
+    await page.goto(pathToFileURL(join(root, 'dist/index.html')).href + '?seed=5');
+    await page.waitForSelector('canvas#campo');
+    await page.evaluate(() => window.__fm.automatico?.definir?.(true));
+    // A: avança até o acréscimo do 1º tempo e lê o relógio da tela
+    await page.evaluate(() => { const f = window.__fm; for (let i = 0; i < 40000; i++) { f.avancar(0.1); const l = f.ler(); if (l.periodo === 'primeiro' && l.segundos > l.duracaoTempo + 20) break; } });
+    await page.waitForTimeout(200);
+    const acr1 = await page.$eval('[data-testid=relogio]', (e) => e.textContent);
+    // B: avança até o 1º cartão amarelo (e a expulsão, se houver) e confere a lista
+    const r9 = await page.evaluate(() => {
+      const f = window.__fm;
+      let expulso = null, vistos = { foul: 0, yellowCard: 0, redCard: 0 }, achou = false;
+      for (let i = 0; i < 90000; i++) {
+        f.avancar(0.1);
+        const l = f.ler();
+        for (const k of Object.keys(vistos)) vistos[k] = l.eventos.filter((e) => e.tipo === k).length;
+        if (vistos.redCard > 0 && !expulso) expulso = { n: [0, 1].map((lado) => l.jogadores.filter((j) => j.lado === lado).length) };
+        achou = l.eventos.slice(-8).some((e) => e.tipo === 'yellowCard');
+        if (l.periodo === 'fim' || achou) break;
+      }
+      return { vistos, expulso };
+    });
+    await page.waitForTimeout(200);
+    console.log(`  Fase 9 na tela: relógio "${acr1}", ${JSON.stringify(r9)}`);
+    ok(r9.vistos.foul > 0 && r9.vistos.yellowCard > 0, 'Fase 9: eventos de falta e cartão amarelo chegam à lista de eventos');
+    ok(/^45:00 \+\d\d:\d\d$/.test(acr1), `Fase 9: relógio mostra o acréscimo do 1º tempo ("${acr1}")`);
+    ok(!r9.expulso || Math.min(...r9.expulso.n) === 10, 'Fase 9: expulso sai do campo (time com 10 jogadores)');
+    ok(await page.$$eval('[data-testid=eventos] li.ev-yellowCard', (l) => l.length) > 0, 'Fase 9: cartão amarelo aparece na lista de eventos da tela');
+    const est = await page.$$eval('[data-testid^=estat-] td', (t) => t.map((x) => x.textContent));
+    ok(!est.slice(-6).includes('—') , 'Fase 9: faltas/cartões no painel de estatísticas sem "—"');
+    await page.screenshot({ path: join(shots, '40-fase9-cartoes.png') });
   }
 
   // tela acesa (Wake Lock): API simulada para observar pedido/liberação; e degradação sem suporte ou com recusa

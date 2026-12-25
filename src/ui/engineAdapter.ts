@@ -20,7 +20,7 @@ export function funcaoSubstituir(): typeof substitute | undefined {
 }
 
 /** escanteios/faltas/cartões só existem com a Fase 9 do motor (hoje sempre 0 em stats) → "—" até lá */
-export const FASE9_PRONTA = false;
+export const FASE9_PRONTA = true;
 /** escanteios reais em `stats.corners` desde 02/12 (COMUNICACAO [07:40]); faltas/cartões seguem "—" (Doc. Mestre não define faltas) */
 export const ESCANTEIOS_PRONTOS = true;
 
@@ -133,6 +133,7 @@ export function paraView(s: MatchState, casa: Club, fora: Club, posseSegundos?: 
       rotulo: p.slotLabel,
       nome: s.roster?.[p.playerId]?.name,
       energia: p.energy,
+      ...(s.cards?.[p.playerId]?.yellow ? { amarelos: s.cards[p.playerId]!.yellow } : {}),
     })),
     bola: { x: s.ball.pos.x, y: PITCH_WIDTH - s.ball.pos.y, z: s.ball.z },
     clubes: [
@@ -141,6 +142,10 @@ export function paraView(s: MatchState, casa: Club, fora: Club, posseSegundos?: 
     ],
     placar: [s.score.home, s.score.away],
     segundos: s.timeSeconds,
+    // Fase 9: acréscimos (só leitura de campos do motor; ausentes = relógio cru)
+    ...(!s.noStoppage ? { duracaoTempo: s.halfLengthSeconds } : {}),
+    ...(s.addedSeconds !== undefined && !s.noStoppage ? { acrescimo: s.addedSeconds } : {}),
+    ...(s.firstHalfEndSeconds !== undefined && !s.noStoppage ? { fimPrimeiroTempo: s.firstHalfEndSeconds } : {}),
     posse: s.possession === 'home' ? 0 : s.possession === 'away' ? 1 : null,
     periodo: s.finished ? 'fim' : s.period === 1 ? 'primeiro' : 'segundo',
     ...(s.ball.carrierId ? { portadorId: s.ball.carrierId } : {}),
@@ -148,7 +153,8 @@ export function paraView(s: MatchState, casa: Club, fora: Club, posseSegundos?: 
     ...(s.ball.carrierId && s.ball.presserId ? { pressionadorId: s.ball.presserId } : {}),
     ...(s.ball.carrierId && s.ball.presserIds?.length ? { pressionadoresIds: s.ball.presserIds } : {}),
     // Fase 9: bola parada esperando o cobrador (lateral/escanteio) — só leitura de `ball.restart`
-    ...(s.ball.restart ? { reinicio: { tipo: s.ball.restart.type, lado: s.ball.restart.side === 'home' ? 0 as const : 1 as const } } : {}),
+    ...(s.ball.restart ? { reinicio: { tipo: s.ball.restart.type, lado: s.ball.restart.side === 'home' ? 0 as const : 1 as const } }
+      : s.ball.freeKick ? { reinicio: { tipo: 'freeKick' as const, lado: s.ball.freeKick.side === 'home' ? 0 as const : 1 as const } } : {}),
     ...(s.lastShot ? { ultimoChute: {
       segundos: s.lastShot.t,
       lado: s.lastShot.side === 'home' ? 0 as const : 1 as const,
@@ -206,6 +212,7 @@ export function criarFonteMotor(seed = 1, duracaoTempo?: number, automatico = fa
   };
   const situacao = (lado: 0 | 1): SituacaoSubstituicoes => ({
     trocas: subs[lado].trocas, paradas: subs[lado].paradas, sairam: [...subs[lado].sairam], entraram: [...subs[lado].entraram],
+    expulsos: (estado.sentOff ?? []).filter((id) => (lado === 0 ? casa : fora).squad.some((p) => p.id === id)),
     paradaAtualContada: subs[lado].marcha === marcha, noIntervalo: noIntervalo(),
   });
   const contarPosse = (s: MatchState, dt: number) => {
@@ -363,8 +370,9 @@ export function interpolar(a: PartidaView, b: PartidaView, f: number): PartidaVi
   return {
     ...b,
     jogadores: b.jogadores.map((j, i) => {
-      const ja = a.jogadores[i];
-      return ja && ja.id === j.id ? { ...j, x: lerp(ja.x, j.x), y: lerp(ja.y, j.y) } : j;
+      // por id (um expulso sai da lista e desloca os índices — Fase 9)
+      const ja = a.jogadores[i]?.id === j.id ? a.jogadores[i] : a.jogadores.find((x) => x.id === j.id);
+      return ja ? { ...j, x: lerp(ja.x, j.x), y: lerp(ja.y, j.y) } : j;
     }),
     bola: { ...b.bola, x: lerp(a.bola.x, b.bola.x), y: lerp(a.bola.y, b.bola.y) },
   };

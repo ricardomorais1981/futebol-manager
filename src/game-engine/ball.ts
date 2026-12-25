@@ -26,6 +26,10 @@ export const BALL_PARAMS = {
   shortPassMaxDistance: 30,
   /** desvio-padrão do erro de direção (graus) para Passe curto 1 e 100 */
   shortPassAngleSdMax: 8,
+  /** 21 (24/12): chance de passe mal batido (erro grande de direção) para Passe curto 1 e 100; PROVISÓRIO */
+  shortPassMishitMax: 0.5,
+  shortPassMishitMin: 0.03,
+  shortPassMishitAngleDeg: 70,
   shortPassAngleSdMin: 1,
   /** desvio-padrão do erro relativo de força para Passe curto 1 e 100 */
   shortPassSpeedSdMax: 0.15,
@@ -245,13 +249,17 @@ export function applyShortPass(s: MatchState, fromId: string, toId: string): voi
   const angErr = (nextGaussian(rng) * lerp(BALL_PARAMS.shortPassAngleSdMax, BALL_PARAMS.shortPassAngleSdMin, attr) * Math.PI) / 180;
   const speedErr = 1 + nextGaussian(rng) * lerp(BALL_PARAMS.shortPassSpeedSdMax, BALL_PARAMS.shortPassSpeedSdMin, attr);
   s.rngState = rng.state;
-  const ang = Math.atan2(dy, dx) + angErr;
+  const mishit = nextFloat(rng) < lerp(BALL_PARAMS.shortPassMishitMax, BALL_PARAMS.shortPassMishitMin, attr);
+  const mishitErr = mishit ? ((nextFloat(rng) < 0.5 ? -1 : 1) * (0.45 + 0.55 * nextFloat(rng)) * BALL_PARAMS.shortPassMishitAngleDeg * Math.PI) / 180 : 0;
+  s.rngState = rng.state;
+  const ang = Math.atan2(dy, dx) + angErr + mishitErr;
   const v0 = launchSpeedFor(d, BALL_PARAMS.shortPassArrivalSpeed) * speedErr;
   s.ball = {
     pos: { ...s.ball.pos },
     vel: { x: Math.cos(ang) * v0, y: Math.sin(ang) * v0 },
     z: 0,
-    intendedReceiverId: toId,
+    // passe mal batido: o companheiro não "lê" a intenção — a bola vira disputa (21, 24/12)
+    ...(mishit ? {} : { intendedReceiverId: toId }),
     passerId: fromId,
     passTime: s.timeSeconds,
     lastTouchSide: from.side,
@@ -396,7 +404,8 @@ export function advanceBall(s: MatchState, dt: number): PlayerMatchState | undef
   let bestD: number = BALL_PARAMS.controlRadius;
   for (const ps of s.players) {
     if (ps.playerId === b.passerId && s.timeSeconds - (b.passTime ?? -Infinity) < BALL_PARAMS.passerIgnoreSeconds) continue;
-    if (b.restart && ps.side !== b.restart.side) continue; // bola parada: só o time que cobra domina
+    if (b.restart && ps.side !== b.restart.side) continue;
+    if (b.freeKick && ps.side !== b.freeKick.side) continue; // tiro livre (Fase 9) // bola parada: só o time que cobra domina
     const d = Math.hypot(ps.pos.x - b.pos.x, ps.pos.y - b.pos.y);
     if (d <= bestD && ballSpeed <= maxControlSpeedOf(s.roster[ps.playerId]!)) {
       best = ps;
@@ -423,7 +432,7 @@ export function advanceBall(s: MatchState, dt: number): PlayerMatchState | undef
         }
       }
     }
-    const takingRestart = !!b.restart;
+    const takingRestart = !!b.restart || !!b.freeKick;
     attachBall(s, best);
     if (takingRestart) {
       // Cobrador para sobre a bola: sem isso o embalo levava a bola para fora de novo (no canto, lateral e

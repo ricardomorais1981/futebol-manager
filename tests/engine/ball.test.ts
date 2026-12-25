@@ -150,7 +150,8 @@ test('plausibilidade: 10 min com passes curtos repetidos — sem NaN, bola no ca
     if (b.carrierId) assert.equal(s.players.find((p) => p.playerId === b.carrierId)!.side, s.possession);
     for (const p of s.players) assert.ok(Number.isFinite(p.pos.x + p.pos.y + p.energy));
   }
-  assert.ok(passes > 20 && receptions > 20, `passes ${passes}, domínios ${receptions}`);
+  // 24/12: passe mal batido (21) deixa a bola sem destinatário; menos passes consecutivos neste cenário
+  assert.ok(passes > 8 && receptions > 8, `passes ${passes}, domínios ${receptions}`);
 });
 
 import { setPossession } from '../../src/game-engine/index';

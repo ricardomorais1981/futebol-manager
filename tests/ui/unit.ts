@@ -1,6 +1,6 @@
 // Testes de unidade da camada visual (sem navegador). Uso: npx tsx tests/ui/unit.ts
 import assert from 'node:assert/strict';
-import { formatarRelogio, corContraste } from '../../src/ui/viewModel';
+import { formatarRelogio, corContraste, tempoExibido } from '../../src/ui/viewModel';
 import { calcularEscala, PROPORCAO, distanciaCor, posicaoBolaDesenho, trajetoriaPasse } from '../../src/ui/pitch';
 import { interpolar, paraView, criarFonteMotor, estatisticasView } from '../../src/ui/engineAdapter';
 import { criarPartidaDemo } from '../../src/ui/demoState';
@@ -15,6 +15,16 @@ import { percentualPosse, faixaEnergia, eventoRecente, golRecente, opacidadeChut
 assert.equal(formatarRelogio(0), '00:00');
 assert.equal(formatarRelogio(61.9), '01:01');
 assert.equal(formatarRelogio(90 * 60), '90:00');
+// Fase 9: acréscimos (1º tempo acabou em 46:00 → o 2º recomeça exibindo 45:00)
+{
+  const p = { duracaoTempo: 2700, fimPrimeiroTempo: 2760 };
+  assert.equal(tempoExibido(100, { duracaoTempo: 2700 }), '01:40');
+  assert.equal(tempoExibido(2730, { duracaoTempo: 2700 }), '45:00 +00:30');
+  assert.equal(tempoExibido(2760, p), '45:00');
+  assert.equal(tempoExibido(2760 + 600, p), '55:00');
+  assert.equal(tempoExibido(2760 + 2700 + 90, p), '90:00 +01:30');
+  assert.equal(tempoExibido(125, {}), '02:05'); // sem acréscimos: relógio cru
+}
 assert.equal(corContraste('#ffffff'), '#111111');
 assert.equal(corContraste('#0a2a6a'), '#ffffff');
 assert.ok(distanciaCor('#2e7d32', '#2e7d32') === 0);
@@ -97,9 +107,14 @@ assert.ok(eventoRecente(10, 10) && eventoRecente(10, 12.9));
 assert.ok(!eventoRecente(10, 13) && !eventoRecente(10, 9));
 // adaptador: passe curto preenche destinatarioId enquanto a bola está livre
 {
-  const f = criarFonteMotor(3);
-  f.passeCurto!();
-  const v = f.ler();
+  // 21 (24/12): passe "mal batido" não tem destinatário; procura uma semente com passe normal
+  let v!: ReturnType<ReturnType<typeof criarFonteMotor>['ler']>;
+  for (let sem = 3; sem < 20; sem++) {
+    const f = criarFonteMotor(sem);
+    f.passeCurto!();
+    v = f.ler();
+    if (v.destinatarioId) break;
+  }
   assert.ok(v.destinatarioId && !v.portadorId, 'destinatário do passe na view');
   assert.ok(v.eventos!.some((e) => e.tipo === 'pass' && e.lado !== undefined), 'evento de passe com tipo e lado');
 }
@@ -131,7 +146,7 @@ assert.ok(!eventoRecente(10, 13) && !eventoRecente(10, 9));
     const v = f.ler();
     passos++;
     if (v.portadorId) comPortador++;
-    if (v.reinicio) { comReinicio++; assert.ok(['throwIn', 'goalKick', 'corner'].includes(v.reinicio.tipo) && (v.reinicio.lado === 0 || v.reinicio.lado === 1), 'reinício válido'); }
+    if (v.reinicio) { comReinicio++; assert.ok(['throwIn', 'goalKick', 'corner', 'freeKick'].includes(v.reinicio.tipo) && (v.reinicio.lado === 0 || v.reinicio.lado === 1), 'reinício válido'); }
     if (v.pressionadorId) comPressao++;
     if (trajetoriaPasse(v)) comTrajetoria++;
     // gol novo neste quadro (contagem; não depende do arredondamento dos passos de 0,1 s)
@@ -146,7 +161,7 @@ assert.ok(!eventoRecente(10, 13) && !eventoRecente(10, 9));
       const c = v.ultimoChute;
       resultadosChute.set(c.resultado, (resultadosChute.get(c.resultado) ?? 0) + 1);
       assert.ok([c.de.x, c.de.y, c.para.x, c.para.y].every(Number.isFinite), 'trajetória sem NaN');
-      assert.ok(v.eventos!.some((e) => e.tipo === 'shot' && e.segundos === c.segundos), 'trajetória tem evento shot no mesmo instante');
+      assert.ok(v.eventos!.some((e) => (e.tipo === 'shot' || e.tipo === 'penalty') && e.segundos === c.segundos), 'trajetória tem evento shot (ou penalty) no mesmo instante');
     }
     if (passos % 60 === 0) for (const j of v.jogadores) {
       assert.ok(Number.isFinite(j.x) && Number.isFinite(j.y) && j.energia! >= 0 && j.energia! <= 100, `jogador válido aos ${v.segundos}s`);
@@ -167,6 +182,38 @@ assert.ok(!eventoRecente(10, 13) && !eventoRecente(10, 9));
   assert.equal(gols, n('goal'), 'todo gol foi destacado');
   console.log(`  placar ${v.placar[0]}–${v.placar[1]}, ${n('shot')} finalizações, ${n('save')} defesas`);
   assert.ok(n('pass') > 100 && comTrajetoria > 0 && comPressao > 0);
+}
+// Fase 9 (25/12): faltas, cartões, expulsão e acréscimos pela interface (partidas completas, jogo automático)
+{
+  let faltas = 0, amarelos = 0, vermelhos = 0, expulsosVistos = 0, penaltis = 0, comAcrescimo = 0, comAmarelo = 0;
+  for (const semente of [3, 5, 8]) {
+    const f = criarFonteMotor(semente, undefined, true);
+    const sub = f.substituicoes!;
+    let max1 = '', ultimo = '';
+    while (!f.terminou()) {
+      f.avancar(2);
+      const v = f.ler();
+      ultimo = tempoExibido(v.segundos, v);
+      if (v.periodo === 'primeiro' && ultimo.includes('+')) max1 = ultimo;
+      if (v.jogadores.some((j) => (j.amarelos ?? 0) > 0)) comAmarelo++;
+      for (const lado of [0, 1] as const) {
+        const ex = sub.situacao(lado).expulsos ?? [];
+        if (ex.length) { expulsosVistos++; assert.ok(v.jogadores.filter((j) => j.lado === lado).length === 11 - ex.length, 'expulso sai de campo (time com menos)'); assert.ok(v.jogadores.every((j) => !ex.includes(j.id))); }
+      }
+    }
+    const v = f.ler();
+    const est = v.estatisticas!;
+    faltas += (est.faltas[0] ?? 0) + (est.faltas[1] ?? 0);
+    amarelos += (est.cartoesAmarelos[0] ?? 0) + (est.cartoesAmarelos[1] ?? 0);
+    vermelhos += (est.cartoesVermelhos[0] ?? 0) + (est.cartoesVermelhos[1] ?? 0);
+    penaltis += v.eventos!.filter((e) => e.tipo === 'penalty').length;
+    assert.ok(v.acrescimo !== undefined && v.fimPrimeiroTempo !== undefined && v.fimPrimeiroTempo > v.duracaoTempo!, 'acréscimo do 1º tempo publicado');
+    assert.ok(/^90:00 \+\d\d:\d\d$/.test(ultimo) || ultimo === '90:00', `relógio no fim em acréscimo: ${ultimo}`);
+    if (max1) comAcrescimo++;
+    assert.ok(/^45:00 \+/.test(max1), `relógio do 1º tempo em acréscimo: "${max1}"`);
+  }
+  console.log(`  Fase 9: 3 jogos, faltas ${faltas}, amarelos ${amarelos}, vermelhos ${vermelhos}, pênaltis ${penaltis}, expulsões vistas ${expulsosVistos}, quadros com amarelo ${comAmarelo}, 1º tempo com acréscimo em ${comAcrescimo}/3`);
+  assert.ok(faltas > 15 && comAcrescimo === 3);
 }
 // alternar o jogo automático em jogo (setAutoPlay) e manter no reinício
 {
@@ -218,8 +265,9 @@ assert.deepEqual(normalizarIndividual({ withBall: {}, withoutBall: { dropBack: 3
   const est = f.ler().estatisticas!;
   assert.equal(est.origem, 'motor');
   assert.equal(typeof est.escanteios[0], 'number', 'escanteios reais do motor (stats.corners)');
-  assert.equal(est.faltas[0], null, 'faltas/cartões ainda "—" (Doc. Mestre não define faltas)');
-  assert.equal(est.cartoesAmarelos[0], null);
+  assert.equal(typeof est.faltas[0], 'number', 'faltas reais do motor (Fase 9, stats.fouls)');
+  assert.equal(typeof est.cartoesAmarelos[1], 'number');
+  assert.equal(typeof est.cartoesVermelhos[0], 'number');
   f.reiniciar();
   assert.equal(sub.situacao(0).trocas, 0, 'reiniciar zera as trocas');
 }

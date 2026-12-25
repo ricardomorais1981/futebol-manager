@@ -223,7 +223,8 @@ export function Escalacao({ esc, aoAplicar, subs, emCampo, energiaDe, emAndament
           <ul className="esc-reservas" data-testid="esc-reservas">
             {reservas.map((p) => (
               <li key={p.id}><button type="button" className="clicavel" title={t('verFicha')} onClick={() => setFichaId(p.id)}><span className="num">{p.shirtNumber}</span> {p.name} <span className="idade">{p.age} {t('anos')}</span>
-                {emAndamento && subs?.situacao(lado).sairam.includes(p.id) && <span className="saiu" data-testid="esc-saiu"> ({t('substituido')})</span>}</button></li>
+                {emAndamento && subs?.situacao(lado).sairam.includes(p.id) && <span className="saiu" data-testid="esc-saiu"> ({t('substituido')})</span>}
+                {emAndamento && subs?.situacao(lado).expulsos?.includes(p.id) && <span className="saiu" data-testid="esc-expulso"> ({t('expulso')})</span>}</button></li>
             ))}
           </ul>
           <p className="nota">{t('notaEscalacao')}</p>

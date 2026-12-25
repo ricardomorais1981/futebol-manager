@@ -24,6 +24,7 @@ import { MOVEMENT_PARAMS } from './movement';
 import { applyCollectiveInstructions, individualShiftX, TACTICS_PARAMS, validateCollectiveInstructions, validateIndividualInstructions } from './tactics';
 import { advanceBall, applyShortPass, attachBall, carrySpeedFactorOf } from './ball';
 import { GK_POSITIONING_PARAMS, goalkeeperPositioningOf, goalkeeperPositioningTarget } from './shooting';
+import { addStoppage } from './fouls';
 import { anticipateReactionFactor, carrierDecision, carryTarget, choosePressers, individualOffBallTarget, looseBallChasers, tryTackle } from './decisions';
 
 function getPlayer(state: MatchState, id: string): Player {
@@ -76,10 +77,21 @@ export function targetFor(state: MatchState, ps: PlayerMatchState, cache?: Shape
   const shift = individualShiftX(setup.individualInstructions?.[ps.playerId], withBall);
   const base = shape[index]!;
   const pt = shift ? { x: Math.max(TACTICS_PARAMS.minX, Math.min(TACTICS_PARAMS.maxX, base.x + shift)), y: base.y } : base;
-  return attacksPositiveX(ps.side, state.period)
+  const abs = attacksPositiveX(ps.side, state.period)
     ? { x: pt.x, y: pt.y }
     : { x: PITCH_LENGTH - pt.x, y: PITCH_WIDTH - pt.y };
+  // 1 (24/12): o bloco acompanha a bola — desliza metade do deslocamento dela no comprimento e um quarto na largura
+  // (PROVISÓRIO; só com autoPlay; goleiro fica fora)
+  if (state.autoPlay && BLOCK_FOLLOW.enabled && !ps.isGoalkeeper) {
+    const dx = BLOCK_FOLLOW.lengthShare * (state.ball.pos.x - PITCH_LENGTH / 2);
+    const dy = BLOCK_FOLLOW.widthShare * (state.ball.pos.y - PITCH_WIDTH / 2);
+    return { x: Math.max(1, Math.min(PITCH_LENGTH - 1, abs.x + dx)), y: Math.max(1, Math.min(PITCH_WIDTH - 1, abs.y + dy)) };
+  }
+  return abs;
 }
+
+/** 1 Bloco acompanhando a bola (resp. 24/12). PROVISÓRIO. */
+export const BLOCK_FOLLOW = { enabled: true, lengthShare: 0.35, widthShare: 0.175 };
 
 function buildPlayers(club: Club, side: Side, setup: TeamSetup): PlayerMatchState[] {
   return setup.slotsWithBall.map((id) => {
@@ -149,10 +161,19 @@ export function createMatch(home: Club, away: Club, config: MatchConfig): MatchS
     ),
     rngState: rng.state,
     autoPlay: config.autoPlay ?? false,
+    ...(config.stoppage === false ? { noStoppage: true } : { addedSeconds: (STOPPAGE_PARAMS.firstHalfSeconds * (config.halfLengthSeconds ?? 2700)) / 2700 }),
   };
   placeAtTargets(state);
   if (state.autoPlay) kickoffBall(state, 'home');
   return state;
+}
+
+/** Após um gol: saída de bola do time que sofreu (PROVISÓRIO). */
+function kickoffAfterGoal(s: MatchState, conceded: Side) {
+  s.possession = conceded;
+  placeAtTargets(s);
+  kickoffBall(s, conceded);
+  s.events.push({ t: s.timeSeconds, type: 'kickoff', side: conceded, text: 'Saída de bola' });
 }
 
 /**
@@ -251,6 +272,7 @@ export function setPossession(state: MatchState, side: Side | null): MatchState 
 /** Muda a posse no próprio estado (uso interno): tempos de reação + evento. */
 function applyPossession(s: MatchState, side: Side | null) {
   if (s.possession === side) return;
+  if (s.possession) s.lostBall = { side: s.possession, t: s.timeSeconds }; // 26: pressão pós-perda
   s.possession = side;
   // 89 Antecipar a jogada: quem fica sem a bola reage mais rápido à transição (1 = sem instrução)
   for (const ps of s.players) ps.reactionTimer = reactionTimeOf(getPlayer(s, ps.playerId)) * anticipateReactionFactor(s, ps, side);
@@ -335,11 +357,7 @@ function advance(s: MatchState, dt: number) {
     const newEv = s.events.slice(nEv);
     if (newEv.some((e) => e.type === 'goal')) {
       // Fase 7 (PROVISÓRIO): após o gol, saída do time que sofreu (TODO Fase 9: reinício completo)
-      const conceded: Side = carrier.side === 'home' ? 'away' : 'home';
-      s.possession = conceded;
-      placeAtTargets(s);
-      kickoffBall(s, conceded);
-      s.events.push({ t: s.timeSeconds, type: 'kickoff', side: conceded, text: 'Saída de bola' });
+      kickoffAfterGoal(s, carrier.side === 'home' ? 'away' : 'home');
     } else if (newEv.some((e) => e.type === 'shotBlocked')) {
       applyPossession(s, null); // 7.4: rebote do bloqueio = bola livre
     } else if (newEv.some((e) => e.type === 'save' || e.type === 'shotOffTarget')) {
@@ -354,7 +372,12 @@ function advance(s: MatchState, dt: number) {
       for (const pr of prs) {
         const presser = s.players.find((p) => p.playerId === pr.id)!;
         if (tryTackle(s, carrier, presser, dt)) {
-          applyPossession(s, null);
+          if (s.kickoffPending) {
+            // pênalti convertido (Fase 9): saída de quem sofreu o gol
+            const conceded = s.kickoffPending;
+            s.kickoffPending = undefined;
+            kickoffAfterGoal(s, conceded);
+          } else applyPossession(s, s.ball.freeKick ? s.ball.freeKick.side : s.ball.carrierId ? s.players.find((p) => p.playerId === s.ball.carrierId)?.side ?? null : null); // falta: tiro livre / goleiro com a bola
           break;
         }
       }
@@ -407,7 +430,21 @@ function advance(s: MatchState, dt: number) {
   }
   const got = advanceBall(s, dt);
   if (got) applyPossession(s, got.side);
-  else if (s.ball.restart && s.possession !== s.ball.restart.side) applyPossession(s, s.ball.restart.side); // Fase 9: lateral/escanteio
+  else if (s.ball.restart && s.possession !== s.ball.restart.side) applyPossession(s, s.ball.restart.side);
+  else if (s.ball.freeKick && s.possession !== s.ball.freeKick.side) applyPossession(s, s.ball.freeKick.side); // Fase 9: tiro livre // Fase 9: lateral/escanteio
+}
+
+/** Escala dos acréscimos (24/12): 1 min no 1º tempo e 3 min no 2º para tempos de 45 min; proporcional se o tempo for menor. */
+export const STOPPAGE_PARAMS = { firstHalfSeconds: 60, secondHalfSeconds: 180, perEventSeconds: 30 } as const;
+
+/** Instante (s de jogo) em que o período atual termina, já com o acréscimo. */
+export function periodEndOf(s: MatchState): number {
+  const half = s.halfLengthSeconds;
+  if (s.noStoppage) return half * s.period;
+  const scale = half / 2700;
+  const base = (s.period === 1 ? STOPPAGE_PARAMS.firstHalfSeconds : STOPPAGE_PARAMS.secondHalfSeconds) * scale;
+  const start = s.period === 1 ? 0 : (s.firstHalfEndSeconds ?? half);
+  return start + half + base + (s.addedExtraSeconds ?? 0);
 }
 
 /** Avança a partida dtSeconds (subdivide em passos de até 0,1 s). Puro e determinístico. */
@@ -416,7 +453,7 @@ export function step(state: MatchState, dtSeconds: number): MatchState {
   const s = cloneState(state);
   let remaining = dtSeconds;
   while (remaining > 1e-9 && !s.finished) {
-    const periodEnd = s.halfLengthSeconds * s.period;
+    const periodEnd = periodEndOf(s);
     const dt = Math.min(remaining, MOVEMENT_PARAMS.maxSubstep, periodEnd - s.timeSeconds);
     advance(s, dt);
     remaining -= dt;
@@ -425,6 +462,9 @@ export function step(state: MatchState, dtSeconds: number): MatchState {
       // TODO Fase 9: acréscimos, intervalo, recuperação de energia no intervalo.
       if (s.period === 1) {
         s.events.push({ t: s.timeSeconds, type: 'halfTime', text: 'Fim do 1º tempo' });
+        s.firstHalfEndSeconds = s.timeSeconds;
+        s.addedExtraSeconds = 0;
+        if (!s.noStoppage) s.addedSeconds = (STOPPAGE_PARAMS.secondHalfSeconds * s.halfLengthSeconds) / 2700;
         applyHalfTimeRecovery(s);
         s.period = 2;
         s.possession = 'away';
@@ -511,6 +551,7 @@ export function substitute(state: MatchState, side: Side, outId: string, inPlaye
   for (const k of ['presserId', 'intendedReceiverId', 'passerId'] as const) if (s.ball[k] === outId) s.ball[k] = inId;
   if (s.ball.presserIds) s.ball.presserIds = s.ball.presserIds.map((id) => (id === outId ? inId : id));
   s.substitutedOut = [...(state.substitutedOut ?? []), outId];
+  addStoppage(s);
   const cnt = s.substitutions ?? { home: 0, away: 0 };
   s.substitutions = { ...cnt, [side]: cnt[side] + 1 };
   s.events.push({ t: s.timeSeconds, type: 'substitution', side, text: `Substituição: ${state.roster[outId]?.name ?? outId} → ${inPlayer.name}` });

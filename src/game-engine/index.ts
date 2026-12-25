@@ -2,7 +2,7 @@ export * from './types';
 export { ATTRIBUTE_LABELS_PT, GOALKEEPER_ATTRIBUTE_LABELS_PT, computeProfessionalism } from './attributes';
 export { createDemoClubs, generateClub } from './clubs';
 export { FORMATIONS, FORMATION_IDS, autoSelectLineup, autoTeamSetup, validateTeamSetup, withFormationWithoutBall } from './formations';
-export { createMatch, step, setPossession, setCollectiveInstructions, setIndividualInstructions, setPlayerIndividualInstructions, targetFor, giveBall, shortPass, setAutoPlay, substitute, setLooseBallChasers, CENTER_CIRCLE_RADIUS, emptyTeamStats, applyHalfTimeRecovery, halfTimeRecoveryOf, HALF_TIME_RECOVERY } from './match';
+export { createMatch, step, setPossession, setCollectiveInstructions, setIndividualInstructions, setPlayerIndividualInstructions, targetFor, giveBall, shortPass, setAutoPlay, substitute, setLooseBallChasers, CENTER_CIRCLE_RADIUS, emptyTeamStats, periodEndOf, STOPPAGE_PARAMS, applyHalfTimeRecovery, halfTimeRecoveryOf, HALF_TIME_RECOVERY } from './match';
 export {
   DECISION_PARAMS,
   decisionHoldSecondsOf,
@@ -83,3 +83,4 @@ export {
 export { DETAILED_POSITIONS, DETAILED_POSITION_LABELS_PT, SECTOR_OF_POSITION, detailedPositionsOf, detailedPositionOfSlot, positionExperienceOf, type DetailedPosition } from './positions';
 export { aiChooseFormation, aiTeamSetup, formationFitOf } from './ai';
 export { AI_MANAGER_PARAMS, aiManagerInit, aiManagerReview, aiPlanScore, aiTacticReaction, aiChooseSubstitutions, simulateAiVsAi, type AiManagerMemory, type AiManagerAction, type AiManagerReason } from './ai-manager';
+export { FOUL_PARAMS, foulChance, inDefendedBox, resolveFoul, addStoppage } from './fouls';

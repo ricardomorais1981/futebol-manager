@@ -23,7 +23,7 @@ export function Substituicoes({ subs, clube, lado, emCampo, aoSubstituir, posica
   const nome = (id: string) => { const p = clube.squad.find((q) => q.id === id); return p ? `${p.shirtNumber} · ${p.name}` : id; };
   const emCampoSet = new Set(emCampo);
   const saem = emCampo.filter((id) => clube.squad.some((p) => p.id === id));
-  const entram = clube.squad.filter((p) => !emCampoSet.has(p.id) && !sit.sairam.includes(p.id)).map((p) => p.id);
+  const entram = clube.squad.filter((p) => !emCampoSet.has(p.id) && !sit.sairam.includes(p.id) && !(sit.expulsos ?? []).includes(p.id)).map((p) => p.id);
   const [sai, setSai] = useState<string>('');
   const [entra, setEntra] = useState<string>('');
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);

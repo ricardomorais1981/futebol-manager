@@ -15,6 +15,7 @@
 import { BALL_PARAMS, PASS_PARAMS, RESTART_PARAMS, applyLongBall, applyShortPass, attachBall, ballOutOfPlay, launchBall, launchTargetFor } from './ball';
 import { wideShareOf, gkPositioningZOffset, SHOOTING_PARAMS, SHOT_TRAJECTORY_PARAMS, shotTargetPoint, shotBlocker, reboundVelocity, goalkeeperParryChance, typicalXg, goalkeeperReachOf, chanceQuality, goalkeeperCoverage, finisherRating, geometricInputs, goalProbability, goalkeeperRating } from './shooting';
 import { maxSpeedOf } from './movement';
+import { inDefendedBox, foulChance, resolveFoul, addStoppage } from './fouls';
 import { TACTICS_PARAMS } from './tactics';
 import { createRng, nextFloat, nextGaussian } from './rng';
 import { PITCH_LENGTH, PITCH_WIDTH, type TeamSetup, type IndividualInstructions, type IndividualWithBallKey, type IndividualWithoutBallKey, type MatchState, type Player, type PlayerMatchState, type ShotOutcome, type Side, type Vec2, type WithBallInstructionKey, type WithoutBallInstructionKey } from './types';
@@ -22,6 +23,8 @@ import { PITCH_LENGTH, PITCH_WIDTH, type TeamSetup, type IndividualInstructions,
 export const DECISION_PARAMS = {
   /** tempo (s) com a bola antes de decidir, para Tomada de decisão 1 e 100 */
   holdSecondsMax: 2.5,
+  /** 20 (24/12): Tomada de decisão só acelera a decisão com adversário a ≤ esta distância (m); com espaço, segue conduzindo (holdSecondsMax) */
+  pressedDistance: 3.5,
   holdSecondsMin: 0.8,
   /** sem boa opção, reavalia depois deste intervalo (s) */
   recheckSeconds: 0.5,
@@ -219,7 +222,7 @@ function individualOf(s: MatchState, ps: PlayerMatchState): IndividualInstructio
  */
 export function individualOffBallTarget(s: MatchState, ps: PlayerMatchState, target: Vec2): Vec2 {
   const ins = individualOf(s, ps);
-  if (!ins || s.ball.restart || s.ball.kickoff) return target;
+  if (!ins || s.ball.restart || s.ball.freeKick || s.ball.kickoff) return target;
   const K = DESCRIBED_INSTRUCTION_PARAMS;
   if (s.possession === ps.side) {
     const build = ins.withBall?.dropToBuildUp ?? 0;
@@ -349,6 +352,12 @@ export function attackDirection(side: Side, period: 1 | 2): 1 | -1 {
   return (side === 'home') === (period === 1) ? 1 : -1;
 }
 
+function nearestOpponentDistance(s: MatchState, ps: PlayerMatchState): number {
+  let d = Infinity;
+  for (const q of s.players) if (q.side !== ps.side && !q.isGoalkeeper) d = Math.min(d, dist(q.pos, ps.pos));
+  return d;
+}
+
 /** Tempo (s) que o portador leva para decidir (Tomada de decisão). PROVISÓRIO. */
 export function decisionHoldSecondsOf(p: Player): number {
   return lerp(DECISION_PARAMS.holdSecondsMax, DECISION_PARAMS.holdSecondsMin, p.attributes.mental.decisionMaking);
@@ -438,7 +447,12 @@ export function carrierDecision(s: MatchState, carrier: PlayerMatchState): strin
     // 74 Jogar de primeira: decide mais rápido depois de dominar
     const K = DESCRIBED_INSTRUCTION_PARAMS;
     const oneTouch = Math.max(K.oneTouchMinFactor, 1 - K.oneTouchHoldPerLevel * (individualOf(s, carrier)?.withBall?.oneTouchPlay ?? 0));
-    b.nextDecisionAt = s.timeSeconds + decisionHoldSecondsOf(pl) * f * oneTouch;
+    // 20: com espaço livre o jogador segue conduzindo (tempo máximo) independente da Tomada de decisão
+    const free = nearestOpponentDistance(s, carrier) > DECISION_PARAMS.pressedDistance;
+    b.nextDecisionAt = s.timeSeconds + (free ? DECISION_PARAMS.holdSecondsMax : decisionHoldSecondsOf(pl)) * f * oneTouch;
+  } else if (b.nextDecisionAt > s.timeSeconds && nearestOpponentDistance(s, carrier) <= DECISION_PARAMS.pressedDistance) {
+    // 20: ao ser pressionado decide no seu tempo de decisão (contado desde que dominou a bola)
+    b.nextDecisionAt = Math.min(b.nextDecisionAt, (b.carrierSince ?? s.timeSeconds) + decisionHoldSecondsOf(pl));
   }
   if (s.timeSeconds + 1e-9 < b.nextDecisionAt) return undefined;
   if (tryShot(s, carrier)) return undefined;
@@ -603,7 +617,8 @@ export function looseBallChasers(s: MatchState): Map<string, Vec2> {
     const cands: { id: string; prio: number; pt: Vec2 }[] = [];
     for (const ps of s.players) {
       if (ps.side !== side || ps.isGoalkeeper) continue;
-      if (b.restart && b.restart.side !== side) continue; // Fase 9: bola parada, só o time que cobra busca
+      if (b.restart && b.restart.side !== side) continue;
+      if (b.freeKick && b.freeKick.side !== side) continue; // tiro livre (Fase 9) // Fase 9: bola parada, só o time que cobra busca
       if (ps.playerId === b.passerId && s.timeSeconds - (b.passTime ?? -Infinity) < BALL_PARAMS.passerIgnoreSeconds) continue;
       // passe adversário em curso: só parte para interceptar depois de "ler" o passe (Antecipação)
       if (passerSide && ps.side !== passerSide && sincePass < passReadSecondsOf(s.roster[ps.playerId]!) * closeLanesFactor(s, ps)) continue;
@@ -614,7 +629,7 @@ export function looseBallChasers(s: MatchState): Map<string, Vec2> {
     cands.sort((x, y) => x.prio - y.prio);
     for (const c of cands.slice(0, n)) res.set(c.id, c.pt);
     // 83 Segundas bolas: na sobra, vai também quem tem a instrução e está perto de onde a bola vai estar
-    if (b.intendedReceiverId || b.restart || b.kickoff) continue;
+    if (b.intendedReceiverId || b.restart || b.freeKick || b.kickoff) continue;
     for (const c of cands.slice(n)) {
       const ps = s.players.find((p) => p.playerId === c.id)!;
       const level = individualOf(s, ps)?.withBall?.secondBalls ?? 0;
@@ -650,7 +665,11 @@ export function choosePressers(s: MatchState, carrier: PlayerMatchState): { id: 
   const defSide: Side = carrier.side === 'home' ? 'away' : 'home';
   const pkey = (['pressOnDefenders', 'midPressIntensity', 'defPressIntensity'] as const)[thirdOf(s, carrier)];
   const delta = withoutBallLevel(s, defSide, pkey); // nível − 5
-  const n = maxPressersForLevel(delta + 5);
+  // 26 Pressão pós-perda (24/12): logo depois de perder a bola, mais jogadores pressionam quem a recuperou (PROVISÓRIO)
+  const cp = (defSide === 'home' ? s.homeSetup : s.awaySetup).instructions?.withoutBall.counterPress ?? 5;
+  const lost = s.lostBall;
+  const extra = lost && lost.side === defSide && s.timeSeconds - lost.t < 3 + 0.4 * cp ? Math.min(3, Math.max(0, Math.round((cp - 3) / 2))) : 0;
+  const n = maxPressersForLevel(delta + 5) + extra;
   const own = (ps: PlayerMatchState) => individualOf(s, ps)?.withoutBall?.pressCarrier ?? 0;
   const forced = s.players.some((p) => p.side === defSide && !p.isGoalkeeper && own(p) > 0);
   if (n <= 0 && !forced) return [];
@@ -705,7 +724,17 @@ export function tryTackle(s: MatchState, carrier: PlayerMatchState, presser: Pla
   let ok = false;
   const shield = Math.max(0, 1 - DESCRIBED_INSTRUCTION_PARAMS.shieldBallPerLevel * (individualOf(s, carrier)?.withBall?.shieldBall ?? 0));
   if (attempt) ok = nextFloat(rng) < tackleChance(s.roster[presser.playerId]!, s.roster[carrier.playerId]!) * tackleFatigueFactor(presser.energy) * shield;
+  // Fase 9 (24/12): desarme que falha pode virar falta (mais chance com Intensidade da pressão e Agressividade)
+  let foul = false;
+  if (attempt && !ok) {
+    const pkey = (['pressOnDefenders', 'midPressIntensity', 'defPressIntensity'] as const)[thirdOf(s, carrier)];
+    foul = nextFloat(rng) < foulChance(s.roster[presser.playerId]!.attributes.mental.competitiveAggression, withoutBallLevel(s, presser.side, pkey), inDefendedBox(carrier.pos, attackDirection(carrier.side, s.period)));
+  }
   s.rngState = rng.state;
+  if (foul) {
+    resolveFoul(s, carrier, presser);
+    return true;
+  }
   if (!ok) return false;
   if (s.stats) s.stats[presser.side].tackles++;
   const ang = Math.atan2(presser.pos.y - carrier.pos.y, presser.pos.x - carrier.pos.x);
@@ -839,6 +868,7 @@ export function tryShot(s: MatchState, carrier: PlayerMatchState): ShotOutcome |
   });
   if (outcome === 'goal') {
     s.score[carrier.side]++;
+    addStoppage(s);
     s.events.push({ t: s.timeSeconds, type: 'goal', side: carrier.side, text: `GOL! ${shooter.name}` });
     return 'goal';
   }

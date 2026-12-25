@@ -149,6 +149,15 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(j.numero), X(j.x), Y(j.y) + raio * 0.05);
+    // Fase 9: cartão amarelo acumulado (retângulo no canto do jogador; só visual)
+    if (j.amarelos) {
+      const w = raio * 0.7, h = raio * 1.0;
+      ctx.fillStyle = '#ffd400';
+      ctx.fillRect(X(j.x) + raio * 0.7, Y(j.y) - raio * 1.5, w, h);
+      ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+      ctx.lineWidth = Math.max(1, raio * 0.1);
+      ctx.strokeRect(X(j.x) + raio * 0.7, Y(j.y) - raio * 1.5, w, h);
+    }
   }
 
   // bola (sombra afastada conforme altura z)
@@ -168,7 +177,7 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
   ctx.stroke();
   // Fase 9: rótulo do reinício ao lado da bola parada (texto da interface; só visual)
   if (p.reinicio) {
-    const txt = t(p.reinicio.tipo === 'throwIn' ? 'rotuloLateral' : p.reinicio.tipo === 'corner' ? 'rotuloEscanteio' : 'rotuloTiroDeMeta');
+    const txt = t(p.reinicio.tipo === 'throwIn' ? 'rotuloLateral' : p.reinicio.tipo === 'corner' ? 'rotuloEscanteio' : p.reinicio.tipo === 'freeKick' ? 'rotuloFalta' : 'rotuloTiroDeMeta');
     ctx.font = `bold ${Math.max(11, 1.1 * e.px)}px system-ui, sans-serif`;
     ctx.textAlign = 'left';
     ctx.fillStyle = 'rgba(0,0,0,0.65)';
