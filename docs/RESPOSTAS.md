@@ -82,3 +82,13 @@ Manter como está (probabilidades 0,20 nas novas origens; ~8,7 escanteios/jogo, 
 - **3. Acréscimos:** APROVADO (1 min no 1º tempo, 3 min no 2º, +30 s por substituição/gol). DEFINIDO (MOTOR).
 - **Postura da IA (perdendo/ganhando):** MANTER como está. DEFINIDO.
 - **21 / 1. Passe curto e bloco acompanhar a bola:** CORRIGIR OS DOIS. DEFINIDO (MOTOR).
+
+## 24/12/2026 (2ª rodada) — respostas do Ricardo (botões no chat)
+- **22. Instruções no máximo:** CUSTO (cansaço e erros); sem limite de quantidade por jogador. DEFINIDO (MOTOR; parâmetros PROVISÓRIOS).
+- **23. Instrução 46 (progressão da defesa):** SIM — no nível alto o defensor conduz a bola alguns metros antes de passar. DEFINIDO (MOTOR).
+- **Desgaste de energia:** SUAVIZAR o gasto (titulares não chegarem a ~0 aos 90 min). DEFINIDO (MOTOR; valores PROVISÓRIOS).
+- **Meta de gols com a escalação da IA:** RECALIBRAR para ~2,5–3 gols e ~25 chutes. DEFINIDO (MOTOR).
+- **Cruzamentos e cabeceios:** SIM, implementar agora (dão efeito às instruções 31 e 71/72). DEFINIDO (MOTOR).
+- **Desvio parcial (7.4):** APROVADO (10% dos chutes resvalam num defensor; metade mais difícil, metade mais fácil para o goleiro). DEFINIDO (PROVISÓRIO).
+- **Pé dominante:** CRIAR o dado com 75% destros, 24% canhotos e 1% ambidestros (chute com o pé ruim é pior). DEFINIDO (MOTOR; dado novo no jogador).
+- **Direção da pressão:** "esquerda/direita" é a do MEU time (como está). DEFINIDO.
