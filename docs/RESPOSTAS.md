@@ -92,3 +92,6 @@ Manter como está (probabilidades 0,20 nas novas origens; ~8,7 escanteios/jogo, 
 - **Desvio parcial (7.4):** APROVADO (10% dos chutes resvalam num defensor; metade mais difícil, metade mais fácil para o goleiro). DEFINIDO (PROVISÓRIO).
 - **Pé dominante:** CRIAR o dado com 75% destros, 24% canhotos e 1% ambidestros (chute com o pé ruim é pior). DEFINIDO (MOTOR; dado novo no jogador).
 - **Direção da pressão:** "esquerda/direita" é a do MEU time (como está). DEFINIDO.
+
+## 25/12/2026 — resposta do Ricardo (pergunta 1 da sessão)
+- **Pênalti:** o melhor cobrador, com as características fundamentais para o êxito (atributo Pênaltis alto), deve chegar a ~90% de gol. DEFINIDO (MOTOR; inclinação 0,0026 por ponto: Pênaltis 100 ≈ 90%, média 50 ≈ 77%).

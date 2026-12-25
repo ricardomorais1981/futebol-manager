@@ -25,7 +25,7 @@ export const FOUL_PARAMS = {
   penaltySpotDistance: 11,
   /** pênalti: chance de gol base (xG real ≈ 0,76–0,79) e efeito por ponto do atributo Pênaltis (acima/abaixo de 50) */
   penaltyGoalChance: 0.77,
-  penaltyPerPoint: 0.002,
+  penaltyPerPoint: 0.0026, // 25/12: cobrador com Pênaltis 100 => ~90% (resposta do Ricardo)
   /** pênalti defendido × para fora, entre os que não são gol (fração defendida) */
   penaltySavedShare: 0.65,
 } as const;
