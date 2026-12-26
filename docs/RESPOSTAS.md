@@ -101,3 +101,6 @@ Manter como está (probabilidades 0,20 nas novas origens; ~8,7 escanteios/jogo, 
 
 ## 25/12/2026 — resposta do Ricardo (pergunta 3: vermelho direto e barreira)
 - **Vermelho direto e barreira a 9,15 m:** SIM, agora. Aplicar as regras e recomendações do site de arbitragem da CBF. DEFINIDO (MOTOR; ver docs/REGRAS-ARBITRAGEM-CBF.md; VISUAL deve ligar motivo do cartão e barreira, ver COMUNICACAO.md).
+
+## 26/12/2026 — resposta do Ricardo (pergunta 1 da sessão: pé fraco)
+- **Quando chuta com o pé fraco:** depende do ÂNGULO da condução, não de sorteio. Se o jogador conduz a bola cruzando para o lado do pé fraco e não tem muito espaço/tempo para ajustar o corpo, o chute sai com o pé fraco. Destro que conduz da direita para a esquerda → chuta de canhota; canhoto que se desloca do lado esquerdo para o centro, ou do centro para a direita → chuta de destro. Com espaço e tempo, ajusta o corpo e chuta com o pé dominante. DEFINIDO (MOTOR; substitui o sorteio de 25%; limiares de espaço/tempo e de ângulo PROVISÓRIOS).
