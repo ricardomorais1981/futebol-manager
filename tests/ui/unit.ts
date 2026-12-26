@@ -7,7 +7,7 @@ import { criarPartidaDemo } from '../../src/ui/demoState';
 import { aiTeamSetup, createDemoClubs, createMatch, autoTeamSetup, validateTeamSetup, withFormationWithoutBall } from '../../src/game-engine/index';
 import { escolherTitular, trocarSemPosse } from '../../src/ui/Escalacao';
 import { definirIndividual, normalizarIndividual } from '../../src/ui/InstrucoesIndividuais';
-import { origemEscanteio } from '../../src/ui/i18n';
+import { origemEscanteio, motivoCartao } from '../../src/ui/i18n';
 import { canonico, gravarRascunho, lerRascunho } from '../../src/ui/rascunho';
 import type { LojaRascunhos } from '../../src/ui/rascunho';
 import { percentualPosse, faixaEnergia, eventoRecente, golRecente, opacidadeChute, DESTAQUE_CHUTE_S } from '../../src/ui/viewModel';
@@ -389,4 +389,24 @@ console.log('unit UI OK');
   assert.deepEqual(lerRascunho(loja, 'tat-0', { altura: 2 }), { valor: { altura: 2 }, pendente: false });
   assert.equal(loja.size, 0);
   console.log('unit 14/12 OK');
+}
+
+// 26/12: motivo do cartão e barreira (ligações do adaptador)
+{
+  const [c, f] = createDemoClubs(1);
+  const s: any = createMatch(c, f, { seed: 1 });
+  const lados = s.players.filter((p: any) => p.side === 'away' && !p.isGoalkeeper).slice(0, 4).map((p: any) => p.playerId);
+  s.ball = { ...s.ball, freeKick: { side: 'home', wall: lados } };
+  s.events = [{ t: 5, type: 'yellowCard', side: 'home', text: 'Amarelo: X', reason: 'reckless' }, { t: 9, type: 'redCard', side: 'away', text: 'Expulsão: Y', reason: 'seriousFoulPlay' }];
+  const v = paraView(s, c, f);
+  assert.deepEqual(v.barreiraIds, lados);
+  assert.equal(v.reinicio?.tipo, 'freeKick');
+  assert.equal(v.eventos?.[0].motivo, 'reckless');
+  assert.equal(v.eventos?.[1].motivo, 'seriousFoulPlay');
+  assert.equal(origemEscanteio('x'), '');
+  assert.equal(motivoCartao('reckless'), 'jogo imprudente');
+  assert.equal(motivoCartao('zzz'), '');
+  delete s.ball.freeKick;
+  assert.equal(paraView(s, c, f).barreiraIds, undefined);
+  console.log('unit 26/12 OK');
 }

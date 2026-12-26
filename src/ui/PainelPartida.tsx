@@ -3,7 +3,7 @@
 // Resp. 10 do Ricardo (30/11): posse, finalizações (total/no gol), passes (certos/errados/%), desarmes,
 // interceptações, oportunidades criadas, escanteios/faltas/cartões. Números do MatchState.stats do motor
 // quando existir; senão contagem provisória pelos eventos e "—" no que o motor ainda não fornece.
-import { t, origemEscanteio } from './i18n';
+import { t, origemEscanteio, motivoCartao } from './i18n';
 import type { JogadorView, PartidaView } from './viewModel';
 import { CHAVES_ESTATISTICAS, eventoRecente, faixaEnergia, percentualPosse, tempoExibido } from './viewModel';
 
@@ -50,7 +50,7 @@ export function ResumoFinal({ partida }: { partida: PartidaView }) {
         {gols.map((e, i) => (
           <li key={`${e.segundos}-${i}`}>
             {e.lado !== undefined && <i className="cor" style={{ background: partida.clubes[e.lado].cores.camisa }} />}
-            <span className="min">{tempoExibido(e.segundos, partida)}</span> {e.texto}
+            <span className="min">{tempoExibido(e.segundos, partida)}</span> {(e.tipo === 'yellowCard' || e.tipo === 'redCard') && <i className={`icone-cartao ${e.tipo === 'redCard' ? 'verm' : 'amar'}`} data-testid="icone-cartao" aria-hidden="true" title={motivoCartao(e.motivo)} />}{e.texto}
           </li>
         ))}
       </ul>
@@ -112,7 +112,7 @@ export function PainelPartida({ partida }: { partida: PartidaView }) {
             <li key={`${e.segundos}-${i}`} data-tipo={e.tipo}
               className={`ev-${e.tipo ?? 'outro'}${e.lado !== undefined ? ` lado-${e.lado}` : ''}${eventoRecente(e.segundos, partida.segundos) ? ' recente' : ''}`}>
               {e.lado !== undefined && <i className="cor" style={{ background: partida.clubes[e.lado].cores.camisa }} />}
-              <span className="min">{tempoExibido(e.segundos, partida)}</span> {e.texto}{e.ia && <b className="marca-ia" data-testid="marca-ia" title={t('iaMarcaDica')}> {t('iaMarca')}</b>}{e.tipo === 'corner' && origemEscanteio(e.origem) && <small className="origem" data-testid="origem-escanteio"> ({origemEscanteio(e.origem)})</small>}</li>
+              <span className="min">{tempoExibido(e.segundos, partida)}</span> {(e.tipo === 'yellowCard' || e.tipo === 'redCard') && <i className={`icone-cartao ${e.tipo === 'redCard' ? 'verm' : 'amar'}`} data-testid="icone-cartao" aria-hidden="true" title={motivoCartao(e.motivo)} />}{e.texto}{e.ia && <b className="marca-ia" data-testid="marca-ia" title={t('iaMarcaDica')}> {t('iaMarca')}</b>}{e.tipo === 'yellowCard' && motivoCartao(e.motivo) && <small className="origem" data-testid="motivo-cartao"> ({motivoCartao(e.motivo)})</small>}{e.tipo === 'corner' && origemEscanteio(e.origem) && <small className="origem" data-testid="origem-escanteio"> ({origemEscanteio(e.origem)})</small>}</li>
           ))}
         </ol>
       </section>

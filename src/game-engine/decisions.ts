@@ -20,7 +20,21 @@ import { TACTICS_PARAMS } from './tactics';
 import { createRng, nextFloat, nextGaussian } from './rng';
 import { PITCH_LENGTH, PITCH_WIDTH, type TeamSetup, type IndividualInstructions, type IndividualWithBallKey, type IndividualWithoutBallKey, type MatchState, type Player, type PlayerMatchState, type ShotOutcome, type Side, type Vec2, type WithBallInstructionKey, type WithoutBallInstructionKey } from './types';
 
+/**
+ * Item 25 (formações, 26/12, PROVISÓRIO): multiplicador do valor de decisão do chute por formação (com bola), medido
+ * no espelho (IA x IA, 3 jogos) para aproximar todas as formações da meta ~20–25 chutes/jogo. Não é regra do Ricardo;
+ * é só calibração (1 = neutro). Revisar com mais amostra.
+ */
+export const SHOT_FORMATION_BIAS: Partial<Record<string, number>> = {
+  '4-3-3': 1.0, '4-4-2': 0.95, '4-2-3-1': 0.82, '4-1-4-1': 0.9, '4-3-1-2': 0.85, '4-5-1': 0.72,
+  '3-5-2': 1.1, '3-4-3': 1.25, '5-3-2': 1.15, '5-4-1': 1.0,
+};
+
 export const DECISION_PARAMS = {
+  /** fração dos chutes com o pé não dominante (PROVISÓRIO; regra de quando usar o pé fraco não definida) */
+  weakFootShare: 0.25,
+  /** desvio parcial (7.4): fração dos chutes que resvalam num defensor (resp. 24/12, PROVISÓRIO) */
+  partialDeflectShare: 0.1,
   /** tempo (s) com a bola antes de decidir, para Tomada de decisão 1 e 100 */
   holdSecondsMax: 2.5,
   /** 20 (24/12): Tomada de decisão só acelera a decisão com adversário a ≤ esta distância (m); com espaço, segue conduzindo (holdSecondsMax) */
@@ -815,11 +829,18 @@ export function tryShot(s: MatchState, carrier: PlayerMatchState): ShotOutcome |
   const value = shotDecisionValue(shooter, carrier.energy, inp.distance, pOpDecision);
   // 5.5: a instrução individual 69, se ativada, vale no lugar da coletiva 33 para este jogador
   const level = individualOf(s, carrier)?.withBall?.shotFrequency ?? withBallLevel(s, carrier.side, 'shotFrequency') + 5;
-  if (!(value > shotDecisionThreshold(level))) return undefined;
-  const A = finisherRating(shooter, { header: false, distance: inp.distance });
+  const formationBias = SHOT_FORMATION_BIAS[(carrier.side === 'home' ? s.homeSetup : s.awaySetup).formationWithBall] ?? 1;
+  if (!((value * formationBias) > shotDecisionThreshold(level))) return undefined;
+  // Pé dominante (26/12, PROVISÓRIO): 25% dos chutes saem com o pé não dominante (ambidestro: nunca).
+  const weakFoot = shooter.dominantFoot !== undefined && shooter.dominantFoot !== 'both' && nextFloat(createRng((s.rngState ^ 0x5f3759df) >>> 0)) < DECISION_PARAMS.weakFootShare;
+  const A = finisherRating(shooter, { header: false, distance: inp.distance, weakFoot });
   const G = goalkeeperRating(s.roster[inp.gk.playerId]!);
   const rng = createRng(s.rngState);
-  const p = goalProbability(pOp, A, G, nextFloat(rng));
+  let p = goalProbability(pOp, A, G, nextFloat(rng));
+  // Desvio parcial (7.4, resp. 24/12; PROVISÓRIO): 10% dos chutes resvalam num defensor; metade fica mais difícil
+  // para o goleiro (chance ×1,5), metade mais fácil (×0,5). Sorteio em gerador derivado (não altera a sequência principal).
+  const dRng = createRng((s.rngState ^ 0x9e3779b1) >>> 0);
+  if (nextFloat(dRng) < DECISION_PARAMS.partialDeflectShare) p = nextFloat(dRng) < 0.5 ? Math.min(99, p * 1.5) : p * 0.5;
   const goal = nextFloat(rng) * 100 < p;
   // Fase 7 (trajetória, PROVISÓRIO): gol → ponto dentro do gol; senão: para fora ou no gol (defesa),
   // e um defensor que fecha a linha do chute bloqueia (7.4) — ver SHOT_TRAJECTORY_PARAMS.

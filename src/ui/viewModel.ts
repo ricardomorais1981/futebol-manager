@@ -27,7 +27,7 @@ export interface PartidaView {
   /** o jogo está parado no intervalo (antes de começar o 2º tempo) */
   noIntervalo?: boolean;
   /** eventos do motor (texto já em português), do mais antigo ao mais recente */
-  eventos?: { segundos: number; texto: string; tipo?: string; lado?: 0 | 1; origem?: string; /** decisão da IA do adversário (troca ou mudança tática) */ ia?: boolean }[];
+  eventos?: { segundos: number; texto: string; tipo?: string; lado?: 0 | 1; origem?: string; /** motivo do cartão (`reason` do motor) */ motivo?: string; /** decisão da IA do adversário (troca ou mudança tática) */ ia?: boolean }[];
   /** segundos de jogo com a posse de cada lado (contados pela interface; TODO: vir do motor na Fase 9, item 142) */
   posseSegundos?: [number, number];
   /** id do jogador com a bola dominada (Fase 6), se houver */
@@ -41,6 +41,8 @@ export interface PartidaView {
   /** Fase 7: última finalização (trajetória em linha reta do motor, `MatchState.lastShot`), se houver */
   ultimoChute?: ChuteView;
   /** Fase 9: bola parada de reinício esperando o cobrador (`ball.restart` do motor), se houver */
+  /** Fase 9: ids dos defensores da barreira (`ball.freeKick.wall`), se houver */
+  barreiraIds?: string[];
   reinicio?: { tipo: 'throwIn' | 'goalKick' | 'corner' | 'freeKick'; lado: 0 | 1 };
   /**
    * Fase 9 (resp. 3 de 24/12): acréscimos. `duracaoTempo` = duração regulamentar de cada tempo (s);

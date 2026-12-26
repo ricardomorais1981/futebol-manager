@@ -22,7 +22,7 @@ const comEfeito = (fonteDec.match(/INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT[^=]*=\s*\
 const sementes = JSON.parse(execFileSync(join(root, 'node_modules/.bin/tsx'), [join(root, 'tests/ui/sementes.ts')]).toString().trim());
 console.log('sementes do teste:', JSON.stringify(sementes));
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--disable-sync', '--no-proxy-server', '--disable-background-networking', '--disable-features=SigninUi,Translate', '--no-first-run'] });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
   const erros = [];

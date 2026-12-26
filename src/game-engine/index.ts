@@ -1,6 +1,6 @@
 export * from './types';
 export { ATTRIBUTE_LABELS_PT, GOALKEEPER_ATTRIBUTE_LABELS_PT, computeProfessionalism } from './attributes';
-export { createDemoClubs, generateClub } from './clubs';
+export { createDemoClubs, generateClub, dominantFootFromUnit } from './clubs';
 export { FORMATIONS, FORMATION_IDS, autoSelectLineup, autoTeamSetup, validateTeamSetup, withFormationWithoutBall } from './formations';
 export { createMatch, step, setPossession, setCollectiveInstructions, setIndividualInstructions, setPlayerIndividualInstructions, targetFor, giveBall, shortPass, setAutoPlay, substitute, setLooseBallChasers, CENTER_CIRCLE_RADIUS, emptyTeamStats, periodEndOf, STOPPAGE_PARAMS, applyHalfTimeRecovery, halfTimeRecoveryOf, HALF_TIME_RECOVERY } from './match';
 export {

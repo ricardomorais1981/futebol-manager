@@ -110,6 +110,15 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
   const alfa = opacidadeChute(p);
   if (analise && alfa > 0 && p.ultimoChute) desenharChute(ctx, p.ultimoChute, X, Y, raio, alfa);
 
+  // Fase 9: tiro livre — círculo de 9,15 m em volta da bola parada (só visual)
+  if (p.reinicio?.tipo === 'freeKick') {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = Math.max(1, raio * 0.12);
+    ctx.setLineDash([raio * 0.5, raio * 0.4]);
+    ctx.beginPath(); ctx.arc(X(p.bola.x), Y(p.bola.y), 9.15 * e.px, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
   for (const j of p.jogadores) {
     const clube = p.clubes[j.lado];
     const cor = j.goleiro && clube.goleiro ? clube.goleiro : clube.cores.camisa;
@@ -127,6 +136,15 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
     ctx.lineWidth = Math.max(1, raio * (pertoDaGrama ? 0.22 : 0.14));
     ctx.strokeStyle = pertoDaGrama ? 'rgba(255,255,255,0.95)' : 'rgba(0,0,0,0.55)';
     ctx.stroke();
+    // barreira (Fase 9): anel branco tracejado nos defensores da barreira
+    if (p.barreiraIds?.includes(j.id)) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+      ctx.lineWidth = Math.max(1.5, raio * 0.2);
+      ctx.setLineDash([raio * 0.35, raio * 0.3]);
+      ctx.beginPath(); ctx.arc(X(j.x), Y(j.y), raio * 1.3, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
     // portador da bola (Fase 6): anel amarelo
     if (analise && p.portadorId && j.id === p.portadorId) {
       ctx.save();

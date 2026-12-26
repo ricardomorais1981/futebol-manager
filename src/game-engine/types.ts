@@ -127,6 +127,9 @@ export interface Anthropometrics {
 
 // ---------------------------------------------------------------- jogador/clube
 
+/** Pé dominante (resp. 24/12): 75% destros, 24% canhotos, 1% ambidestros. */
+export type DominantFoot = 'right' | 'left' | 'both';
+
 export interface Player {
   id: string; // único no jogo, ex.: "c1-p07"
   name: string; // fictício
@@ -151,6 +154,8 @@ export interface Player {
    * ('GK','RB','LB','CB','DM','CM','AM','RW','LW','ST' — ver positions.ts). Opcional;
    * ausente = usa roleExperience do setor.
    */
+  /** Pé dominante (26/12). Opcional (ausente = destro, sem penalidade). Chute com o pé não dominante é pior (usa o atributo weakFoot). */
+  dominantFoot?: DominantFoot;
   positionExperience?: Partial<Record<'GK' | 'RB' | 'LB' | 'CB' | 'DM' | 'CM' | 'AM' | 'RW' | 'LW' | 'ST', number>>;
 }
 

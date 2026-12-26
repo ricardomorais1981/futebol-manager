@@ -157,7 +157,7 @@ export const RESTART_PARAMS = {
   passDeflectRadius: 3.5,
   passDeflectZone: 45,
   /** passe interceptado por defensor na própria zona de defesa (`interceptionZone` m): domínio ruim → bola sai pelo fundo. */
-  cornerAfterInterception: 0.2,
+  cornerAfterInterception: 0.08,
   interceptionZone: 40,
   /** parte dos chutes PARA FORA é desviada por um defensor antes de sair pela linha de fundo → escanteio. */
   cornerWideDeflect: 0.2,

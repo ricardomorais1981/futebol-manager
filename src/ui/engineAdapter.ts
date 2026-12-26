@@ -113,7 +113,7 @@ function eventosView(evs: MatchState['events'], marcarIA = false): EventoView[] 
   return evs.map((e) => {
     let v = cache.get(e);
     if (!v) {
-      v = { segundos: e.t, texto: e.text, tipo: e.type, ...(e.origin ? { origem: e.origin } : {}), ...(e.side ? { lado: e.side === 'home' ? 0 as const : 1 as const } : {}),
+      v = { segundos: e.t, texto: e.text, tipo: e.type, ...(e.origin ? { origem: e.origin } : {}), ...(e.reason ? { motivo: e.reason } : {}), ...(e.side ? { lado: e.side === 'home' ? 0 as const : 1 as const } : {}),
         ...(marcarIA && e.side === 'away' && TIPOS_IA.includes(e.type) ? { ia: true as const } : {}) };
       cache.set(e, v);
     }
@@ -155,6 +155,7 @@ export function paraView(s: MatchState, casa: Club, fora: Club, posseSegundos?: 
     // Fase 9: bola parada esperando o cobrador (lateral/escanteio) — só leitura de `ball.restart`
     ...(s.ball.restart ? { reinicio: { tipo: s.ball.restart.type, lado: s.ball.restart.side === 'home' ? 0 as const : 1 as const } }
       : s.ball.freeKick ? { reinicio: { tipo: 'freeKick' as const, lado: s.ball.freeKick.side === 'home' ? 0 as const : 1 as const } } : {}),
+    ...(s.ball.freeKick?.wall?.length ? { barreiraIds: s.ball.freeKick.wall } : {}),
     ...(s.lastShot ? { ultimoChute: {
       segundos: s.lastShot.t,
       lado: s.lastShot.side === 'home' ? 0 as const : 1 as const,

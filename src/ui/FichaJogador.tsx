@@ -77,7 +77,7 @@ export function FichaJogador({ jogador, aoFechar }: { jogador: Player; aoFechar:
         <button onClick={fechar} data-testid="ficha-fechar" aria-label={t('fechar')}>×</button>
       </header>
       <p className="ficha-resumo">
-        {jogador.age} {t('anos')} · {num(a.heightCm)} cm · {num(a.weightKg)} kg · {t('gordura')} {num(a.bodyFatPercent)}% · {t('massaMuscular')} {num(a.muscleMassKg)} kg
+        {jogador.age} {t('anos')} · {t('peDominante')}: {t(jogador.dominantFoot === 'left' ? 'peEsquerdo' : jogador.dominantFoot === 'both' ? 'peAmbos' : 'peDireito')} · {num(a.heightCm)} cm · {num(a.weightKg)} kg · {t('gordura')} {num(a.bodyFatPercent)}% · {t('massaMuscular')} {num(a.muscleMassKg)} kg
         {jogador.wingspanCm !== undefined && <> · {t('envergadura')} {num(jogador.wingspanCm)} cm</>}
         {' '}· <b>{t('profissionalismo')}: {jogador.professionalism}</b>
       </p>

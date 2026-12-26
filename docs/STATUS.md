@@ -1,3 +1,28 @@
+## MOTOR — sessão 2026-12-26 (manhã) — recalibração (escanteios, chutes por formação), pé dominante, desvio parcial
+
+### O que foi feito
+- **(a) Recalibração:** os escanteios (16/jogo) vinham sobretudo de passes interceptados na própria zona de defesa (11,4 de 16). `RESTART_PARAMS.cornerAfterInterception` 0,20 -> 0,08 (ball.ts). IA x IA, 6 jogos de 90 min (seeds 1–6, escalação da IA): **2,8 gols, 23,3 chutes, 10,0 escanteios, ~19 faltas, 3,0 amarelos, bloqueios 11% dos chutes**. Chutes e gols dentro da meta; escanteios na meta (~10); bloqueios (11%) ainda abaixo da meta provisória de 15% (o portador chuta mais no espaço livre; não forcei).
+- **(b) Item 25, formações:** `SHOT_FORMATION_BIAS` (decisions.ts): multiplicador do valor de decisão do chute por formação com bola (calibração, não regra do Ricardo). Espelho, 4 jogos, antes: 11 (3-4-3) a 55 (4-5-1) chutes totais/jogo; depois (com os ajustes finais, última medição parcial): 3-4-3 24, 5-3-2 26, 3-5-2 25, 4-4-2 24, 4-3-3 24, 5-4-1 21, 4-1-4-1 23; 4-2-3-1, 4-3-1-2 e 4-5-1 ainda altos (30–40) e foram reduzidos um pouco depois (0,82/0,85/0,72) SEM nova medição (amostra pequena, ruído alto). Revisar com mais jogos.
+- **(c) Pé dominante (definido 24/12):** `Player.dominantFoot?: 'right'|'left'|'both'` (tipo `DominantFoot`), 75/24/1 em `generateClub` (gerador separado, não muda atributos); `dominantFootFromUnit` exportada. Efeito no chute (PROVISÓRIO): 25% dos chutes de não ambidestros saem com o pé não dominante e a avaliação usa `(finalização + weakFoot)/2` (`DECISION_PARAMS.weakFootShare`). VISUAL avisado e já mostra na ficha.
+- **Desvio parcial (7.4, definido 24/12):** `DECISION_PARAMS.partialDeflectShare` 10%; metade multiplica a chance de gol por 1,5 (goleiro pior), metade por 0,5. Em gerador derivado de `rngState`.
+- **Não feito (sem tempo):** cruzamentos/cabeceios, suavizar energia (22 custo das instruções, 23 instrução 46 também seguem pendentes).
+
+### Testes e resultados
+- Novo `tests/engine/pe-dominante.test.ts` (3). **Suíte do motor 199/199** (rodada completa às 07:59 com tudo acima), `npx tsc -p .` limpo na última checagem do motor. Nenhum teste antigo alterado.
+- Smoke do VISUAL (build + `tests/ui/smoke.mjs`) no meio da sessão (com pé dominante, antes de bias/desvio): **SMOKE OK**. Segundo smoke no fim não coube no horário (leva ~8 min aqui).
+
+### Perguntas para o Ricardo / TODOs
+1. Pé dominante: quando o jogador chuta com o pé fraco? Usei 25% dos chutes por sorteio; prefere depender do lado do campo/ângulo (destro chuta melhor vindo da direita)?
+2. Formações: aceita que a calibração por formação seja um multiplicador interno (para todas ficarem ~20–25 chutes), ou prefere que a diferença entre formações apareça (ex.: 4-5-1 e 4-2-3-1 chutam mais)?
+3. Bloqueios em ~11% (meta 15%): quer que eu force?
+4. Cruzamentos/cabeceios (instruções 31, 71/72): definir o quanto de cruzamentos por jogo e % de gol de cabeça (referência real ~12–15 cruzamentos/time, ~20% dos gols de cabeça)?
+- TODO: 22, 23, suavizar energia (próxima sessão).
+
+### Próximo passo
+Cruzamentos/cabeceios; suavizar energia; 22 e 23; remedir formações com ≥10 jogos e IA x IA com gestor.
+
+---
+
 ## MOTOR — 25/12 (tarde) — arbitragem pelas regras IFAB/CBF: vermelho direto (DOGSO, jogo brusco grave), ataque promissor, barreira a 9,15 m
 - Fonte e detalhes: `docs/REGRAS-ARBITRAGEM-CBF.md` (cbf.com.br: só a página "Falta tática" de 2017 foi legível; Leis 12/13 pelo site do IFAB; PDFs em português bloqueados). Código em `fouls.ts` (`disciplineFor`, `isDogso`, `wallSlots`, `enforceFreeKickDistances`), `match.ts` (alvos da barreira), `types.ts` (`CardReason`, `freeKick.wall`). Testes: `tests/engine/arbitragem.test.ts` (11). Suíte 196/196, `npx tsc -p .` limpo. Para o VISUAL: final de `COMUNICACAO.md`.
 - Calibração: ~23 faltas, ~3,5 amarelos, vermelho direto ~0,1–0,2 por jogo (jogo brusco grave 0,4% das faltas + DOGSO raro), pênalti ~0,15/jogo.
@@ -8,6 +33,31 @@
 3. Barreira só em falta a ≤ 33 m do gol com 3–5 jogadores; o cobrador ainda é o jogador mais perto da bola. Quer que o cobrador seja o melhor em "Bola parada – faltas" (como no pênalti)?
 4. Vantagem, conduta violenta e outras advertências (simulação, reclamação) ficaram de fora. Quer algum agora?
 5. Segundos amarelos (~0,5–0,9 por jogo) estão altos porque as faltas se concentram nos mesmos marcadores; quer que eu distribua melhor?
+
+---
+
+## VISUAL — sessão 2026-12-26 (manhã) — motivo do cartão, barreira e pé dominante ligados
+
+### O que foi feito (src/ui/, tests/ui/)
+- Motivo do cartão: `MatchEvent.reason` -> `EventoView.motivo`; ícone retangular amarelo/vermelho na lista de eventos (com `title` = legenda) e legenda "(motivo)" ao lado do amarelo (o vermelho já traz o motivo no `text` do motor). Legendas pt/en em `motivoCartao()` (i18n.ts).
+- Barreira: `ball.freeKick.wall` -> `PartidaView.barreiraIds`; no campo, círculo tracejado de 9,15 m em volta da bola parada de tiro livre e anel branco tracejado nos defensores da barreira (pitch.ts; só visual).
+- Ficha do jogador: "Pé: direito/esquerdo/ambidestro" lendo `Player.dominantFoot` (ausente = direito).
+- tests/ui/smoke.mjs: Chrome lançado com `--disable-sync --no-proxy-server ...` (o proxy bloqueia accounts.google.com e o smoke ficava lento). Novo bloco "unit 26/12" em tests/ui/unit.ts (motivo, barreiraIds, legenda).
+
+### Testes (26/12)
+- `node scripts/build.mjs && node tests/ui/smoke.mjs` -> SMOKE OK (176 checagens, ~4 min neste ambiente; 07:44), com o motor do disco; `node --import tsx tests/ui/unit.ts` OK (inclui unit 26/12); `npx tsc -p .` limpo (07:50). Obs.: às 07:35 o tsc quebrou por tests/engine/pe-dominante.test.ts (export `dominantFootFromUnit` ainda não existia); depois voltou ao normal.
+- Suíte do motor (`node --import tsx --test tests/engine/*.test.ts`): iniciada 07:46; **199/199 passam** (07:56).
+
+### TODOs / perguntas pendentes
+- Captura visual da barreira NÃO obtida: tentei simular partidas até haver `freeKick.wall` (renderizando o campo fora do app) e não achei no tempo; desenho conferido só por tsc/unit. Conferir olhando uma falta real a <=33 m do gol.
+- Pé dominante só na ficha; nada na Escalação/campo (não especificado).
+- Pênalti sem animação; formação não muda em jogo; Wake Lock/Electron sem teste em Android real; bolas altas/cruzamentos: o motor não publicou campo novo (z da bola já é desenhado como sombra).
+
+### Próximo passo
+Verificar a barreira em partida real (olhar captura), depois usabilidade no celular 360x640 (nada novo especificado no Doc. Mestre além do já feito).
+
+### Melhor captura
+`/home/claude/futebol-manager/tests/ui/screenshots/40-fase9-cartoes.png` (25/12; sem captura nova hoje)
 
 ---
 

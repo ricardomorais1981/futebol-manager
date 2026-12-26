@@ -8,7 +8,7 @@
  */
 import { clampAttr, computeProfessionalism } from './attributes';
 import { SECTOR_OF_POSITION, type DetailedPosition } from './positions';
-import { createRng, nextGaussian, nextInt, pick, type Rng } from './rng';
+import { createRng, nextFloat, nextGaussian, nextInt, pick, type Rng } from './rng';
 import {
   MENTAL_KEYS,
   PHYSICAL_KEYS,
@@ -16,6 +16,7 @@ import {
   type Anthropometrics,
   type Club,
   type ClubColors,
+  type DominantFoot,
   type MentalKey,
   type PhysicalKey,
   type Player,
@@ -106,6 +107,11 @@ export interface ClubSpec {
   level: number;
 }
 
+/** Pé dominante a partir de u em [0,1): 75% destro, 24% canhoto, 1% ambidestro. */
+export function dominantFootFromUnit(u: number): DominantFoot {
+  return u < 0.75 ? 'right' : u < 0.99 ? 'left' : 'both';
+}
+
 export function generateClub(seed: number, spec: ClubSpec, squadSize = 23): Club {
   const rng = createRng(seed);
   const squad: Player[] = [];
@@ -124,6 +130,11 @@ export function generateClub(seed: number, spec: ClubSpec, squadSize = 23): Club
     pl.positionExperience = Object.fromEntries(
       (Object.keys(SECTOR_OF_POSITION) as DetailedPosition[]).filter((d) => SECTOR_OF_POSITION[d] === profile).map((d) => [d, pl.roleExperience![profile]!]),
     );
+  });
+  // Pé dominante (resp. 24/12): 75% destro, 24% canhoto, 1% ambidestro; gerador separado (não altera o resto).
+  const footRng = createRng(seed * 67 + 13);
+  squad.forEach((pl) => {
+    pl.dominantFoot = dominantFootFromUnit(nextFloat(footRng));
   });
   // Resp. 8 (30/11): goleiros ganham atributos específicos e envergadura (gerador separado:
   // não altera os atributos já gerados). Base = nível do clube; envergadura = altura + 0–8 cm. PROVISÓRIO.

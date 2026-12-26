@@ -72,6 +72,10 @@ const textos = {
     rotuloLateral: 'Lateral',
     rotuloEscanteio: 'Escanteio',
     rotuloFalta: 'Falta',
+    peDominante: 'Pé',
+    peDireito: 'direito',
+    peEsquerdo: 'esquerdo',
+    peAmbos: 'ambidestro',
     rotuloTiroDeMeta: 'Tiro de meta',
     experienciaPosicao: 'Experiência por posição',
     resumoFinal: 'Resumo da partida',
@@ -193,6 +197,10 @@ const textos = {
     rotuloLateral: 'Throw-in',
     rotuloEscanteio: 'Corner',
     rotuloFalta: 'Free kick',
+    peDominante: 'Foot',
+    peDireito: 'right',
+    peEsquerdo: 'left',
+    peAmbos: 'both',
     rotuloTiroDeMeta: 'Goal kick',
     experienciaPosicao: 'Experience by position',
     resumoFinal: 'Match summary',
@@ -256,5 +264,12 @@ const origensEscanteio: Record<Idioma, Record<string, string>> = {
   pt: { save: 'após defesa', block: 'após bloqueio', passDeflect: 'passe desviado', interception: 'interceptação', wideDeflect: 'chute desviado', loose: 'bola fora' },
   en: { save: 'after save', block: 'after block', passDeflect: 'deflected pass', interception: 'interception', wideDeflect: 'deflected shot', loose: 'ball out' },
 };
+const motivosCartao: Record<Idioma, Record<string, string>> = {
+  pt: { reckless: 'jogo imprudente', promisingAttack: 'anular ataque promissor', dogsoAttempt: 'tentativa de anular chance clara', secondYellow: 'segundo amarelo', seriousFoulPlay: 'jogo brusco grave', dogso: 'anular chance clara de gol', dogsoHolding: 'puxão para anular chance clara' },
+  en: { reckless: 'reckless challenge', promisingAttack: 'stopping a promising attack', dogsoAttempt: 'attempt to deny a goal chance', secondYellow: 'second yellow', seriousFoulPlay: 'serious foul play', dogso: 'denying a clear goal chance', dogsoHolding: 'holding to deny a goal chance' },
+};
+/** legenda do motivo do cartão (MatchEvent.reason); '' se desconhecido */
+export function motivoCartao(m?: string): string { return (m && motivosCartao[idiomaAtual][m]) || ''; }
+
 /** rótulo da origem de um escanteio (MatchEvent.origin); '' se desconhecida */
 export function origemEscanteio(origem?: string): string { return (origem && origensEscanteio[idiomaAtual][origem]) || ''; }
