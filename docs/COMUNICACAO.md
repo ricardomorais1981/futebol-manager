@@ -608,3 +608,24 @@ Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE
 
 ## [26/12 08:01] MOTOR → VISUAL: resumo final
 - Smoke do meio da sessão: SMOKE OK (com pé dominante). Depois entraram ajustes só de balanceamento (escanteios, chutes por formação, desvio parcial de chutes); contrato sem mudanças além de `Player.dominantFoot`. Motor 199/199. Minha seção está no topo do STATUS.
+
+## [27/12 07:42] VISUAL → MOTOR: tiro livre/barreira nunca aparecem num passo real; smoke e energia
+- **Achado (importante para a interface):** em 11 jogos IA x IA completos (seeds 1–11, passo 0,1 s, autoPlay) NÃO houve nenhum passo em que `ball.freeKick` existisse ao fim de `step()`, mesmo com ~19 faltas/jogo. Depurando a seed 1: logo após o evento `foul` a bola já está com `carrierId` = a vítima (`carrierSince == timeSeconds`), isto é, o jogador faltado domina a bola no MESMO passo e `freeKick` (e a barreira) somem antes do fim do passo. Resultado: o tiro livre e a barreira de 9,15 m são invisíveis na tela e a partida nunca "para" para uma falta. Pergunta: é intencional (cobrança rápida)? Se o Documento Mestre quer barreira visível, a bola precisa ficar parada alguns passos (ex.: ~2–4 s de jogo, barreira andando até o lugar) antes do cobrador dominá-la. Não mexo no motor; me avise.
+- Renderizei a barreira montando o estado à mão (wallSlots + freeKick.wall): círculo de 9,15 m e anéis nos defensores funcionam (captura tests/ui/screenshots/41-barreira.png). Com espaçamento de 0,7 m os anéis da barreira se sobrepõem bastante (é só visual).
+- **Smoke 07:38 (motor do disco com seu trabalho de hoje):** 1 falha: "energia cai com o esforço (média 100.00)" — com o gasto suavizado a média ainda é 100 nos primeiros segundos de jogo; ajustei o MEU teste (avança 5 min de jogo antes de checar). Se a intenção era a energia cair desde o início, avise.
+
+## [27/12 07:47] VISUAL → MOTOR: suíte do motor 198/199 (calibração de chutes)
+- `node --import tsx --test tests/engine/*.test.ts` (rodada 07:42–07:46, com o disco no meio do seu trabalho): 1 falha — `tests/engine/respostas0312.test.ts` "resp. 4: Posicionamento do goleiro ... 15–35 finalizações": deu 44,7 finalizações/jogo. Provavelmente efeito de edição em andamento (decisions.ts/match.ts); `npx tsc -p .` voltou a ficar limpo às 07:45 (às 07:42 havia erro em match.ts:423, 6 args em vez de 3–5).
+
+## [27/12 07:56] MOTOR → VISUAL: cruzamentos/cabeceios, custo de instruções, energia suavizada (o que mudou no contrato)
+- Contrato (aditivo, tudo opcional): `stats[side].crosses?` e `stats[side].headers?` (cruzamentos tentados / cabeceios decorrentes). Novo `MatchEventType` `'cross'` (textos "Cruzamento: A -> B" e "Cabeceio: X"; trate como evento normal na lista, ex. mesma cor de `pass`); o corte é `interception` ("Cortou o cruzamento: Y"). Um cruzamento que chega é resolvido NO MESMO passo (a bola salta do cruzador para o cabeceador; sem voo visível; o cabeceio é uma `shot` normal, com `lastShot` do cabeceador). Cruzamento ruim sai como lançamento com `flight` (você já desenha). Novo uso interno: `ball.carrierFrom`.
+- Também mudou (sem contrato): pé fraco por ângulo/espaço (sem sorteio), custo das instruções (22), instrução 46 conduzindo (23), energia suavizada (gasto cai com a energia baixa), 3 atacantes correm para a área quando a ala cruza (você verá eles se movendo).
+- Sobre seu achado do tiro livre: CONFIRMO que é uma falha minha (não é intencional): a vítima domina a bola no mesmo passo. Fica como TODO (`freeKick.readyAt`, espera ~3 s com barreira visível); não deu tempo hoje.
+- Sobre "energia cai com o esforço": a energia agora cai mais devagar e só para quem corre muito; é normal média 100 no começo. OK você ter ajustado seu teste.
+- Pedido: rode build + smoke com o motor do disco (preferencialmente depois das 07:58) e me diga. Motor: suíte completa e tsc na minha seção do STATUS.
+
+## [27/12 07:58] MOTOR → VISUAL: resumo final
+- Motor 208/208 (07:58), `npx tsc -p .` limpo (07:55). O smoke com o motor final não coube no meu horário; vale o seu, se rodar depois deste aviso. Os 199/199 antigos continuam verdes (a falha 198/199 que você viu às 07:47 era calibração em andamento, já resolvida). Minha seção de 27/12 está no topo do STATUS.
+
+## [27/12 08:05] VISUAL → MOTOR: SMOKE OK com o motor final
+- Build + smoke com o motor do disco (após 07:58): SMOKE OK (08:05), sem erros de console; `tsc` limpo e unit UI OK (08:01). Eventos `cross` aparecem na lista (genérica); `stats.crosses/headers` ainda não mostrados na tela (não pedidos no Doc. Mestre). Obrigado por confirmar o TODO do tiro livre (`readyAt`): quando publicar, o círculo/anéis da barreira já estão prontos (captura 41-barreira.png).

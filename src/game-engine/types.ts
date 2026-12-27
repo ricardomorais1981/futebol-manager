@@ -406,6 +406,8 @@ export interface BallState {
   nextDecisionAt?: number;
   /** Fase 6: instante (s de jogo) em que o portador atual dominou a bola. */
   carrierSince?: number;
+  /** 27/12 (uso interno, item 23): posição em que o portador atual dominou a bola. */
+  carrierFrom?: Vec2;
   /** Saída de bola em andamento (autoPlay): até o primeiro passe o adversário não pressiona e o portador não conduz. */
   kickoff?: boolean;
   /** Fase 9 (uso interno): lado do último toque na bola (define de quem é o lateral/escanteio/tiro de meta). */
@@ -428,7 +430,7 @@ export interface BallState {
   chaserIds?: string[];
 }
 
-export type MatchEventType = 'kickoff' | 'possessionChange' | 'halfTime' | 'fullTime' | 'pass' | 'reception' | 'tackle' | 'interception' | 'shot' | 'goal' | 'save' | 'substitution' | 'shotOffTarget' | 'shotBlocked' | 'throwIn' | 'goalKick' | 'corner' | 'tacticChange' | 'foul' | 'yellowCard' | 'redCard' | 'penalty';
+export type MatchEventType = 'kickoff' | 'possessionChange' | 'halfTime' | 'fullTime' | 'pass' | 'reception' | 'tackle' | 'interception' | 'shot' | 'goal' | 'save' | 'substitution' | 'shotOffTarget' | 'shotBlocked' | 'throwIn' | 'goalKick' | 'corner' | 'tacticChange' | 'foul' | 'yellowCard' | 'redCard' | 'penalty' | 'cross';
 
 /** Fase 9: tipo de reinício de bola parada (por ora: lateral, tiro de meta, escanteio). */
 export type RestartType = 'throwIn' | 'goalKick' | 'corner';
@@ -549,6 +551,9 @@ export interface TeamMatchStats {
   interceptions: number;
   /** oportunidades criadas: posses em que o portador tinha chance de chute direto avaliada (mesmo sem chutar) */
   chancesCreated: number;
+  /** 27/12: cruzamentos tentados e cabeceios resultantes (opcionais, aditivos) */
+  crosses?: number;
+  headers?: number;
   /** Fase 9 (24/12): escanteios, faltas cometidas, cartões */
   corners: number;
   fouls: number;

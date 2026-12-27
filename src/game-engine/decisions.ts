@@ -31,13 +31,19 @@ export const SHOT_FORMATION_BIAS: Partial<Record<string, number>> = {
 };
 
 export const DECISION_PARAMS = {
-  /** fração dos chutes com o pé não dominante (PROVISÓRIO; regra de quando usar o pé fraco não definida) */
-  weakFootShare: 0.25,
+  /** Pé fraco (resp. 26/12, PROVISÓRIO): ângulo mínimo (graus) da condução, medido do eixo de ataque, rumo ao lado do pé fraco */
+  weakFootMinAngleDeg: 30,
+  /** Pé fraco: velocidade mínima (m/s) para contar como condução */
+  weakFootMinSpeed: 1.0,
+  /** Pé fraco: com adversário mais perto que isto (m) não há espaço/tempo para ajustar o corpo */
+  weakFootNoSpaceMeters: 4.5,
   /** desvio parcial (7.4): fração dos chutes que resvalam num defensor (resp. 24/12, PROVISÓRIO) */
   partialDeflectShare: 0.1,
   /** tempo (s) com a bola antes de decidir, para Tomada de decisão 1 e 100 */
   holdSecondsMax: 2.5,
   /** 20 (24/12): Tomada de decisão só acelera a decisão com adversário a ≤ esta distância (m); com espaço, segue conduzindo (holdSecondsMax) */
+  /** 27/12: calibração global (não é regra do Ricardo): multiplica o valor da decisão de chutar; compensa o gasto de energia suavizado (jogadores mais rápidos no fim) para manter ~25 chutes */
+  shotCalibration: 0.88,
   pressedDistance: 3.5,
   holdSecondsMin: 0.8,
   /** sem boa opção, reavalia depois deste intervalo (s) */
@@ -135,6 +141,10 @@ export const DESCRIBED_INSTRUCTION_PARAMS = {
   progressionMinScorePerLevel: 0.25,
   /** 36/46 e 67: tempo máximo segurando a bola × (1 + k·(nível−5)) */
   progressionHoldPerLevel: 0.1,
+  /** 23 (instrução 46): metros conduzidos no terço defensivo antes de passar, por ponto acima de 5 (nível 10 = 10 m) */
+  progressionCarryMetersPerLevel: 2,
+  /** 23: limite de tempo (s) dessa condução, para o portador não ficar preso */
+  progressionCarryMaxSeconds: 5,
   /** 55: pressionador se desloca de lado (m por ponto) para fechar o lado oposto ao desejado */
   pressDirectionMetersPerLevel: 0.3,
   /** 55: bônus na nota do passe para o lado desejado, por ponto, com o portador pressionado na saída */
@@ -448,6 +458,138 @@ function pressDirectionOf(s: MatchState, defSide: Side): { delta: number; rightY
 }
 
 /**
+ * Cruzamentos e cabeceios (resp. 24/12: SIM; dão efeito às instruções 31, 71 e 72). Tudo PROVISÓRIO.
+ * Um portador no corredor lateral do terço de ataque, com companheiro(s) na área, pode cruzar
+ * (chance por decisão = `baseChance` × (1 + `perLevel`·(nível − 5)); a individual 71 vale no lugar da coletiva 31 para ele).
+ * Entrega: com probabilidade `lerp(deliveryMin, deliveryMax, Cruzamento)` a bola chega ao alvo; senão sai um lançamento
+ * com erro (bola livre/intercepta­ção natural). Alvo = companheiro com melhor (Cabeceio ofensivo, Impulsão, individual 72).
+ * Chegando: duelo aéreo contra o defensor mais próximo (Cabeceio ofensivo/Impulsão × Cabeceio defensivo/Impulsão, bônus da 95);
+ * se o atacante vence, cabeceia (finalização com H = 1 da 7.5); se perde, o defensor afasta (30% escanteio, senão ele fica com a bola).
+ * SIMPLIFICAÇÃO: o cruzamento que chega é resolvido na hora (a bola não voa visivelmente até o alvo).
+ */
+export const CROSS_PARAMS = {
+  baseChance: 0.5,
+  perLevel: 0.2,
+  /** corredor lateral: distância mínima do eixo central do campo (m) */
+  minWideness: 14,
+  /** o portador deve estar a até esta distância (m) da linha de fundo adversária */
+  maxFromGoalLine: 32,
+  /** alvos: dentro desta distância (m) do centro do gol */
+  targetRadius: 20,
+  deliveryMin: 0.3,
+  deliveryMax: 0.8,
+  /** duelo aéreo: P(atacante vence) = clamp(0,5 + (A − D)/duelScale, 0,1–0,9) */
+  duelScale: 120,
+  aerialDuelsPerLevel: 0.03,
+  positionForCrossesPerLevel: 0.03,
+  defenderCornerChance: 0.3,
+  /** corridas para a área: quantos companheiros atacam a área, profundidade (m da linha de fundo) e abertura em y (m do centro) */
+  runners: 3,
+  runDepthMeters: 9,
+  runSpreadMeters: 5,
+} as const;
+
+/**
+ * Corridas para a área (27/12, PROVISÓRIO): quando o portador está no corredor lateral do terço de ataque
+ * (condição de cruzamento), os `runners` companheiros de linha mais adiantados atacam a área: o primeiro o
+ * primeiro poste, o segundo o segundo poste. Sem isso ninguém estaria na área para receber o cruzamento
+ * (o bloco fica em linhas da formação). Devolve o alvo original se a jogada não se aplica.
+ */
+export function crossRunTarget(s: MatchState, ps: PlayerMatchState, target: Vec2): Vec2 {
+  const K = CROSS_PARAMS;
+  const b = s.ball;
+  if (!b.carrierId || b.restart || b.freeKick || b.kickoff || ps.isGoalkeeper || ps.playerId === b.carrierId) return target;
+  const carrier = s.players.find((p) => p.playerId === b.carrierId);
+  if (!carrier || carrier.side !== ps.side || carrier.isGoalkeeper) return target;
+  const dir = attackDirection(ps.side, s.period);
+  const goalX = dir > 0 ? PITCH_LENGTH : 0;
+  if (Math.abs(goalX - carrier.pos.x) > K.maxFromGoalLine || Math.abs(carrier.pos.y - PITCH_WIDTH / 2) < K.minWideness) return target;
+  const fwd = (p: PlayerMatchState) => (dir > 0 ? p.pos.x : PITCH_LENGTH - p.pos.x);
+  const runners = s.players
+    .filter((p) => p.side === ps.side && !p.isGoalkeeper && p.playerId !== carrier.playerId)
+    .sort((a, c) => fwd(c) - fwd(a))
+    .slice(0, K.runners);
+  const i = runners.findIndex((p) => p.playerId === ps.playerId);
+  if (i < 0) return target;
+  if (i === 2) return { x: goalX - dir * (K.runDepthMeters + 6), y: PITCH_WIDTH / 2 }; // 3º: na meia-lua
+  const side = carrier.pos.y < PITCH_WIDTH / 2 ? 1 : -1; // lado do cruzamento (+1 = y baixo)
+  const y = PITCH_WIDTH / 2 + (i === 0 ? -side : side) * K.runSpreadMeters; // 1º: poste mais longe do cruzador; 2º: perto
+  return { x: goalX - dir * K.runDepthMeters, y };
+}
+
+export function tryCross(s: MatchState, carrier: PlayerMatchState): boolean {
+  const K = CROSS_PARAMS;
+  if (carrier.isGoalkeeper || thirdOf(s, carrier) !== 2) return false;
+  if (Math.abs(carrier.pos.y - PITCH_WIDTH / 2) < K.minWideness) return false;
+  const dir = attackDirection(carrier.side, s.period);
+  const goalX = dir > 0 ? PITCH_LENGTH : 0;
+  if (Math.abs(goalX - carrier.pos.x) > K.maxFromGoalLine) return false;
+  const goal = { x: goalX, y: PITCH_WIDTH / 2 };
+  const mates = s.players.filter((p) => p.side === carrier.side && !p.isGoalkeeper && p.playerId !== carrier.playerId && dist(p.pos, goal) <= K.targetRadius);
+  if (mates.length === 0) return false;
+  // Frequência de finalizações 0 (individual 69 ou coletiva 33): o time não procura finalizar, então não cruza
+  if ((individualOf(s, carrier)?.withBall?.shotFrequency ?? withBallLevel(s, carrier.side, 'shotFrequency') + 5) <= 0) return false;
+  const own = individualOf(s, carrier)?.withBall?.crossBall;
+  const level = own !== undefined ? own : withBallLevel(s, carrier.side, 'crossFrequency') + 5;
+  const chance = Math.max(0, Math.min(0.9, K.baseChance * (1 + K.perLevel * (level - 5))));
+  const rng = createRng(s.rngState);
+  const draw = nextFloat(rng);
+  const delivDraw = nextFloat(rng);
+  const duelDraw = nextFloat(rng);
+  const cornerDraw = nextFloat(rng);
+  s.rngState = rng.state;
+  if (draw >= chance) return false;
+  const crosser = s.roster[carrier.playerId]!;
+  const score = (p: PlayerMatchState) => {
+    const pl = s.roster[p.playerId]!;
+    return pl.attributes.technical.offensiveHeading * 0.6 + pl.attributes.physical.jumping * 0.4 +
+      K.positionForCrossesPerLevel * 100 * ((individualOf(s, p)?.withBall?.positionForCrosses ?? 5) - 5) / 5;
+  };
+  const target = mates.reduce((a, b) => (score(b) > score(a) ? b : a));
+  const targetPl = s.roster[target.playerId]!;
+  const st = s.stats?.[carrier.side];
+  if (st) st.crosses = (st.crosses ?? 0) + 1;
+  s.events.push({ t: s.timeSeconds, type: 'cross', side: carrier.side, text: `Cruzamento: ${crosser.name} → ${targetPl.name}` });
+  if (delivDraw >= lerp(K.deliveryMin, K.deliveryMax, crosser.attributes.technical.crossing / 100)) {
+    // cruzamento ruim: sai pelo alto com erro e a bola fica livre
+    launchBall(s, carrier, { ...target.pos }, 1, undefined);
+    s.ball.carrierId = undefined;
+    return true;
+  }
+  const opp = s.players.filter((p) => p.side !== carrier.side && !p.isGoalkeeper);
+  const defender = opp.length ? opp.reduce((a, b) => (dist(b.pos, target.pos) < dist(a.pos, target.pos) ? b : a)) : undefined;
+  const A = score(target);
+  let D = 40;
+  if (defender) {
+    const dp = s.roster[defender.playerId]!;
+    D = dp.attributes.technical.defensiveHeading * 0.6 + dp.attributes.physical.jumping * 0.4 +
+      K.aerialDuelsPerLevel * 100 * (individualOf(s, defender)?.withoutBall?.aerialDuels ?? 0) / 10;
+  }
+  const pAtk = Math.max(0.1, Math.min(0.9, 0.5 + (A - D) / K.duelScale));
+  if (duelDraw < pAtk) {
+    st && (st.headers = (st.headers ?? 0) + 1);
+    attachBall(s, target);
+    s.events.push({ t: s.timeSeconds, type: 'cross', side: carrier.side, text: `Cabeceio: ${targetPl.name}` });
+    const out = tryShot(s, target, { header: true });
+    if (!out) {
+      // sem chute possível (ex.: fora do alcance): a bola fica com ele
+    }
+    return true;
+  }
+  if (defender) {
+    const dst = s.stats?.[defender.side];
+    if (dst) dst.interceptions++;
+    s.events.push({ t: s.timeSeconds, type: 'interception', side: defender.side, text: `Cortou o cruzamento: ${s.roster[defender.playerId]!.name}` });
+    if (cornerDraw < K.defenderCornerChance) {
+      ballOutOfPlay(s, { x: goalX, y: carrier.pos.y < PITCH_WIDTH / 2 ? 0 : PITCH_WIDTH }, defender.side, 'block');
+    } else {
+      attachBall(s, defender);
+    }
+  }
+  return true;
+}
+
+/**
  * Decisão do portador (altera `s`). Chamada a cada passo com bola dominada e autoPlay.
  * Devolve o id do destinatário se passou.
  */
@@ -471,6 +613,19 @@ export function carrierDecision(s: MatchState, carrier: PlayerMatchState): strin
   if (s.timeSeconds + 1e-9 < b.nextDecisionAt) return undefined;
   if (tryShot(s, carrier)) return undefined;
   if (tryClearance(s, carrier)) return undefined;
+  if (tryCross(s, carrier)) return undefined;
+  // 23 (instrução 46, resp. 24/12; PROVISÓRIO): no terço defensivo, com nível de progressão alto e sem adversário
+  // por perto, o defensor conduz a bola alguns metros (`progressionCarryMetersPerLevel` m por ponto acima de 5) antes de passar.
+  {
+    const lvl = progressionDeltaOf(s, carrier);
+    if (lvl > 0 && thirdOf(s, carrier) === 0 && b.carrierFrom && nearestOpponentDistance(s, carrier) > DECISION_PARAMS.pressedDistance) {
+      if (s.timeSeconds - (b.carrierSince ?? s.timeSeconds) < DESCRIBED_INSTRUCTION_PARAMS.progressionCarryMaxSeconds &&
+        dist(b.carrierFrom, carrier.pos) < DESCRIBED_INSTRUCTION_PARAMS.progressionCarryMetersPerLevel * lvl) {
+        b.nextDecisionAt = s.timeSeconds + DECISION_PARAMS.recheckSeconds;
+        return undefined;
+      }
+    }
+  }
   const options = evaluatePassOptions(s, carrier);
   const rng = createRng(s.rngState);
   const sd = lerp(DECISION_PARAMS.perceptionSdMax, DECISION_PARAMS.perceptionSdMin, pl.attributes.technical.vision);
@@ -811,8 +966,28 @@ export function shotDecisionThreshold(shotFrequencyLevel: number): number {
   return Math.max(0, Math.min(1, DECISION_PARAMS.shotDecisionThresholdNeutral - v * (shotFrequencyLevel - 5)));
 }
 
-export function tryShot(s: MatchState, carrier: PlayerMatchState): ShotOutcome | undefined {
-  const inp = shotInputsFor(s, carrier);
+/**
+ * Pé do chute (resp. 26/12, limiares PROVISÓRIOS): se o portador conduz CRUZANDO para o lado do pé
+ * fraco (ângulo ≥ `weakFootMinAngleDeg` do eixo de ataque rumo a esse lado) e há adversário a menos de
+ * `weakFootNoSpaceMeters` (sem espaço/tempo para ajustar o corpo), o chute sai com o pé fraco. Destro
+ * conduzindo da direita para a esquerda chuta de canhota; canhoto conduzindo para a direita, de destro.
+ * Com espaço, ou conduzindo para o lado do pé dominante / em frente, chuta com o dominante. Ambidestro e
+ * jogador sem dado (ausente): nunca pé fraco. A esquerda do time é o sentido +y no ataque para +x
+ * (a direita é y menor; ver pressDirectionOf).
+ */
+export function shootsWithWeakFoot(s: MatchState, carrier: PlayerMatchState): boolean {
+  const foot = s.roster[carrier.playerId]?.dominantFoot;
+  if (foot === undefined || foot === 'both') return false;
+  const speed = Math.hypot(carrier.vel.x, carrier.vel.y);
+  if (speed < DECISION_PARAMS.weakFootMinSpeed) return false;
+  const leftComponent = (carrier.vel.y * attackDirection(carrier.side, s.period)) / speed; // + = para a esquerda do time
+  const towardWeak = foot === 'right' ? leftComponent : -leftComponent;
+  if (towardWeak < Math.sin((DECISION_PARAMS.weakFootMinAngleDeg * Math.PI) / 180)) return false;
+  return nearestOpponentDistance(s, carrier) < DECISION_PARAMS.weakFootNoSpaceMeters;
+}
+
+export function tryShot(s: MatchState, carrier: PlayerMatchState, opts: { header?: boolean } = {}): ShotOutcome | undefined {
+  const inp = { ...shotInputsFor(s, carrier), header: !!opts.header };
   if (inp.distance > DECISION_PARAMS.shootMaxDistance || !inp.gk) return undefined;
   const shooter = s.roster[carrier.playerId]!;
   // O zOffset (recalibração do Posicionamento) vale só para a P_gol: a decisão de chutar usa o xG sem ele,
@@ -830,10 +1005,11 @@ export function tryShot(s: MatchState, carrier: PlayerMatchState): ShotOutcome |
   // 5.5: a instrução individual 69, se ativada, vale no lugar da coletiva 33 para este jogador
   const level = individualOf(s, carrier)?.withBall?.shotFrequency ?? withBallLevel(s, carrier.side, 'shotFrequency') + 5;
   const formationBias = SHOT_FORMATION_BIAS[(carrier.side === 'home' ? s.homeSetup : s.awaySetup).formationWithBall] ?? 1;
-  if (!((value * formationBias) > shotDecisionThreshold(level))) return undefined;
-  // Pé dominante (26/12, PROVISÓRIO): 25% dos chutes saem com o pé não dominante (ambidestro: nunca).
-  const weakFoot = shooter.dominantFoot !== undefined && shooter.dominantFoot !== 'both' && nextFloat(createRng((s.rngState ^ 0x5f3759df) >>> 0)) < DECISION_PARAMS.weakFootShare;
-  const A = finisherRating(shooter, { header: false, distance: inp.distance, weakFoot });
+  // cabeceio de cruzamento (27/12): já decidido pela jogada do cruzamento, não passa pelo limite de decisão do chute
+  if (!opts.header && !((value * formationBias * DECISION_PARAMS.shotCalibration) > shotDecisionThreshold(level))) return undefined;
+  // Pé dominante (resp. 26/12): o ângulo da condução e o espaço/tempo decidem o pé do chute (sem sorteio).
+  const weakFoot = !opts.header && shootsWithWeakFoot(s, carrier);
+  const A = finisherRating(shooter, { header: !!opts.header, distance: inp.distance, weakFoot });
   const G = goalkeeperRating(s.roster[inp.gk.playerId]!);
   const rng = createRng(s.rngState);
   let p = goalProbability(pOp, A, G, nextFloat(rng));

@@ -7,6 +7,7 @@
  * Ainda NÃO há decisão automática de quando/para quem passar (IA de decisão):
  * o passe é pedido de fora com `shortPass` (como `setPossession`). TODO.
  */
+import { instructionLoadOf, instructionErrorFactor } from './instruction-cost';
 import { createRng, nextFloat, nextGaussian } from './rng';
 import { PITCH_LENGTH, PITCH_WIDTH, type RestartType, type Side, type MatchState, type Player, type PlayerMatchState, type Vec2 } from './types';
 
@@ -77,7 +78,7 @@ export const PASS_PARAMS = {
 export function launchBall(s: MatchState, from: PlayerMatchState, target: Vec2, attr: number, receiverId?: string): void {
   const P = PASS_PARAMS;
   const rng = createRng(s.rngState);
-  const angErr = (nextGaussian(rng) * lerp(P.angleSdMax, P.angleSdMin, attr) * Math.PI) / 180;
+  const angErr = (nextGaussian(rng) * lerp(P.angleSdMax, P.angleSdMin, attr) * instructionErrorFactor(instructionLoadOf(s, from.side, from.playerId)) * Math.PI) / 180;
   const distErr = 1 + nextGaussian(rng) * lerp(P.distanceSdMax, P.distanceSdMin, attr);
   s.rngState = rng.state;
   const dx = target.x - s.ball.pos.x;
@@ -123,7 +124,7 @@ export function applyLongBall(s: MatchState, fromId: string, toId: string, kind:
   const dy = to.pos.y - s.ball.pos.y;
   const attr = passer.attributes.technical.longPassing;
   const rng = createRng(s.rngState);
-  const angErr = (nextGaussian(rng) * lerp(BALL_PARAMS.shortPassAngleSdMax, BALL_PARAMS.shortPassAngleSdMin, attr) * Math.PI) / 180;
+  const angErr = (nextGaussian(rng) * lerp(BALL_PARAMS.shortPassAngleSdMax, BALL_PARAMS.shortPassAngleSdMin, attr) * instructionErrorFactor(instructionLoadOf(s, from.side, from.playerId)) * Math.PI) / 180;
   const speedErr = 1 + nextGaussian(rng) * lerp(BALL_PARAMS.shortPassSpeedSdMax, BALL_PARAMS.shortPassSpeedSdMin, attr);
   s.rngState = rng.state;
   const ang = Math.atan2(dy, dx) + angErr;
@@ -246,7 +247,7 @@ export function applyShortPass(s: MatchState, fromId: string, toId: string): voi
   const passer = s.roster[fromId]!;
   const attr = passer.attributes.technical.shortPassing;
   const rng = createRng(s.rngState);
-  const angErr = (nextGaussian(rng) * lerp(BALL_PARAMS.shortPassAngleSdMax, BALL_PARAMS.shortPassAngleSdMin, attr) * Math.PI) / 180;
+  const angErr = (nextGaussian(rng) * lerp(BALL_PARAMS.shortPassAngleSdMax, BALL_PARAMS.shortPassAngleSdMin, attr) * instructionErrorFactor(instructionLoadOf(s, from.side, from.playerId)) * Math.PI) / 180;
   const speedErr = 1 + nextGaussian(rng) * lerp(BALL_PARAMS.shortPassSpeedSdMax, BALL_PARAMS.shortPassSpeedSdMin, attr);
   s.rngState = rng.state;
   const mishit = nextFloat(rng) < lerp(BALL_PARAMS.shortPassMishitMax, BALL_PARAMS.shortPassMishitMin, attr);
@@ -269,7 +270,7 @@ export function applyShortPass(s: MatchState, fromId: string, toId: string): voi
 
 /** Coloca a bola dominada com um jogador (ex.: saída de bola). Altera `s`. */
 export function attachBall(s: MatchState, ps: PlayerMatchState): void {
-  s.ball = { pos: { ...ps.pos }, vel: { ...ps.vel }, z: 0, carrierId: ps.playerId, carrierSince: s.timeSeconds, lastTouchSide: ps.side };
+  s.ball = { pos: { ...ps.pos }, vel: { ...ps.vel }, z: 0, carrierId: ps.playerId, carrierSince: s.timeSeconds, carrierFrom: { ...ps.pos }, lastTouchSide: ps.side };
 }
 
 /** Linha de fundo (x) que o time `side` defende no período atual. */

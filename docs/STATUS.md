@@ -1,3 +1,34 @@
+## MOTOR — sessão 2026-12-27 (manhã) — pé fraco por ângulo, cruzamentos/cabeceios, custo das instruções (22), item 23, energia suavizada
+
+### O que foi feito (tudo PROVISÓRIO salvo onde o Ricardo definiu)
+- **Pé fraco (resp. 26/12)**: o sorteio de 25% foi removido. `shootsWithWeakFoot` (decisions.ts): chuta com o pé fraco quando o portador conduz CRUZANDO para o lado do pé fraco (ângulo >= 30 graus do eixo de ataque, `weakFootMinAngleDeg`; velocidade >= 1 m/s) E há adversário a menos de 4,5 m (`weakFootNoSpaceMeters`, sem espaço/tempo). Destro indo para a esquerda do time chuta de canhota; canhoto indo para a direita, de destro; com espaço ou em frente, pé dominante; ambidestro/sem dado: nunca. Sem rng.
+- **Cruzamentos e cabeceios (31, 71, 72, 95)**: `tryCross` + `crossRunTarget` + `CROSS_PARAMS` (decisions.ts). Portador na ala (>= 14 m do eixo, <= 32 m da linha de fundo) com companheiro na área pode cruzar: chance por decisão = 0,5 x (1 + 0,2 x (nível - 5)); a individual 71 vale no lugar da coletiva 31 (Frequência de cruzamentos); Frequência de finalizações 0 = não cruza. Os 3 companheiros mais adiantados atacam a área (1º e 2º poste, meia-lua) enquanto a ala é carregada. Entrega depende de Cruzamento (30% a 80%); se ruim, lançamento com erro (bola livre). Alvo = melhor em Cabeceio ofensivo/Impulsão (+72). Duelo aéreo com o defensor mais próximo (Cabeceio defensivo/Impulsão, +95 Disputar bolas aéreas): atacante vence -> cabeceio = finalização com H = 1 (fórmula 7.5, finisherRating de cabeceio; `tryShot(s, c, {header:true})` não passa pelo limite de decisão); defensor vence -> corta (30% escanteio, senão fica com a bola). Estatísticas opcionais novas: `stats[side].crosses`, `stats[side].headers`. Eventos: novo tipo `cross` (textos "Cruzamento: A -> B" e "Cabeceio: X"); corte = `interception`. SIMPLIFICAÇÃO: o cruzamento que chega é resolvido NA HORA (a bola "salta" do cruzador para o cabeceador no mesmo passo; não há voo visível).
+- **22 Custo das instruções** (novo `instruction-cost.ts`): carga = soma, por instrução individual ativada, do quão extrema é (com bola |v-5|/5, sem bola v/10). Gasto de energia x (1 + 0,04 x carga) e erro angular de passes/lançamentos x (1 + 0,04 x carga). Sem limite de quantidade.
+- **23 Instrução 46**: no terço defensivo, progressão (46 coletiva ou 67 individual) acima de 5 e sem adversário a <= 3,5 m, o defensor conduz 2 m por ponto acima de 5 (nível 10 = 10 m; teto de 5 s) antes de decidir o passe (`progressionCarryMetersPerLevel`; `ball.carrierFrom` novo, uso interno).
+- **Energia suavizada**: o gasto cai com a energia baixa: gasto x (0,12 + 0,88 x energia/100) (`MOVEMENT_PARAMS.drainTaperFloor`). IA x IA: a energia mínima de um titular de linha aos 90 min passou de ~0 para ~11-14 (média do time ~82).
+- **Calibração**: a energia suavizada deixa os jogadores mais rápidos no fim e DOBRAVA os chutes (22 -> ~40); compensei com `DECISION_PARAMS.shotCalibration` 0,88 (multiplicador global do valor de decisão do chute, não é regra do Ricardo). IA x IA (aiTeamSetup, 6 jogos, 07:53): **2,5 gols, 21 chutes, 12,5 escanteios** por jogo; cruzamentos só ~5/jogo (ambos os times) e ~1 cabeceio/jogo (a referência real é ~25 cruzamentos e ~20% dos gols de cabeça: falta calibrar, ver TODO).
+
+### Testes e resultados
+- Novo `tests/engine/fase27.test.ts` (9 testes: pé fraco, carga/custo de instruções, energia, item 23, corridas à área, cruzamento/cabeceio/corte, efeito da 31, partida completa). Nenhum teste antigo alterado.
+- **Suíte do motor 208/208** (199 antigos + 9 novos; rodada completa terminou 07:58, depois do último ajuste), `npx tsc -p .` limpo (07:55). Ajustes de teste: nenhum teste antigo alterado (cruzamento virou tipo de evento `cross` justamente para não mexer em decisions.test.ts).
+- Smoke da interface NÃO rodado por mim (pedi ao VISUAL em COMUNICACAO.md).
+
+### Perguntas para o Ricardo
+1. Energia: suavizar o gasto deixou o time mais rápido no fim e aumentou os chutes; compensei por fora (calibração global dos chutes). Prefere que a energia continue pesando mais (e titulares cheguem mais cansados) ou ok assim?
+2. Cruzamentos: hoje ~5 por jogo (os dois times) e ~1 cabeceio; quer chegar perto de ~12-15 por time? Para isso preciso fazer o time ocupar a ala/área com mais frequência (movimentação), ou liberar mais cruzamentos de posição pior (mais longe/atrás da linha da área).
+3. Cruzamento "teletransportado" na hora: aceita por enquanto, ou quer a bola voando até a área (exige mexer em ball/voo e na recepção de cabeceio; maior esforço)?
+4. Custo das instruções (22): aceita carga linear (+4% de cansaço e +4% de erro por instrução no máximo) ou quer mais forte?
+
+### TODOs
+- Cruzamentos: voo visível da bola; calibrar para ~12-15/time; contar cruzamentos certos/errados; cabeceio defensivo em escanteios/falta (a bola parada de escanteio ainda não tem cobrança em área).
+- Tiro livre/barreira invisíveis (achado do VISUAL 27/12 07:42): o jogador faltado domina a bola no mesmo passo e `freeKick` some. Proposta: `freeKick.readyAt` (espera de ~3 s antes de cobrar, barreira visível). Não feito (risco nos testes de arbitragem e sem tempo).
+- Formações: remedir chutes por formação com >= 10 jogos (energia suavizada mexe nos números).
+
+### Próximo passo
+Conferir o smoke do VISUAL com o motor novo; espera do tiro livre (readyAt); calibrar cruzamentos (movimentação na ala/área); remedir formações; IA x IA com gestor.
+
+---
+
 ## MOTOR — sessão 2026-12-26 (manhã) — recalibração (escanteios, chutes por formação), pé dominante, desvio parcial
 
 ### O que foi feito
@@ -20,6 +51,39 @@
 
 ### Próximo passo
 Cruzamentos/cabeceios; suavizar energia; 22 e 23; remedir formações com ≥10 jogos e IA x IA com gestor.
+
+---
+
+## VISUAL — sessão 2026-12-27 (manhã) — barreira verificada (desenho OK; no jogo real ela nunca aparece), celular 360x640 conferido
+
+### O que foi feito (src/ui/, tests/ui/)
+- **Barreira de tiro livre:** em 11 jogos IA x IA completos (seeds 1–11, autoPlay, passo 0,1 s) NENHUM passo terminou com `ball.freeKick` ativo. Depurado (seed 1): logo após o evento `foul` o jogador faltado já é `carrierId` da bola no mesmo passo, e `freeKick`/`wall` somem antes de `step()` devolver o estado. Ou seja, no jogo real o tiro livre e a barreira de 9,15 m são invisíveis e a partida não "para" na falta. Perguntado ao MOTOR em docs/COMUNICACAO.md (se é intencional / precisa segurar a bola alguns passos).
+- **Desenho da barreira conferido** montando o estado à mão (wallSlots + `freeKick.wall`) e desenhando com `desenharCampo/desenharPartida` no Chrome: círculo tracejado de 9,15 m em volta da bola, rótulo "Falta" e anéis nos defensores da barreira funcionam. Os anéis se sobrepõem (espaçamento de 0,7 m entre jogadores); só visual, não mexi. Captura: `tests/ui/screenshots/41-barreira.png` (gerada por script fora do repositório).
+- **Celular 360x640:** sem rolagem horizontal nas 3 abas (Partida, Escalação, Tática); smoke confirma "360 px: sem rolagem horizontal" e "celular deitado". Alvos de toque na Escalação: selects 36 px de altura e botão "i" 32x32; sliders da Tática 32 px (escolha de sessões anteriores, abaixo dos 48 dp do Android).
+- **Integração com o motor de hoje:** o MOTOR (ainda em andamento às 07:50) não publicou campo novo de cruzamento/cabeceio/pé fraco por ângulo; nada novo a ligar. Contrato lido: sem mudanças.
+- **tests/ui/smoke.mjs ajustado a duas mudanças do motor:** (a) com o gasto de energia suavizado, a média é exatamente 100 nos primeiros segundos; o teste agora avança 5 min de jogo antes de exigir que ela caia; (b) a lista de eventos da tela mostra só os 8 últimos, e nesta versão do motor os amarelos podem sair antes do trecho observado: vale a contagem dos eventos quando não estão mais nos 8 últimos.
+
+### Testes (27/12)
+- Smoke 1 (07:38): 1 falha, "energia cai com o esforço (média 100.00)" -> teste ajustado (a).
+- **Smoke 3 (08:05): SMOKE OK**, com o motor final do MOTOR (cruzamentos/cabeceios, energia suavizada) e os dois ajustes de teste; sem erros de console. `tsc` limpo e unit OK (08:01).
+- Smoke 2 (07:52, ~5 min): 175 OK e 1 falha, "Fase 9: cartão amarelo aparece na lista de eventos da tela" -> teste ajustado (b). Sem erros de console. As duas correções foram confirmadas no smoke 3.
+- `node --import tsx tests/ui/unit.ts`: unit UI OK (07:42). `npx tsc -p .`: limpo às 07:45 (às 07:42 havia erro do MOTOR em match.ts:423, argumentos a mais; resolvido por ele).
+- Suíte do motor (rodada 07:42–07:46 no meio do trabalho dele): 198/199; falha em `tests/engine/respostas0312.test.ts` "resp. 4 ... 15–35 finalizações" (44,7 finalizações/jogo), calibração em andamento do MOTOR; avisado em COMUNICACAO.
+
+### Perguntas para o Ricardo
+1. O tiro livre deve ser cobrado na hora (como hoje) ou a bola deve ficar parada alguns segundos, com barreira visível, antes da cobrança? (Hoje, na prática, a barreira nunca aparece.)
+2. Tamanho mínimo dos alvos de toque no celular: manter 32–36 px (cabe mais na tela) ou subir para 44–48 px (mais fácil de tocar, mais rolagem)?
+
+### TODOs
+- Eventos `cross` (cruzamento/cabeceio) do MOTOR já aparecem na lista (a lista é genérica); `stats.crosses/headers` ainda não estão nas Estatísticas da tela (o Documento Mestre não pede; decidir).
+- Se o MOTOR segurar a bola no tiro livre: capturar a barreira em partida real e rever sobreposição dos anéis.
+- Ligar cruzamentos/cabeceios, energia suavizada e pé fraco quando o MOTOR publicar; pé dominante segue só na ficha; pênalti sem animação; Wake Lock/Electron sem teste em Android real.
+
+### Próximo passo
+Ler o fim de COMUNICACAO (resposta do MOTOR sobre `freeKick`), ligar o que ele publicar, smoke completo.
+
+### Melhor captura
+`/home/claude/futebol-manager/tests/ui/screenshots/41-barreira.png`
 
 ---
 

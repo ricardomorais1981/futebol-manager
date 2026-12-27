@@ -24,6 +24,8 @@ export const MOVEMENT_PARAMS = {
   minEnergySpeedFactor: 0.75,
   /** gasto basal de energia por segundo de jogo (≈ 21,6 em 90 min) */
   baseDrainPerSecond: 0.004,
+  /** 27/12: fração do gasto que resta com energia 0 (gasto × (piso + (1 − piso)·energia/100)); 1 = sem suavização */
+  drainTaperFloor: 0.12,
   /** gasto extra por segundo correndo na velocidade máxima, para Resistência física 1 e 100 */
   sprintDrainLowStamina: 0.3,
   sprintDrainHighStamina: 0.1,
@@ -106,7 +108,7 @@ export function reactionTimeOf(p: Player): number {
  * TODO Fase 5: Agilidade, Equilíbrio, Mobilidade, Massa muscular ainda não influenciam;
  * desvio de colegas/adversários também não.
  */
-export function movePlayer(ps: PlayerMatchState, p: Player, dt: number, forceInvolved = false, speedFactor = 1): void {
+export function movePlayer(ps: PlayerMatchState, p: Player, dt: number, forceInvolved = false, speedFactor = 1, drainFactor = 1): void {
   if (ps.reactionTimer > 0) ps.reactionTimer = Math.max(0, ps.reactionTimer - dt);
 
   const vmax = maxSpeedOf(p, ps.energy) * speedFactor;
@@ -139,7 +141,7 @@ export function movePlayer(ps: PlayerMatchState, p: Player, dt: number, forceInv
   ps.pos.y = Math.max(0, Math.min(PITCH_WIDTH, ps.pos.y + ps.vel.y * dt));
 
   // energia (Doc. Mestre 2.2 + resposta do Ricardo 28/11)
-  updateEnergy(ps, p, dt, forceInvolved);
+  updateEnergy(ps, p, dt, forceInvolved, drainFactor);
 }
 
 /** Velocidade nominal (energia cheia) do jogador. */
@@ -157,7 +159,7 @@ export function recoveryRateOf(p: Player): number {
  * fora do lance (andando/parado) → recupera (Capacidade de recuperação). Limite 0–100.
  * `forceInvolved`: TODO Fase 6 (portador da bola, disputa, pressão).
  */
-export function updateEnergy(ps: PlayerMatchState, p: Player, dt: number, forceInvolved = false): void {
+export function updateEnergy(ps: PlayerMatchState, p: Player, dt: number, forceInvolved = false, drainFactor = 1): void {
   const speedNow = Math.hypot(ps.vel.x, ps.vel.y);
   ps.involved = forceInvolved || speedNow > MOVEMENT_PARAMS.walkSpeedThreshold;
   if (!ps.involved) {
@@ -166,5 +168,7 @@ export function updateEnergy(ps: PlayerMatchState, p: Player, dt: number, forceI
   }
   const effort = Math.min(1, speedNow / nominalMaxSpeed(p)) ** 2;
   const sprintDrain = lerp(MOVEMENT_PARAMS.sprintDrainLowStamina, MOVEMENT_PARAMS.sprintDrainHighStamina, p.attributes.physical.stamina);
-  ps.energy = Math.max(0, ps.energy - (MOVEMENT_PARAMS.baseDrainPerSecond + sprintDrain * effort) * dt);
+  // 27/12 (suavização, PROVISÓRIO): o gasto diminui com a energia (piso `drainTaperFloor`), então ninguém chega a ~0 aos 90 min
+  const taper = MOVEMENT_PARAMS.drainTaperFloor + (1 - MOVEMENT_PARAMS.drainTaperFloor) * (ps.energy / 100);
+  ps.energy = Math.max(0, ps.energy - (MOVEMENT_PARAMS.baseDrainPerSecond + sprintDrain * effort) * taper * drainFactor * dt);
 }

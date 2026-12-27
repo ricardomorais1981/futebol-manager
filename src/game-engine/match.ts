@@ -2,6 +2,7 @@
  * Estado da partida, relógio e API principal (createMatch / step / setPossession).
  * step é puro: devolve um novo estado e não altera o recebido.
  */
+import { instructionLoadOf, instructionEnergyFactor } from './instruction-cost';
 import { autoTeamSetup, FORMATIONS, validateTeamSetup } from './formations';
 import { movePlayer, reactionTimeOf } from './movement';
 import { createRng, nextFloat } from './rng';
@@ -25,7 +26,7 @@ import { applyCollectiveInstructions, individualShiftX, TACTICS_PARAMS, validate
 import { advanceBall, applyShortPass, attachBall, carrySpeedFactorOf } from './ball';
 import { GK_POSITIONING_PARAMS, goalkeeperPositioningOf, goalkeeperPositioningTarget } from './shooting';
 import { addStoppage, freeKickWallTargets, enforceFreeKickDistances } from './fouls';
-import { anticipateReactionFactor, carrierDecision, carryTarget, choosePressers, individualOffBallTarget, looseBallChasers, tryTackle } from './decisions';
+import { crossRunTarget, anticipateReactionFactor, carrierDecision, carryTarget, choosePressers, individualOffBallTarget, looseBallChasers, tryTackle } from './decisions';
 
 function getPlayer(state: MatchState, id: string): Player {
   const p = state.roster[id];
@@ -402,6 +403,7 @@ function advance(s: MatchState, dt: number) {
       if (s.autoPlay && ps.playerId === ball.carrierId && !ps.isGoalkeeper && !ball.kickoff) ps.target = carryTarget(s, ps); // goleiro não conduz (PROVISÓRIO)
       // 70, 80 e 93: ajustes individuais que dependem de onde está a bola (sem instrução, nada muda)
       if (s.autoPlay && ps.playerId !== ball.carrierId && !ps.isGoalkeeper) ps.target = individualOffBallTarget(s, ps, ps.target);
+      if (s.autoPlay && !ps.isGoalkeeper) ps.target = crossRunTarget(s, ps, ps.target); // cruzamentos (27/12)
       // Fase 7 (PROVISÓRIO): goleiro se posiciona conforme a bola perto do gol (Posicionamento)
       if (s.autoPlay && GK_POSITIONING_PARAMS.enabled && ps.isGoalkeeper && ps.playerId !== ball.carrierId) {
         const goalX = attacksPositiveX(ps.side, s.period) ? 0 : PITCH_LENGTH;
@@ -418,7 +420,7 @@ function advance(s: MatchState, dt: number) {
     if (pt) ps.target = pt;
     const involved = ps.playerId === ball.carrierId || (loose && ps.playerId === ball.intendedReceiverId) || !!chase || pressing;
     const pl = getPlayer(s, ps.playerId);
-    movePlayer(ps, pl, dt, involved, ps.playerId === ball.carrierId ? carrySpeedFactorOf(pl) : 1);
+    movePlayer(ps, pl, dt, involved, ps.playerId === ball.carrierId ? carrySpeedFactorOf(pl) : 1, instructionEnergyFactor(instructionLoadOf(s, ps.side, ps.playerId)));
   }
   if (s.ball.freeKick) enforceFreeKickDistances(s); // Regra 13: adversários a ≥ 9,15 m até a bola entrar em jogo
   if (ball.kickoff && ball.carrierId) {

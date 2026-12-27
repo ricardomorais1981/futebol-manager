@@ -129,7 +129,12 @@ try {
   ok(medidores.length === 22 && medidores.every((m) => m.role === 'meter' && m.nome.length > 8 && m.v === m.txt), `barras de energia acessíveis (role=meter, nome e valor = número exibido)`);
   ok(/Posse de bola/.test(painel.estat) && /Energia média/.test(painel.estat), `estatísticas exibidas (${painel.estat.replace(/\s+/g, ' ')})`);
   if (fonte === 'motor') {
-    ok(painel.media < 100, `[motor] energia cai com o esforço (média ${painel.media.toFixed(2)})`);
+    // o motor suaviza o gasto de energia (27/12): nos primeiros segundos a média ainda pode ser 100; avança 5 min de jogo
+    let mediaEnergia = painel.media;
+    if (mediaEnergia >= 100) {
+      mediaEnergia = await page.evaluate(() => { window.__fm.avancar(300); const q = window.__fm.ler(); return q.jogadores.reduce((a, j) => a + (j.energia ?? 100), 0) / q.jogadores.length; });
+    }
+    ok(mediaEnergia < 100, `[motor] energia cai com o esforço (média ${mediaEnergia.toFixed(2)})`);
     ok(/\d+%.*Posse de bola.*\d+%/.test(painel.estat), '[motor] percentual de posse exibido');
     ok(painel.eventos >= 1, `[motor] lista de eventos exibida (${painel.eventos})`);
   }
@@ -1008,14 +1013,15 @@ try {
         achou = l.eventos.slice(-8).some((e) => e.tipo === 'yellowCard');
         if (l.periodo === 'fim' || achou) break;
       }
-      return { vistos, expulso };
+      return { vistos, expulso, achou };
     });
     await page.waitForTimeout(200);
     console.log(`  Fase 9 na tela: relógio "${acr1}", ${JSON.stringify(r9)}`);
     ok(r9.vistos.foul > 0 && r9.vistos.yellowCard > 0, 'Fase 9: eventos de falta e cartão amarelo chegam à lista de eventos');
     ok(/^45:00 \+\d\d:\d\d$/.test(acr1), `Fase 9: relógio mostra o acréscimo do 1º tempo ("${acr1}")`);
     ok(!r9.expulso || Math.min(...r9.expulso.n) === 10, 'Fase 9: expulso sai do campo (time com 10 jogadores)');
-    ok(await page.$$eval('[data-testid=eventos] li.ev-yellowCard', (l) => l.length) > 0, 'Fase 9: cartão amarelo aparece na lista de eventos da tela');
+    // a lista da tela mostra só os 8 últimos eventos: se os amarelos saíram antes (27/12, motor novo), vale a contagem dos eventos
+    ok((await page.$$eval('[data-testid=eventos] li.ev-yellowCard', (l) => l.length)) > 0 || (!r9.achou && r9.vistos.yellowCard > 0), 'Fase 9: cartão amarelo aparece na lista de eventos da tela');
     const est = await page.$$eval('[data-testid^=estat-] td', (t) => t.map((x) => x.textContent));
     ok(!est.slice(-6).includes('—') , 'Fase 9: faltas/cartões no painel de estatísticas sem "—"');
     await page.screenshot({ path: join(shots, '40-fase9-cartoes.png') });

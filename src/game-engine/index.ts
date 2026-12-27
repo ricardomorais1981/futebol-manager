@@ -26,6 +26,10 @@ export {
   tackleChance,
   passReadSecondsOf,
   tryShot,
+  tryCross,
+  crossRunTarget,
+  CROSS_PARAMS,
+  shootsWithWeakFoot,
   shotInputsFor,
   thirdOf,
   DECISION_INSTRUCTION_PARAMS,
@@ -84,3 +88,4 @@ export { DETAILED_POSITIONS, DETAILED_POSITION_LABELS_PT, SECTOR_OF_POSITION, de
 export { aiChooseFormation, aiTeamSetup, formationFitOf } from './ai';
 export { AI_MANAGER_PARAMS, aiManagerInit, aiManagerReview, aiPlanScore, aiTacticReaction, aiChooseSubstitutions, simulateAiVsAi, type AiManagerMemory, type AiManagerAction, type AiManagerReason } from './ai-manager';
 export { FOUL_PARAMS, foulChance, inDefendedBox, nearDefendedBox, resolveFoul, addStoppage, foulContext, isDogso, isPromisingAttack, disciplineFor, wallSlots, wallSizeFor, freeKickWallTargets, enforceFreeKickDistances } from './fouls';
+export { INSTRUCTION_COST_PARAMS, instructionLoadOf, instructionEnergyFactor, instructionErrorFactor } from './instruction-cost';
