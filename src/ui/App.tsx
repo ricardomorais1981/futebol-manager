@@ -6,6 +6,7 @@ import { Tatica } from './Tatica';
 import type { FontePartida } from './fonte';
 import { t } from './i18n';
 import type { PartidaView } from './viewModel';
+import { apitarPara, somLigado, definirSom } from './apito';
 import type { LojaRascunhos } from './rascunho';
 import { golRecente, tempoExibido } from './viewModel';
 import { adversarioBloqueadoAtivo } from './fontePadrao';
@@ -37,6 +38,14 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
   const rodandoRef = useRef(false);
   rodandoRef.current = rodando;
   useTelaAcesa(rodando); // celular: tela não apaga com a partida rodando
+  // apito do árbitro a cada evento novo em que ele participa (falta, cartão, gol, pênalti, intervalo, fim)
+  const [som, setSom] = useState(somLigado());
+  const nEventos = useRef(0);
+  useEffect(() => {
+    const evs = partida.eventos ?? [];
+    if (evs.length > nEventos.current && nEventos.current > 0) apitarPara(evs.slice(nEventos.current).map((e) => e.tipo));
+    nEventos.current = evs.length;
+  }, [partida]);
 
   useEffect(() => {
     window.__fm = { ler: () => fonte.ler(), fonte: fonte.nome, rodando: () => rodandoRef.current,
@@ -157,6 +166,8 @@ export function App({ fonte, aviso }: { fonte: FontePartida; aviso?: string }) {
             </button>
           ))}
         </span>
+        <button data-testid="btn-som" className={som ? 'ativo' : ''} aria-pressed={som} title={t('dicaSom')}
+          onClick={() => { definirSom(!som); setSom(!som); if (!som) apitarPara(['kickoff']); }}>{som ? t('somLigado') : t('somDesligado')}</button>
         <button data-testid="btn-analise" className={analise ? 'ativo' : ''} title={t('dicaAnalise')} aria-pressed={analise}
           onClick={() => setAnalise(!analise)}>{t('modoAnalise')}</button>
         {fonte.automatico && (

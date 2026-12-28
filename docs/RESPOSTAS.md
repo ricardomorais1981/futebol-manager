@@ -117,3 +117,7 @@ Manter como está (probabilidades 0,20 nas novas origens; ~8,7 escanteios/jogo, 
 
 ## 27/12/2026 — resposta do Ricardo (custo das instruções)
 - **Custo das instruções (22):** MANTER como está (linear, +4% de cansaço e +4% de erro por ponto de carga). Por enquanto, sem mudança. DEFINIDO (MOTOR).
+
+## 27/12/2026 — resposta do Ricardo (tiro livre e apito)
+- **Tiro livre:** a bola fica PARADA ~3 s com a barreira visível (não cobrar na hora). DEFINIDO (MOTOR: `freeKick.readyAt`, espera de ~3 s, barreira montada antes de cobrar; testes de arbitragem a ajustar).
+- **Apito:** som de apito toda vez que o árbitro participar (marcação de falta, impedimento, gol etc.). DEFINIDO (VISUAL). Feito em 27/12: `src/ui/apito.ts` (WebAudio, sem arquivos) toca em kickoff, falta, amarelo, vermelho, pênalti, gol (apito curto) e intervalo/fim (três apitos longos); botão "Som: ligado/desligado" nos controles. Impedimento ainda não existe no motor (já está previsto no apito: tipo `offside`). Tom/duração do apito provisórios, ajustar ao ouvido.
