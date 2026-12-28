@@ -107,3 +107,6 @@ Manter como está (probabilidades 0,20 nas novas origens; ~8,7 escanteios/jogo, 
 
 ## 27/12/2026 — resposta do Ricardo (energia suavizada x chutes)
 - **Energia:** se os chutes ficarem bem acima da meta (média real de chutes em jogos de futebol, ~20–25 por jogo somando os dois times), prefere que a ENERGIA PESE MAIS (titulares mais cansados no fim) em vez de compensar por fora. DEFINIDO (MOTOR). Situação em 27/12: sem o multiplicador `DECISION_PARAMS.shotCalibration` (0,88) os chutes iam a ~40/jogo; com ele ficam em ~21. Aplicar: reduzir a suavização (`MOVEMENT_PARAMS.drainTaperFloor`) até os chutes ficarem na meta SEM depender do multiplicador, e remover/neutralizar o `shotCalibration`. Remedir IA x IA (≥10 jogos) e formações depois.
+
+## 27/12/2026 — resposta do Ricardo (cruzamentos por jogo)
+- **Cruzamentos:** SIM, chegar a ~12–15 por time (hoje ~5 por jogo somando os dois). Para isso, mudar a orientação dos jogadores quando estão na lateral/ala: tentar mais jogadas pela ponta e cruzar mais para a área quando houver espaço para o cruzamento. DEFINIDO (MOTOR; parâmetros PROVISÓRIOS). Depois: contar cruzamentos certos/errados e % de gols de cabeça (~20% dos gols como referência), e checar que os chutes totais não saem da meta de ~20–25.
