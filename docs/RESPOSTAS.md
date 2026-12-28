@@ -110,3 +110,7 @@ Manter como está (probabilidades 0,20 nas novas origens; ~8,7 escanteios/jogo, 
 
 ## 27/12/2026 — resposta do Ricardo (cruzamentos por jogo)
 - **Cruzamentos:** SIM, chegar a ~12–15 por time (hoje ~5 por jogo somando os dois). Para isso, mudar a orientação dos jogadores quando estão na lateral/ala: tentar mais jogadas pela ponta e cruzar mais para a área quando houver espaço para o cruzamento. DEFINIDO (MOTOR; parâmetros PROVISÓRIOS). Depois: contar cruzamentos certos/errados e % de gols de cabeça (~20% dos gols como referência), e checar que os chutes totais não saem da meta de ~20–25.
+
+## 27/12/2026 — resposta do Ricardo (voo do cruzamento e gráfico da bola)
+- **Cruzamento:** NÃO aceita resolvido no mesmo passo; quer a bola VOANDO até a área. DEFINIDO (MOTOR: bola com trajetória e altura z durante o cruzamento/lançamento, duelo aéreo na chegada; VISUAL: já desenha pela z).
+- **Gráfico:** diferenciar visualmente passe rasteiro de cruzamento/lançamento: a bola no alto aumenta de tamanho, como se estivesse mais perto da câmera. DEFINIDO (VISUAL). Feito em 27/12 em src/ui/pitch.ts (bola até 2x maior conforme z, sobe na tela, contorno azul, sombra no chão menor); só vai aparecer de verdade quando o motor publicar z > 0 durante o voo. Mais melhorias gráficas são bem-vindas nas próximas sessões.

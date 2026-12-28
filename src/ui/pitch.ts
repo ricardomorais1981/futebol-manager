@@ -178,19 +178,23 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
     }
   }
 
-  // bola (sombra afastada conforme altura z)
+  // bola: no alto (cruzamento, lançamento, chute alto) ela cresce, como se estivesse mais perto da câmera;
+  // a sombra fica no chão, menor e mais clara. Rasteira = tamanho normal.
   const z = p.bola.z ?? 0;
-  const rb = Math.max(3, 0.45 * e.px) * (1 + Math.min(z, 10) * 0.04);
-  const pb = posicaoBolaDesenho(p, (raio + rb) / e.px);
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  const rb0 = Math.max(3, 0.45 * e.px);
+  const alto = Math.min(z, 12) / 12; // 0 (chão) .. 1 (muito alto)
+  const rb = rb0 * (1 + alto * 1.0);
+  const pb = posicaoBolaDesenho(p, (raio + rb0) / e.px);
+  const sobe = alto * e.px * 1.2; // a bola "sobe" na tela
+  ctx.fillStyle = `rgba(0,0,0,${0.4 - alto * 0.18})`;
   ctx.beginPath();
-  ctx.arc(X(pb.x) + z * e.px * 0.3, Y(pb.y) + z * e.px * 0.3, rb * 0.9, 0, Math.PI * 2);
+  ctx.arc(X(pb.x) + z * e.px * 0.15, Y(pb.y) + z * e.px * 0.15, rb0 * (1 - alto * 0.25), 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#ffffff';
-  ctx.strokeStyle = '#111111';
-  ctx.lineWidth = Math.max(1, rb * 0.3);
+  ctx.strokeStyle = alto > 0.15 ? '#1f5fbf' : '#111111';
+  ctx.lineWidth = Math.max(1, rb * 0.25);
   ctx.beginPath();
-  ctx.arc(X(pb.x), Y(pb.y), rb, 0, Math.PI * 2);
+  ctx.arc(X(pb.x), Y(pb.y) - sobe, rb, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
   // Fase 9: rótulo do reinício ao lado da bola parada (texto da interface; só visual)
