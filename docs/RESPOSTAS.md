@@ -104,3 +104,6 @@ Manter como está (probabilidades 0,20 nas novas origens; ~8,7 escanteios/jogo, 
 
 ## 26/12/2026 — resposta do Ricardo (pergunta 1 da sessão: pé fraco)
 - **Quando chuta com o pé fraco:** depende do ÂNGULO da condução, não de sorteio. Se o jogador conduz a bola cruzando para o lado do pé fraco e não tem muito espaço/tempo para ajustar o corpo, o chute sai com o pé fraco. Destro que conduz da direita para a esquerda → chuta de canhota; canhoto que se desloca do lado esquerdo para o centro, ou do centro para a direita → chuta de destro. Com espaço e tempo, ajusta o corpo e chuta com o pé dominante. DEFINIDO (MOTOR; substitui o sorteio de 25%; limiares de espaço/tempo e de ângulo PROVISÓRIOS).
+
+## 27/12/2026 — resposta do Ricardo (energia suavizada x chutes)
+- **Energia:** se os chutes ficarem bem acima da meta (média real de chutes em jogos de futebol, ~20–25 por jogo somando os dois times), prefere que a ENERGIA PESE MAIS (titulares mais cansados no fim) em vez de compensar por fora. DEFINIDO (MOTOR). Situação em 27/12: sem o multiplicador `DECISION_PARAMS.shotCalibration` (0,88) os chutes iam a ~40/jogo; com ele ficam em ~21. Aplicar: reduzir a suavização (`MOVEMENT_PARAMS.drainTaperFloor`) até os chutes ficarem na meta SEM depender do multiplicador, e remover/neutralizar o `shotCalibration`. Remedir IA x IA (≥10 jogos) e formações depois.
