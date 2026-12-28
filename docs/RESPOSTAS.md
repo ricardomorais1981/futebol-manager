@@ -114,3 +114,6 @@ Manter como está (probabilidades 0,20 nas novas origens; ~8,7 escanteios/jogo, 
 ## 27/12/2026 — resposta do Ricardo (voo do cruzamento e gráfico da bola)
 - **Cruzamento:** NÃO aceita resolvido no mesmo passo; quer a bola VOANDO até a área. DEFINIDO (MOTOR: bola com trajetória e altura z durante o cruzamento/lançamento, duelo aéreo na chegada; VISUAL: já desenha pela z).
 - **Gráfico:** diferenciar visualmente passe rasteiro de cruzamento/lançamento: a bola no alto aumenta de tamanho, como se estivesse mais perto da câmera. DEFINIDO (VISUAL). Feito em 27/12 em src/ui/pitch.ts (bola até 2x maior conforme z, sobe na tela, contorno azul, sombra no chão menor); só vai aparecer de verdade quando o motor publicar z > 0 durante o voo. Mais melhorias gráficas são bem-vindas nas próximas sessões.
+
+## 27/12/2026 — resposta do Ricardo (custo das instruções)
+- **Custo das instruções (22):** MANTER como está (linear, +4% de cansaço e +4% de erro por ponto de carga). Por enquanto, sem mudança. DEFINIDO (MOTOR).
