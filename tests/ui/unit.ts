@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { formatarRelogio, corContraste, tempoExibido } from '../../src/ui/viewModel';
 import { calcularEscala, PROPORCAO, distanciaCor, posicaoBolaDesenho, trajetoriaPasse } from '../../src/ui/pitch';
+import { escolherEstado, uniformePara } from '../../src/ui/sprites';
 import { interpolar, paraView, criarFonteMotor, estatisticasView } from '../../src/ui/engineAdapter';
 import { criarPartidaDemo } from '../../src/ui/demoState';
 import { aiTeamSetup, createDemoClubs, createMatch, autoTeamSetup, validateTeamSetup, withFormationWithoutBall } from '../../src/game-engine/index';
@@ -409,4 +410,19 @@ console.log('unit UI OK');
   delete s.ball.freeKick;
   assert.equal(paraView(s, c, f).barreiraIds, undefined);
   console.log('unit 26/12 OK');
+}
+
+// 28/12: sprites dos jogadores (estado e direção pelo movimento)
+{
+  assert.equal(escolherEstado(0, 0, 1, 1, 0).banda, 'parado_frente');
+  assert.equal(escolherEstado(0, 0, 1, -1, 0).banda, 'parado_costas');
+  assert.equal(escolherEstado(0, -6, 0, -1, 3).banda, 'corrida_b'); // sobe correndo (para a bola): sem recuo
+  assert.equal(escolherEstado(0, 6, 0, 1, 3).banda, 'corrida_a');
+  assert.equal(escolherEstado(-6, 0, -1, 0, 3).espelhar, true);
+  assert.equal(escolherEstado(0, -2, 0, 1, 3).banda, 'costas_andando'); // recua de costas olhando a bola
+  assert.equal(escolherEstado(2, 0, 0, 1, 3).banda, 'lateral'); // desloca de lado
+  assert.equal(escolherEstado(1.5, 0, 1, 0, 3).banda, 'caminhada_a');
+  assert.equal(uniformePara('#f2c230', distanciaCor), 'amarelo');
+  assert.equal(uniformePara('#d8d8d8', distanciaCor), 'branco');
+  console.log('unit 28/12 (sprites) OK');
 }

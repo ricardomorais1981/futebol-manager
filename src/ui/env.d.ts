@@ -25,3 +25,4 @@ declare namespace JSX {
   interface IntrinsicElements { [name: string]: any }
   type Element = any;
 }
+declare module '*.png' { const url: string; export default url }

@@ -362,6 +362,7 @@ export function advanceBall(s: MatchState, dt: number): PlayerMatchState | undef
       b.vel = { x: b.vel.x * k, y: b.vel.y * k };
       b.z = 0;
       delete b.flight;
+      if (b.cross) b.cross.arrived = true;
     }
     const out = b.pos.x <= 0 || b.pos.x >= PITCH_LENGTH || b.pos.y <= 0 || b.pos.y >= PITCH_WIDTH;
     if (out && s.autoPlay) {
@@ -376,6 +377,7 @@ export function advanceBall(s: MatchState, dt: number): PlayerMatchState | undef
       b.z = 0;
       delete b.flight;
     }
+    if (b.cross?.arrived) return undefined; // 28/12: chegada do cruzamento = duelo aéreo (match.ts), ninguém domina antes
     if (b.z > PASS_PARAMS.controlHeight) return undefined; // alta demais para dominar/desviar
   } else if (sp > 0) {
     const nsp = Math.max(0, sp - BALL_PARAMS.rollingDecel * dt);
@@ -406,7 +408,7 @@ export function advanceBall(s: MatchState, dt: number): PlayerMatchState | undef
   for (const ps of s.players) {
     if (ps.playerId === b.passerId && s.timeSeconds - (b.passTime ?? -Infinity) < BALL_PARAMS.passerIgnoreSeconds) continue;
     if (b.restart && ps.side !== b.restart.side) continue;
-    if (b.freeKick && ps.side !== b.freeKick.side) continue; // tiro livre (Fase 9) // bola parada: só o time que cobra domina
+    if (b.freeKick && (ps.side !== b.freeKick.side || s.timeSeconds < (b.freeKick.readyAt ?? -Infinity))) continue; // readyAt: bola parada ~3 s; // tiro livre (Fase 9) // bola parada: só o time que cobra domina
     const d = Math.hypot(ps.pos.x - b.pos.x, ps.pos.y - b.pos.y);
     if (d <= bestD && ballSpeed <= maxControlSpeedOf(s.roster[ps.playerId]!)) {
       best = ps;

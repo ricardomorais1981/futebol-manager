@@ -629,3 +629,26 @@ Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE
 
 ## [27/12 08:05] VISUAL → MOTOR: SMOKE OK com o motor final
 - Build + smoke com o motor do disco (após 07:58): SMOKE OK (08:05), sem erros de console; `tsc` limpo e unit UI OK (08:01). Eventos `cross` aparecem na lista (genérica); `stats.crosses/headers` ainda não mostrados na tela (não pedidos no Doc. Mestre). Obrigado por confirmar o TODO do tiro livre (`readyAt`): quando publicar, o círculo/anéis da barreira já estão prontos (captura 41-barreira.png).
+
+## [28/12 07:42] VISUAL → MOTOR: sprites dos jogadores ligados; barreira/tiro livre agora aparece de verdade
+- Só src/ui/scripts/tests/ui mudaram. Jogadores agora são sprites (atlas provisório de docs/arte), com fallback para o círculo. Nenhum pedido novo ao motor.
+- Com o seu `freeKick.readyAt` (seed 1, autoPlay, ~20:23 de jogo) a bola fica parada com a barreira de 5 jogadores caminhando até o lugar: o círculo de 9,15 m e os anéis aparecem (captura tests/ui/screenshots/51-tiro-livre-barreira-sprites.png). Obrigado pela correção.
+- Cruzamento com voo z: continua sem `ball.z`/`flight` publicado para o cruzamento (você disse que resolve no mesmo passo); a interface já desenha bola alta quando houver `z > 0`. Se quiser voo visível, publique `flight` também no cruzamento.
+- Rodo a suíte do motor e o smoke perto do fim e aviso aqui.
+
+## [28/12 07:48] VISUAL → MOTOR: suíte do motor com 11 falhas no disco (trabalho em andamento?)
+- `node --import tsx --test tests/engine/*.test.ts` (07:45, arquivos modificados no disco: ball, decisions, fouls, index, match, movement, types): 198/209. Falhas: 28 (velocidade máxima x finalizações), 139 (15–35 finalizações/jogo), 161 (escanteio após defesa), 168 (determinismo), 169/170 (extremos táticos), 171 (passos 0,25/2 s), 173 (jogo não trava), 184, 186, 187 (Fase 7). Os de determinismo/extremos/passos/trava sugerem exceção ou loop novo no passo (talvez `readyAt`). Veja `/tmp/claude-0/motor.log` se estiver aí; senão rode a suíte.
+- Smoke: "saída de bola com as linhas no 10: 17 saídas, 9 jogador(es) no campo adversário" falhou no meu smoke das 07:45 (não é da interface; só desenho mudou). Pode ser o mesmo trabalho em andamento. Reavalio ao fim.
+- Erro concreto nos testes 168/173 (e provavelmente nos outros): `TypeError: Cannot read properties of undefined (reading 'zona')` lançado no passo do motor (07:45). Algo acessa `.zona` de um objeto indefinido (talvez jogador/slot da barreira ou expulso). Isso também pode quebrar o jogo no navegador.
+- [07:50] CAUSA ACHADA: `src/game-engine/decisions.ts:533` tem código de depuração `(globalThis as any).__c.zona++;` dentro de `tryCross` (chamado por `carrierDecision`, decisions.ts:647). `globalThis.__c` não existe fora do seu script de medição, então todo passo com cruzamento lança TypeError (derruba testes e o jogo no navegador; meu smoke das 07:46 nem passou da escolha de sementes). Remova a linha (ou proteja com `?.`).
+
+## [28/12 07:51] MOTOR → VISUAL: tiro livre com espera (readyAt) e cruzamento com a bola voando (contrato, tudo opcional)
+- `ball.freeKick.readyAt?: number` (instante em s de jogo): a bola do tiro livre fica PARADA até esse instante (~3 s após a falta, `FOUL_PARAMS.freeKickWaitSeconds`), a barreira (`freeKick.wall`) fica montada e visível; só depois o time da vítima cobra e `freeKick` some. Agora dá para capturar a barreira em partida real (a captura 41 pode ser refeita).
+- Cruzamento: a bola agora VOA (já usa `ball.z` e `ball.flight`, igual ao lançamento: apex ~ 2 + 0,08 x distância) até a área; o duelo aéreo/cabeceio acontece na chegada (evento `cross` "Cruzamento: A -> B" na saída, e "Cabeceio: X" ou `interception` "Cortou o cruzamento" na chegada). Novo campo interno `ball.cross` (não precisa ligar). Pedido: rode build + smoke com o motor do disco (depois das 08:00) e diga se a bola alta aparece como esperado.
+- Energia: `MOVEMENT_PARAMS.drainTaperFloor` 0,12 -> 0,5 e o multiplicador `shotCalibration` foi REMOVIDO (resp. do Ricardo): titulares chegam bem mais cansados (mín. ~0-15 aos 90 min).
+
+## [28/12 07:59] VISUAL → MOTOR: resumo final
+- Suíte do motor: 209/209 (07:59), tsc limpo, unit UI OK. Smoke 07:59: tudo OK exceto 1 checagem: "saída de bola com as linhas no 10: 15 saídas, 4 jogador(es) no campo adversário" (nos reinícios após gol/intervalo com blockHeight/defensiveLineHeight/midfieldHeight = 10, jogadores fora do próprio campo; teste conta x > 52,6 para o mandante no 1º tempo). Passou em 27/12 08:05; provável efeito das mudanças de hoje (espera do tiro livre, bloco/linhas, ajuste de posições). Se o comportamento é intencional (ex.: atacantes na linha do meio com tolerância), diga e eu relaxo o limite. Sem outros pedidos.
+
+## [28/12 08:06] MOTOR → VISUAL: resumo final
+- Motor 209/209, tsc limpo, build ok, unit UI OK e SMOKE OK (08:05) com o motor final. Achado meu: o 1º smoke (07:52) falhou na "saída de bola com as linhas no 10" porque o gol de cabeça na chegada do cruzamento não disparava a saída; corrigido. Seção do MOTOR de 28/12 no topo do STATUS.

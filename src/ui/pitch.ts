@@ -2,6 +2,7 @@
 import { t } from './i18n';
 import type { PartidaView } from './viewModel';
 import { COR_CHUTE, corContraste, opacidadeChute } from './viewModel';
+import { spritesProntos as spritesOk, carregarSprites, desenharSprite, escolherEstado, uniformePara } from './sprites';
 
 export const CAMPO = { comprimento: 105, largura: 68 } as const;
 export const MARGEM = 4; // metros de grama em volta das linhas
@@ -18,6 +19,28 @@ const M = {
   golLarg: 7.32,
   golProf: 2,
 };
+
+/** movimento suavizado de cada jogador (só visual): velocidade em m/s e distância percorrida (avança os quadros) */
+interface Movimento { x: number; y: number; s: number; vx: number; vy: number; fase: number }
+const movimentos = new Map<string, Movimento>();
+function atualizarMovimentos(p: PartidaView): void {
+  for (const j of p.jogadores) {
+    const m = movimentos.get(j.id);
+    if (!m || p.segundos < m.s - 1e-6) { movimentos.set(j.id, { x: j.x, y: j.y, s: p.segundos, vx: 0, vy: 0, fase: 0 }); continue; }
+    const dt = p.segundos - m.s;
+    if (dt < 1e-6) continue; // mesmo passo: não muda
+    const dx = j.x - m.x, dy = j.y - m.y;
+    if (Math.hypot(dx, dy) > 30) { m.vx = 0; m.vy = 0; } // teleporte (saque inicial/troca de lado)
+    else {
+      const k = Math.min(1, dt / 0.4); // suavização ~0,4 s de jogo
+      m.vx += (dx / dt - m.vx) * k; m.vy += (dy / dt - m.vy) * k;
+      m.fase += Math.hypot(dx, dy);
+    }
+    m.x = j.x; m.y = j.y; m.s = p.segundos;
+  }
+}
+/** liga/desliga os sprites (testes); por padrão ligado, com o círculo como fallback se a imagem não carregar */
+export const opcoesVisuais = { sprites: true };
 
 export interface Escala { px: number; ox: number; oy: number } // pixels por metro + origem
 
@@ -93,6 +116,7 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
   const X = (m: number) => e.ox + m * e.px;
   const Y = (m: number) => e.oy + m * e.px;
   const raio = Math.max(7, 1.3 * e.px);
+  if (opcoesVisuais.sprites) { carregarSprites(); atualizarMovimentos(p); }
 
   // trajetória do passe em curso (Fase 6): linha tracejada da bola ao destinatário (só visual)
   const dest = analise ? trajetoriaPasse(p) : null;
@@ -127,6 +151,20 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
     ctx.beginPath();
     ctx.arc(X(j.x) + raio * 0.15, Y(j.y) + raio * 0.2, raio, 0, Math.PI * 2);
     ctx.fill();
+    // sprite do jogador (8 direções/estado pelo movimento); sem imagem, círculo com número
+    let comSprite = false;
+    if (opcoesVisuais.sprites) {
+      const m = movimentos.get(j.id);
+      const est = escolherEstado(m?.vx ?? 0, m?.vy ?? 0, p.bola.x - j.x, p.bola.y - j.y, m?.fase ?? 0);
+      const u = uniformePara(cor, distanciaCor);
+      // anel no chão na cor do clube (o atlas só tem amarelo e branco): distingue os times
+      if (spritesOk(u)) {
+        ctx.strokeStyle = cor; ctx.lineWidth = Math.max(2, raio * 0.28);
+        ctx.beginPath(); ctx.ellipse(X(j.x), Y(j.y), raio * 0.95, raio * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
+        comSprite = desenharSprite(ctx, u, est, X(j.x), Y(j.y) + raio * 0.35, Math.max(36, 4.6 * e.px));
+      }
+    }
+    if (!comSprite) {
     ctx.fillStyle = cor;
     ctx.beginPath();
     ctx.arc(X(j.x), Y(j.y), raio, 0, Math.PI * 2);
@@ -136,6 +174,7 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
     ctx.lineWidth = Math.max(1, raio * (pertoDaGrama ? 0.22 : 0.14));
     ctx.strokeStyle = pertoDaGrama ? 'rgba(255,255,255,0.95)' : 'rgba(0,0,0,0.55)';
     ctx.stroke();
+    }
     // barreira (Fase 9): anel branco tracejado nos defensores da barreira
     if (p.barreiraIds?.includes(j.id)) {
       ctx.save();
@@ -162,11 +201,13 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
       ctx.beginPath(); ctx.arc(X(j.x), Y(j.y), raio * 1.45, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
-    ctx.fillStyle = j.goleiro ? corContraste(cor) : clube.cores.numero;
-    ctx.font = `bold ${Math.round(raio * 1.05)}px system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(String(j.numero), X(j.x), Y(j.y) + raio * 0.05);
+    if (!comSprite) {
+      ctx.fillStyle = j.goleiro ? corContraste(cor) : clube.cores.numero;
+      ctx.font = `bold ${Math.round(raio * 1.05)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(j.numero), X(j.x), Y(j.y) + raio * 0.05);
+    }
     // Fase 9: cartão amarelo acumulado (retângulo no canto do jogador; só visual)
     if (j.amarelos) {
       const w = raio * 0.7, h = raio * 1.0;

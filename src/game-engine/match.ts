@@ -26,7 +26,7 @@ import { applyCollectiveInstructions, individualShiftX, TACTICS_PARAMS, validate
 import { advanceBall, applyShortPass, attachBall, carrySpeedFactorOf } from './ball';
 import { GK_POSITIONING_PARAMS, goalkeeperPositioningOf, goalkeeperPositioningTarget } from './shooting';
 import { addStoppage, freeKickWallTargets, enforceFreeKickDistances } from './fouls';
-import { crossRunTarget, anticipateReactionFactor, carrierDecision, carryTarget, choosePressers, individualOffBallTarget, looseBallChasers, tryTackle } from './decisions';
+import { resolveCrossArrival, crossRunTarget, anticipateReactionFactor, carrierDecision, carryTarget, choosePressers, individualOffBallTarget, looseBallChasers, tryTackle } from './decisions';
 
 function getPlayer(state: MatchState, id: string): Player {
   const p = state.roster[id];
@@ -434,7 +434,22 @@ function advance(s: MatchState, dt: number) {
     s.stats.home.possessionPct = (100 * s.stats.home.possessionSeconds) / tot;
     s.stats.away.possessionPct = 100 - s.stats.home.possessionPct;
   }
-  const got = advanceBall(s, dt);
+  let got = advanceBall(s, dt);
+  if (s.ball.cross?.arrived) {
+    const nEv = s.events.length;
+    const sideWon = resolveCrossArrival(s);
+    if (s.ball.cross) s.ball.cross = undefined;
+    const newEv = s.events.slice(nEv);
+    // cabeceio do cruzamento: mesma sequência de um chute do portador (gol -> saída; bloqueio -> bola livre; defesa/fora -> goleiro/rebote)
+    if (newEv.some((e) => e.type === 'goal')) kickoffAfterGoal(s, newEv.find((e) => e.type === 'goal')!.side === 'home' ? 'away' : 'home');
+    else if (newEv.some((e) => e.type === 'shotBlocked')) applyPossession(s, null);
+    else if (newEv.some((e) => e.type === 'save' || e.type === 'shotOffTarget')) {
+      const gk = s.players.find((p) => p.playerId === s.ball.carrierId);
+      applyPossession(s, gk ? gk.side : null);
+    } else if (sideWon) applyPossession(s, sideWon);
+    got = undefined;
+  }
+  if (s.ball.cross && !s.ball.flight) s.ball.cross = undefined; // voo interrompido (bola saiu)
   if (got) applyPossession(s, got.side);
   else if (s.ball.restart && s.possession !== s.ball.restart.side) applyPossession(s, s.ball.restart.side);
   else if (s.ball.freeKick && s.possession !== s.ball.freeKick.side) applyPossession(s, s.ball.freeKick.side); // Fase 9: tiro livre // Fase 9: lateral/escanteio

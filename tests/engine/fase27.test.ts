@@ -130,6 +130,7 @@ test('cruzamento: com instrução 71 no máximo o portador da ala cruza; conta c
   let cruzou = 0;
   let cabecou = 0;
   let cortou = 0;
+  let voaram = 0;
   for (let seed = 1; seed <= 40; seed++) {
     let s = novoJogo(seed);
     const c = home(s, 6);
@@ -146,13 +147,21 @@ test('cruzamento: com instrução 71 no máximo o portador da ala cruza; conta c
     s.rngState = seed * 7919;
     if (tryCross(s, car)) {
       cruzou++;
+      assert.equal(s.stats!.home.crosses, 1);
+      assert.ok(s.events.some((e) => e.type === 'cross' && /Cruzamento:/.test(e.text)));
+      // 28/12: a bola voa (z > 0) até a área; o duelo aéreo vem na chegada
+      let voou = false;
+      for (let i = 0; i < 60 && (s.ball.flight || i === 0); i++) {
+        s = step(s, 0.1);
+        if (s.ball.z > 1) voou = true;
+      }
       const st = s.stats!.home;
-      assert.equal(st.crosses, 1);
       if ((st.headers ?? 0) > 0) cabecou++;
       if (s.events.some((e) => /Cortou o cruzamento/.test(e.text))) cortou++;
-      assert.ok(s.events.some((e) => e.type === 'cross' && /Cruzamento:/.test(e.text)));
+      if (voou) voaram++;
     }
   }
+  assert.ok(voaram >= 20, `bola voou (z>1) em ${voaram}/${cruzou}`);
   assert.ok(cruzou >= 30, `cruzou ${cruzou}/40`);
   assert.ok(cabecou > 0 && cortou > 0, `cabeceios ${cabecou}, cortes ${cortou}`);
 });

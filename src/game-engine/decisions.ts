@@ -42,8 +42,6 @@ export const DECISION_PARAMS = {
   /** tempo (s) com a bola antes de decidir, para Tomada de decisão 1 e 100 */
   holdSecondsMax: 2.5,
   /** 20 (24/12): Tomada de decisão só acelera a decisão com adversário a ≤ esta distância (m); com espaço, segue conduzindo (holdSecondsMax) */
-  /** 27/12: calibração global (não é regra do Ricardo): multiplica o valor da decisão de chutar; compensa o gasto de energia suavizado (jogadores mais rápidos no fim) para manter ~25 chutes */
-  shotCalibration: 0.88,
   pressedDistance: 3.5,
   holdSecondsMin: 0.8,
   /** sem boa opção, reavalia depois deste intervalo (s) */
@@ -440,6 +438,8 @@ export function evaluatePassOptions(s: MatchState, carrier: PlayerMatchState): P
       // 20–30 m no pé pesa como antes; o risco do passe longo cresce só acima de 30 m
       const risk = kind === 'long' ? (K.longPassPenalty * Math.max(0, d - PASS_PARAMS.launchMinDistance)) / 10 : kind === 'launch' ? K.launchPenalty : 0;
       let score = DECISION_PARAMS.weightProgress * vert * progress + (DECISION_PARAMS.weightOpenness * openness + DECISION_PARAMS.weightLane * lane) * safety - risk;
+      // 28/12 (resp. Ricardo: mais jogadas pela ponta; PROVISÓRIO): no ataque, passe para quem está na ala vale mais
+      if (Math.abs(target.y - PITCH_WIDTH / 2) >= CROSS_PARAMS.minWideness && thirdOf(s, mate) >= 1 && !mate.isGoalkeeper) score += CROSS_PARAMS.wingPassBonus;
       // 55: pressionado na saída, o lado que o adversário deixa aberto fica mais atraente
       if (sideBias !== 0) score += sideBias * Math.sign(target.y - carrier.pos.y);
       out.push({ receiverId: mate.playerId, score, kind });
@@ -468,12 +468,12 @@ function pressDirectionOf(s: MatchState, defSide: Side): { delta: number; rightY
  * SIMPLIFICAÇÃO: o cruzamento que chega é resolvido na hora (a bola não voa visivelmente até o alvo).
  */
 export const CROSS_PARAMS = {
-  baseChance: 0.5,
+  baseChance: 0.8,
   perLevel: 0.2,
   /** corredor lateral: distância mínima do eixo central do campo (m) */
-  minWideness: 14,
+  minWideness: 11,
   /** o portador deve estar a até esta distância (m) da linha de fundo adversária */
-  maxFromGoalLine: 32,
+  maxFromGoalLine: 38,
   /** alvos: dentro desta distância (m) do centro do gol */
   targetRadius: 20,
   deliveryMin: 0.3,
@@ -487,6 +487,16 @@ export const CROSS_PARAMS = {
   runners: 3,
   runDepthMeters: 9,
   runSpreadMeters: 5,
+  /** raio (m) do ponto de queda em que o duelo aéreo acontece */
+  arrivalRadius: 4.5,
+  /** ponta: a partir de quantos metros do eixo (no campo de ataque) a condução tende à linha lateral, e quanto (m) por alvo */
+  wingDriftFrom: 11,
+  wingDriftMeters: 3,
+  /** espera (s) do ponta com a bola pelos companheiros na área, e passo de nova decisão */
+  waitForRunnersMaxSeconds: 4,
+  waitStepSeconds: 0.4,
+  /** bônus na nota de passe para companheiro na ala (>= minWideness do eixo) a partir do meio-campo */
+  wingPassBonus: 0,
 } as const;
 
 /**
@@ -498,6 +508,8 @@ export const CROSS_PARAMS = {
 export function crossRunTarget(s: MatchState, ps: PlayerMatchState, target: Vec2): Vec2 {
   const K = CROSS_PARAMS;
   const b = s.ball;
+  // bola de cruzamento no ar: o alvo corre ao ponto de queda
+  if (b.cross && b.flight && b.cross.targetId === ps.playerId) return { ...b.flight.to };
   if (!b.carrierId || b.restart || b.freeKick || b.kickoff || ps.isGoalkeeper || ps.playerId === b.carrierId) return target;
   const carrier = s.players.find((p) => p.playerId === b.carrierId);
   if (!carrier || carrier.side !== ps.side || carrier.isGoalkeeper) return target;
@@ -526,9 +538,17 @@ export function tryCross(s: MatchState, carrier: PlayerMatchState): boolean {
   if (Math.abs(goalX - carrier.pos.x) > K.maxFromGoalLine) return false;
   const goal = { x: goalX, y: PITCH_WIDTH / 2 };
   const mates = s.players.filter((p) => p.side === carrier.side && !p.isGoalkeeper && p.playerId !== carrier.playerId && dist(p.pos, goal) <= K.targetRadius);
-  if (mates.length === 0) return false;
   // Frequência de finalizações 0 (individual 69 ou coletiva 33): o time não procura finalizar, então não cruza
   if ((individualOf(s, carrier)?.withBall?.shotFrequency ?? withBallLevel(s, carrier.side, 'shotFrequency') + 5) <= 0) return false;
+  if (mates.length === 0) {
+    // 28/12: ainda não há ninguém na área: com espaço, o ponta segue conduzindo um pouco enquanto os companheiros chegam (corridas à área)
+    const heldFor = s.timeSeconds - (s.ball.carrierSince ?? s.timeSeconds);
+    if (heldFor < K.waitForRunnersMaxSeconds && nearestOpponentDistance(s, carrier) > DECISION_PARAMS.pressedDistance) {
+      s.ball.nextDecisionAt = s.timeSeconds + K.waitStepSeconds;
+      return true;
+    }
+    return false;
+  }
   const own = individualOf(s, carrier)?.withBall?.crossBall;
   const level = own !== undefined ? own : withBallLevel(s, carrier.side, 'crossFrequency') + 5;
   const chance = Math.max(0, Math.min(0.9, K.baseChance * (1 + K.perLevel * (level - 5))));
@@ -556,37 +576,61 @@ export function tryCross(s: MatchState, carrier: PlayerMatchState): boolean {
     s.ball.carrierId = undefined;
     return true;
   }
-  const opp = s.players.filter((p) => p.side !== carrier.side && !p.isGoalkeeper);
-  const defender = opp.length ? opp.reduce((a, b) => (dist(b.pos, target.pos) < dist(a.pos, target.pos) ? b : a)) : undefined;
-  const A = score(target);
+  // 28/12 (resp. Ricardo): a bola VOA (altura z, `ball.flight`) até a área; o duelo aéreo acontece na chegada (`resolveCrossArrival`)
+  launchBall(s, carrier, { ...target.pos }, crosser.attributes.technical.crossing / 100, undefined);
+  s.ball.cross = { side: carrier.side, targetId: target.playerId, crosserId: carrier.playerId, duelDraw, cornerDraw };
+  return true;
+}
+
+/** Pontuação aérea de ataque (Cabeceio ofensivo/Impulsão + 72) e de defesa (Cabeceio defensivo/Impulsão + 95). */
+function aerialAttackScore(s: MatchState, p: PlayerMatchState): number {
+  const pl = s.roster[p.playerId]!;
+  return pl.attributes.technical.offensiveHeading * 0.6 + pl.attributes.physical.jumping * 0.4 +
+    CROSS_PARAMS.positionForCrossesPerLevel * 100 * ((individualOf(s, p)?.withBall?.positionForCrosses ?? 5) - 5) / 5;
+}
+
+/**
+ * Chegada do cruzamento (a bola terminou o voo): duelo aéreo entre o melhor atacante e o defensor mais próximo do ponto de queda
+ * (até `arrivalRadius` m). Atacante vence -> cabeceio (finalização H = 1); defensor vence -> corta (30% escanteio, senão fica com a bola);
+ * ninguém por perto -> a bola fica livre (rola). Devolve o lado que ficou com a bola (para a posse) ou undefined.
+ */
+export function resolveCrossArrival(s: MatchState): Side | undefined {
+  const K = CROSS_PARAMS;
+  const c = s.ball.cross;
+  if (!c) return undefined;
+  const crossing = s.ball.pos;
+  s.ball.cross = undefined;
+  const atk = s.players.filter((p) => p.side === c.side && !p.isGoalkeeper && p.playerId !== c.crosserId && dist(p.pos, crossing) <= K.arrivalRadius);
+  const defs = s.players.filter((p) => p.side !== c.side && !p.isGoalkeeper && dist(p.pos, crossing) <= K.arrivalRadius);
+  const defender = defs.length ? defs.reduce((a, b) => (dist(b.pos, crossing) < dist(a.pos, crossing) ? b : a)) : undefined;
+  const attacker = atk.length ? atk.reduce((a, b) => (aerialAttackScore(s, b) > aerialAttackScore(s, a) ? b : a)) : undefined;
+  const st = s.stats?.[c.side];
+  const dir = attackDirection(c.side, s.period);
+  const goalX = dir > 0 ? PITCH_LENGTH : 0;
+  const defendWin = (d: PlayerMatchState) => {
+    const dst = s.stats?.[d.side];
+    if (dst) dst.interceptions++;
+    s.events.push({ t: s.timeSeconds, type: 'interception', side: d.side, text: `Cortou o cruzamento: ${s.roster[d.playerId]!.name}` });
+    if (c.cornerDraw < K.defenderCornerChance) ballOutOfPlay(s, { x: goalX, y: crossing.y < PITCH_WIDTH / 2 ? 0 : PITCH_WIDTH }, d.side, 'block');
+    else attachBall(s, d);
+    return d.side;
+  };
+  if (!attacker) return defender ? defendWin(defender) : undefined;
   let D = 40;
   if (defender) {
     const dp = s.roster[defender.playerId]!;
     D = dp.attributes.technical.defensiveHeading * 0.6 + dp.attributes.physical.jumping * 0.4 +
       K.aerialDuelsPerLevel * 100 * (individualOf(s, defender)?.withoutBall?.aerialDuels ?? 0) / 10;
   }
-  const pAtk = Math.max(0.1, Math.min(0.9, 0.5 + (A - D) / K.duelScale));
-  if (duelDraw < pAtk) {
-    st && (st.headers = (st.headers ?? 0) + 1);
-    attachBall(s, target);
-    s.events.push({ t: s.timeSeconds, type: 'cross', side: carrier.side, text: `Cabeceio: ${targetPl.name}` });
-    const out = tryShot(s, target, { header: true });
-    if (!out) {
-      // sem chute possível (ex.: fora do alcance): a bola fica com ele
-    }
-    return true;
+  const pAtk = Math.max(0.1, Math.min(0.9, 0.5 + (aerialAttackScore(s, attacker) - D) / K.duelScale));
+  if (c.duelDraw < pAtk) {
+    if (st) st.headers = (st.headers ?? 0) + 1;
+    attachBall(s, attacker);
+    s.events.push({ t: s.timeSeconds, type: 'cross', side: c.side, text: `Cabeceio: ${s.roster[attacker.playerId]!.name}` });
+    tryShot(s, attacker, { header: true });
+    return c.side;
   }
-  if (defender) {
-    const dst = s.stats?.[defender.side];
-    if (dst) dst.interceptions++;
-    s.events.push({ t: s.timeSeconds, type: 'interception', side: defender.side, text: `Cortou o cruzamento: ${s.roster[defender.playerId]!.name}` });
-    if (cornerDraw < K.defenderCornerChance) {
-      ballOutOfPlay(s, { x: goalX, y: carrier.pos.y < PITCH_WIDTH / 2 ? 0 : PITCH_WIDTH }, defender.side, 'block');
-    } else {
-      attachBall(s, defender);
-    }
-  }
-  return true;
+  return defender ? defendWin(defender) : undefined;
 }
 
 /**
@@ -722,7 +766,11 @@ export function carryTarget(s: MatchState, carrier: PlayerMatchState): Vec2 {
   const dir = attackDirection(carrier.side, s.period);
   const limit = dir > 0 ? PITCH_LENGTH - DECISION_PARAMS.carryStopFromGoalLine : DECISION_PARAMS.carryStopFromGoalLine;
   const x = carrier.pos.x + dir * DECISION_PARAMS.carryAheadMeters;
-  return { x: dir > 0 ? Math.min(limit, x) : Math.max(limit, x), y: Math.max(2, Math.min(PITCH_WIDTH - 2, carrier.pos.y)) };
+  // 28/12 (resp. Ricardo: mais jogadas pela ponta; PROVISÓRIO): quem já está aberto no campo de ataque tende a ir para a linha lateral
+  const off = carrier.pos.y - PITCH_WIDTH / 2;
+  const attackHalf = (carrier.pos.x - PITCH_LENGTH / 2) * dir > 0;
+  const drift = attackHalf && Math.abs(off) >= CROSS_PARAMS.wingDriftFrom && !carrier.isGoalkeeper ? Math.sign(off) * CROSS_PARAMS.wingDriftMeters : 0;
+  return { x: dir > 0 ? Math.min(limit, x) : Math.max(limit, x), y: Math.max(2, Math.min(PITCH_WIDTH - 2, carrier.pos.y + drift)) };
 }
 
 /** Posição prevista da bola livre daqui a `t` s (rolando com desaceleração). */
@@ -1006,7 +1054,7 @@ export function tryShot(s: MatchState, carrier: PlayerMatchState, opts: { header
   const level = individualOf(s, carrier)?.withBall?.shotFrequency ?? withBallLevel(s, carrier.side, 'shotFrequency') + 5;
   const formationBias = SHOT_FORMATION_BIAS[(carrier.side === 'home' ? s.homeSetup : s.awaySetup).formationWithBall] ?? 1;
   // cabeceio de cruzamento (27/12): já decidido pela jogada do cruzamento, não passa pelo limite de decisão do chute
-  if (!opts.header && !((value * formationBias * DECISION_PARAMS.shotCalibration) > shotDecisionThreshold(level))) return undefined;
+  if (!opts.header && !((value * formationBias) > shotDecisionThreshold(level))) return undefined;
   // Pé dominante (resp. 26/12): o ângulo da condução e o espaço/tempo decidem o pé do chute (sem sorteio).
   const weakFoot = !opts.header && shootsWithWeakFoot(s, carrier);
   const A = finisherRating(shooter, { header: !!opts.header, distance: inp.distance, weakFoot });

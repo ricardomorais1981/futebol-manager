@@ -27,6 +27,7 @@ export {
   passReadSecondsOf,
   tryShot,
   tryCross,
+  resolveCrossArrival,
   crossRunTarget,
   CROSS_PARAMS,
   shootsWithWeakFoot,

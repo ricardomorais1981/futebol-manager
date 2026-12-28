@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PROPORCAO, calcularEscala, desenharCampo, desenharPartida } from './pitch';
 import type { PartidaView } from './viewModel';
 import { t } from './i18n';
+import { carregarSprites } from './sprites';
 
 export function FootballField({ partida, analise = true }: { partida: PartidaView | null; analise?: boolean }) {
   const caixaRef = useRef<HTMLDivElement | null>(null);
@@ -27,6 +28,7 @@ export function FootballField({ partida, analise = true }: { partida: PartidaVie
 
   // redimensionamento mantendo proporção
   useEffect(() => {
+    carregarSprites(() => desenhar());
     const caixa = caixaRef.current, canvas = canvasRef.current;
     if (!caixa || !canvas) return;
     const ajustar = () => {

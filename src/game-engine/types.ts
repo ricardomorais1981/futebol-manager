@@ -397,6 +397,8 @@ export interface BallState {
   carrierId?: string;
   /** Resp. 6 (30/11): voo de um lançamento/chutão pelo alto (aditivo; ausente = bola rasteira). `z` segue uma parábola. */
   flight?: { to: Vec2; remaining: number; total: number; apex: number };
+  /** 28/12 (uso interno): cruzamento com a bola no ar; o duelo aéreo é resolvido quando o voo termina (`arrived`). */
+  cross?: { side: Side; targetId: string; crosserId: string; duelDraw: number; cornerDraw: number; arrived?: boolean };
   /** Fase 6: destinatário do passe em andamento (ausente se não há passe em curso). */
   intendedReceiverId?: string;
   /** Fase 6 (uso interno): quem fez o último passe e quando (s de jogo). */
@@ -419,7 +421,7 @@ export interface BallState {
   /** Fase 9: bola parada de reinício (lateral/escanteio) esperando o cobrador; só o time `side` pode dominá-la. Some quando alguém a domina. */
   restart?: { type: RestartType; side: Side };
   /** Fase 9 (24/12): tiro livre (após falta) esperando o cobrador; só o time `side` pode dominar a bola. Campo separado de `restart` para não ampliar RestartType. */
-  freeKick?: { side: Side; /** 25/12 (Regra 13): ids dos defensores da barreira a 9,15 m (falta direta perto do gol); ausente = sem barreira */ wall?: string[] };
+  freeKick?: { side: Side; /** 28/12 (resp. Ricardo): instante (s de jogo) a partir do qual a bola pode ser cobrada; antes disso fica parada com a barreira visível */ readyAt?: number; /** 25/12 (Regra 13): ids dos defensores da barreira a 9,15 m (falta direta perto do gol); ausente = sem barreira */ wall?: string[] };
   /** Fase 6: adversário (1, PROVISÓRIO) que pressiona o portador com autoPlay. */
   presserId?: string;
   /** Resp. 5 (30/11): todos os pressionadores do portador (o 1º = presserId). Ausente = nenhum. */

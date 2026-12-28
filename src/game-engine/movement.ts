@@ -25,7 +25,7 @@ export const MOVEMENT_PARAMS = {
   /** gasto basal de energia por segundo de jogo (≈ 21,6 em 90 min) */
   baseDrainPerSecond: 0.004,
   /** 27/12: fração do gasto que resta com energia 0 (gasto × (piso + (1 − piso)·energia/100)); 1 = sem suavização */
-  drainTaperFloor: 0.12,
+  drainTaperFloor: 0.5,
   /** gasto extra por segundo correndo na velocidade máxima, para Resistência física 1 e 100 */
   sprintDrainLowStamina: 0.3,
   sprintDrainHighStamina: 0.1,

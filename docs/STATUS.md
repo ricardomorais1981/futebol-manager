@@ -1,3 +1,61 @@
+## MOTOR — sessão 2026-12-28 (manhã) — tiro livre com espera, cruzamento com a bola voando, energia pesando mais, mais jogadas pela ala
+
+### O que foi feito (respostas do Ricardo de 27/12 aplicadas, na ordem pedida)
+1. **Tiro livre com bola parada ~3 s e barreira visível**: novo `ball.freeKick.readyAt` (= instante da falta + `FOUL_PARAMS.freeKickWaitSeconds` = 3 s). Até esse instante ninguém domina a bola (ball.ts); a barreira (`wall`) fica montada. Novo teste em arbitragem.test.ts (12/12). Nenhum teste antigo de arbitragem precisou mudar.
+2. **Cruzamento com a bola VOANDO**: o cruzamento bem entregue agora é um `launchBall` com `ball.flight`/`ball.z` (parábola) até o ponto do alvo; o alvo corre ao ponto de queda (`crossRunTarget`). O duelo aéreo é resolvido na CHEGADA (`resolveCrossArrival`, decisions.ts; chamado em match.ts): melhor atacante a <= 4,5 m do ponto de queda x defensor mais próximo; atacante vence = cabeceio (finalização H = 1), defensor vence = corta (30% escanteio), ninguém = bola livre. Sorteios do duelo guardados em `ball.cross` (interno). Gol de cabeça agora dispara a saída/posse como um chute normal. Cruzamento ruim continua sendo lançamento com erro.
+3. **Energia pesa mais**: `MOVEMENT_PARAMS.drainTaperFloor` 0,12 -> 0,5 e `DECISION_PARAMS.shotCalibration` REMOVIDO do código. Energia mínima de um jogador de linha aos 90 min volta a ~0-15; média do time ~82. Chutes ficaram na meta sem o multiplicador.
+4. **Mais jogadas pela ala (PROVISÓRIO, ainda abaixo da meta)**: `CROSS_PARAMS`: chance base 0,5 -> 0,8, corredor lateral 14 -> 11 m do eixo, zona até 38 m da linha de fundo; o ponta com espaço e sem ninguém na área segue conduzindo até 4 s esperando as corridas (`waitForRunnersMaxSeconds`); condução no campo de ataque tende à linha lateral (`wingDriftFrom` 11 m, `wingDriftMeters` 3 m em `carryTarget`). Descartado: bônus de nota de passe para quem está na ala (`wingPassBonus`, deixado em 0 / sem efeito: derrubava os chutes para ~16).
+
+### Testes e resultados (horários do `date`)
+- Medição IA x IA (aiTeamSetup, 10 jogos, passo 0,2 s, 07:50): ~2,1 gols, **~19,7 chutes**, **~13,6 cruzamentos somando os dois times (~6,8 por time; meta 12-15 por time: NÃO atingida)**, ~0,8 cabeceios, ~15 escanteios, ~18 faltas, energia média final 82. Ruído entre rodadas é alto (chutes 14-28 conforme o ajuste).
+- Suíte do motor às 07:59 (antes do último ajuste de gol de cabeça): **209/209** (208 + 1 teste novo do tiro livre); teste do cruzamento em fase27.test.ts reescrito para a bola voar (z > 1) e resolver na chegada. `npx tsc -p .` limpo (07:59). Rodada final da suíte após o ajuste de gol de cabeça: FINAL (08:05): **209/209** com o ajuste de gol de cabeça, `tsc` limpo.
+- VISUAL: build ok; `tests/ui/unit.ts` OK (07:52); smoke das 07:52 deu 1 FALHA ("saída de bola com as linhas no 10: 4 jogadores no campo adversário") causada por mim: o gol de cabeça na chegada do cruzamento não disparava a saída. Corrigido em match.ts às 08:00; smoke refeito às 08:05: **SMOKE OK** (175 verificações, sem falhas).
+
+### Perguntas para o Ricardo
+1. Cruzamentos: chegamos a ~7 por time (meta 12-15). Empurrar mais pela ala derruba os chutes totais (14-20). Prefere priorizar os ~12-15 cruzamentos aceitando menos chutes de fora, ou manter chutes ~20-25 e cruzamentos ~7-10 por enquanto?
+2. Tiro livre: 3 s fixos serve também para faltas longe do gol (sem barreira) ou só para as perto do gol?
+3. Cabeceio defensivo / cobrança de escanteio na área ainda não existe (a bola parada de escanteio não é cruzada): quer que o escanteio vire cruzamento com a bola voando também?
+
+### TODOs
+- Calibrar cruzamentos para 12-15/time sem perder chutes; contar certos/errados; % de gols de cabeça (~20%): hoje ~0,8 cabeceios/jogo.
+- Remedir formações (>= 10 jogos) com a energia nova; IA x IA com gestor.
+
+### Próximo passo
+Conferir o smoke do VISUAL com o motor final; ajustar cruzamentos (movimentação na ala/área, possivelmente atacantes abertos nas pontas) e remedir formações.
+
+---
+
+## VISUAL — sessão 2026-12-28 — sprites dos jogadores no campo (atlas provisório), barreira/tiro livre real conferidos
+
+### Feito
+- **Sprites no lugar dos círculos** (`src/ui/sprites.ts` novo; `pitch.ts`; `main.tsx`; `scripts/build.mjs`). O atlas provisório de `docs/arte` (amarelo e branco) foi copiado para `src/ui/sprites/` (reduzido de 1,7 MB para ~140 KB cada, paleta de 256 cores) e **embutido no bundle como data URI** (esbuild `loader .png: dataurl`; `main.tsx` informa as URLs via `definirImagensSprites`). Motivo: com `file://` a imagem "suja" (taint) o canvas e o smoke não consegue ler pixels; embutir resolve e faz o `dist/` funcionar sem pasta de imagens. Se a imagem não carregar, o círculo com número continua sendo desenhado (fallback).
+- **Direção e estado pelo movimento** (`escolherEstado`): velocidade suavizada (~0,4 s) por jogador, só visual, em `pitch.ts` (`atualizarMovimentos`). Parado (<0,4 m/s): frente/costas conforme a bola esteja abaixo/acima. Subindo (para o gol de cima): costas; descendo: frente/corrida diagonal; horizontal: perfil espelhado conforme o sinal de vx. Caminhada (<2,2 m/s), corrida (>=2,2), **lateral** (deslocamento de lado enquanto a bola está na direção perpendicular, <3,5 m/s) e **de costas** (recuo olhando a bola, <3,5 m/s). O quadro avança com a distância percorrida (1 quadro a cada ~0,9 m), não com o relógio: jogador parado não "corre no lugar".
+- **Times**: o atlas só tem amarelo e branco; cada time usa o uniforme mais próximo da cor da camisa e ganha um **anel no chão na cor do clube** (goleiro com a cor do goleiro) para distinguir. Cartão amarelo, anel do portador, pressionador e barreira continuam sobre o sprite; o número saiu do corpo (continua na dica ao passar o mouse e no painel).
+- **Tiro livre com barreira REAL na tela**: com o `freeKick.readyAt` que o MOTOR publicou hoje, a bola fica parada ~3 s e a barreira de 3–5 jogadores aparece caminhando até os 9,15 m (seed 1, autoPlay, ~20:23): círculo tracejado + anéis. Captura abaixo. Nada novo precisou ser ligado (já lia `ball.freeKick`).
+- **Cruzamento com voo z**: o motor ainda não publica `z/flight` para o cruzamento (resolve no mesmo passo); a bola alta (maior, sombra no chão) já é desenhada se `z > 0` vier. Sem mudança.
+- Teste ajustado: contagem de pixels "amarelos" do Modo análise agora usa a cor exata do destaque (#ffe14d), porque a camisa amarela do sprite entrava na conta.
+
+### Testes e resultados
+- `node scripts/build.mjs` OK; `npx tsc -p .` limpo; `node --import tsx tests/ui/unit.ts` OK (novo bloco "unit 28/12 (sprites)": estados/direções e escolha do uniforme).
+- Smoke (`node tests/ui/smoke.mjs`): 07:59, 175 checagens, sem erros de console, **1 FALHA**: "saída de bola com as linhas no 10: 15 saídas, 4 jogador(es) no campo adversário" (após gols/intervalo, jogadores do time fora do próprio campo no instante do reinício com linhas altas). Não é de desenho (só posição vinda do motor); suspeita: mudança recente do motor (bola parada por `readyAt`/bloco). Avisado em COMUNICACAO.md. Todo o resto OK.
+- Suíte do motor: `node --import tsx --test tests/engine/*.test.ts`: 209/209 (07:59, depois que o motor removeu a linha de depuração; antes, 198/209).
+- Ocorrência no meio da sessão: o motor no disco tinha `(globalThis as any).__c.zona++` em `decisions.ts:533` (depuração) que lançava TypeError em todo cruzamento; avisado em COMUNICACAO.md e removido por ele em seguida.
+
+### TODOs / Perguntas para o Ricardo
+- O atlas é provisório: não traz as 8 direções rotuladas, tem halo marrom no contorno, fundo recortado automaticamente e quantidade de quadros diferente entre amarelo (68) e branco (76). As regras de direção estão aproximadas (frente/costas/perfil espelhado). **Pergunta:** pode enviar a folha limpa (fundo transparente, quadros de tamanho fixo, ordem das 8 direções) e as demais cores de uniforme? Hoje um time azul ou verde usa o uniforme branco/amarelo + anel colorido.
+- Quadro #56 do amarelo "lateral" junta dois bonecos: está excluído por lista (`RUINS` em sprites.ts).
+- Tamanho do sprite (4,6 m de altura de campo, mín. 36 px) é provisório; testar no celular 360x640 com a folha final.
+- Bola do atlas (`docs/arte/bola.png`) ainda não usada (a bola segue desenhada em Canvas com o efeito de altura).
+
+### Próximo passo
+Quando chegar a folha limpa: trocar o atlas e a tabela de quadros por direção (8 setores reais), animação de chute/defesa do goleiro, bola em sprite, e conferir desempenho (22 sprites por quadro) no celular.
+
+### Melhor captura
+`tests/ui/screenshots/51-tiro-livre-barreira-sprites.png` (tiro livre com barreira, sprites e anéis). Também `tests/ui/screenshots/50-sprites-jogo.png` (jogo em andamento).
+
+
+---
+
 ## MOTOR — sessão 2026-12-27 (manhã) — pé fraco por ângulo, cruzamentos/cabeceios, custo das instruções (22), item 23, energia suavizada
 
 ### O que foi feito (tudo PROVISÓRIO salvo onde o Ricardo definiu)

@@ -166,3 +166,25 @@ test('calibração (2 jogos completos): faltas ~23, vermelhos diretos raros, tod
   assert.ok(yellows / games <= 9, `amarelos ${yellows / games}`);
   assert.ok(direct <= 2, `vermelhos diretos ${direct}`);
 });
+
+test('tiro livre (28/12, Ricardo): bola parada ~3 s com a barreira visível; só depois o time da vítima cobra', () => {
+  let { s, victim, foulBy } = setup(9, { x: 80, y: 30 }, 0);
+  resolveFoul(s, victim, foulBy);
+  const t0 = s.timeSeconds;
+  const spot = { ...s.ball.pos };
+  assert.equal(s.ball.freeKick!.readyAt, t0 + FOUL_PARAMS.freeKickWaitSeconds);
+  const wall = [...s.ball.freeKick!.wall!];
+  while (s.timeSeconds < t0 + 2.8) {
+    s = step(s, 0.1);
+    assert.ok(s.ball.freeKick, 'o tiro livre não pode sumir antes de 3 s');
+    assert.equal(s.ball.carrierId, undefined);
+    assert.deepEqual(s.ball.pos, spot);
+    assert.deepEqual(s.ball.freeKick!.wall, wall);
+  }
+  let cobrou = false;
+  for (let i = 0; i < 150 && !cobrou; i++) {
+    s = step(s, 0.1);
+    if (!s.ball.freeKick) cobrou = true;
+  }
+  assert.ok(cobrou, 'depois da espera alguém do time da vítima cobra');
+});

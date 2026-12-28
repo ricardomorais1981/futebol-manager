@@ -485,7 +485,7 @@ try {
     const amarelos = () => page.$eval('canvas#campo', (c) => {
       const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
       let n = 0;
-      for (let i = 0; i < d.length; i += 4) if (d[i] > 235 && d[i + 1] > 205 && d[i + 2] < 120) n++;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 245 && d[i + 1] > 215 && d[i + 1] < 235 && d[i + 2] > 60 && d[i + 2] < 100) n++; // #ffe14d exato (a camisa amarela dos sprites tem azul < 60)
       return n;
     });
     const btnA = await page.getAttribute('[data-testid=btn-analise]', 'aria-pressed');

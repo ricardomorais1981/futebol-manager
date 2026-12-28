@@ -17,6 +17,7 @@ await build({
   format: 'iife', // iife para abrir via file:// sem servidor
   target: 'es2020',
   jsx: 'automatic',
+  loader: { '.png': 'dataurl' }, // sprites embutidos no bundle: abre via file:// sem tainted canvas (smoke lê pixels)
   minify: process.argv.includes('--minify'),
   sourcemap: true,
   define: { 'process.env.NODE_ENV': '"production"' },

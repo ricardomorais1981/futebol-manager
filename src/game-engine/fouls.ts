@@ -8,6 +8,8 @@ import { createRng, nextFloat } from './rng';
 import { PITCH_LENGTH, PITCH_WIDTH, type CardReason, type MatchState, type PlayerMatchState, type Side, type Vec2 } from './types';
 
 export const FOUL_PARAMS = {
+  /** 28/12 (Ricardo): tiro livre com a bola parada ~3 s, barreira visível, antes de cobrar */
+  freeKickWaitSeconds: 3,
   /** chance de um desarme que falhou virar falta (atributos neutros, Intensidade 5) */
   baseChance: 0.05,
   /** dentro da própria grande área o defensor tem muito mais cuidado: multiplica a chance (PROVISÓRIO; sem isso saíam ~20 pênaltis por jogo) */
@@ -257,7 +259,7 @@ export function resolveFoul(s: MatchState, victim: PlayerMatchState, foulBy: Pla
     s.cards[foulBy.playerId] = c;
   }
   if (!ctx.inBox) {
-    s.ball = { pos: spot, vel: { x: 0, y: 0 }, z: 0, freeKick: { side: victim.side }, lastTouchSide: victim.side };
+    s.ball = { pos: spot, vel: { x: 0, y: 0 }, z: 0, freeKick: { side: victim.side, readyAt: s.timeSeconds + FOUL_PARAMS.freeKickWaitSeconds }, lastTouchSide: victim.side };
     // Regra 13: barreira em falta direta perto do gol (os defensores mais próximos da linha bola→gol)
     if (ctx.goalDistance <= FOUL_PARAMS.wallMaxDistance) {
       const n = wallSizeFor(ctx.goalDistance);
@@ -268,7 +270,7 @@ export function resolveFoul(s: MatchState, victim: PlayerMatchState, foulBy: Pla
         .sort((a, b) => Math.hypot(a.pos.x - mid.x, a.pos.y - mid.y) - Math.hypot(b.pos.x - mid.x, b.pos.y - mid.y))
         .slice(0, n)
         .map((p) => p.playerId);
-      if (wall.length >= 3) s.ball.freeKick = { side: victim.side, wall };
+      if (wall.length >= 3) s.ball.freeKick = { side: victim.side, wall, readyAt: s.timeSeconds + FOUL_PARAMS.freeKickWaitSeconds };
     }
     enforceFreeKickDistances(s);
     return;
