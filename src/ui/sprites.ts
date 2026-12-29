@@ -82,3 +82,28 @@ export function desenharSprite(ctx: CanvasRenderingContext2D, u: Uniforme, est: 
   ctx.restore();
   return true;
 }
+
+// ---- bola em sprite (docs/arte/bola.png reduzida) ----
+let imgBola: HTMLImageElement | null = null;
+let bolaOk = false;
+let urlBola: string | undefined;
+export function definirImagemBola(u: string): void { urlBola = u; }
+export function carregarBola(cb?: () => void): void {
+  if (imgBola || typeof Image === 'undefined' || !urlBola) return;
+  const img = new Image();
+  img.onload = () => { bolaOk = true; cb?.(); };
+  img.onerror = () => { bolaOk = false; };
+  img.src = urlBola;
+  imgBola = img;
+}
+export function bolaPronta(): boolean { return bolaOk; }
+/** desenha a bola (sprite) centrada em (x,y) com raio r, girada em `rot` rad; false se a imagem não estiver pronta (fallback: círculo) */
+export function desenharBolaSprite(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, rot: number): boolean {
+  if (!bolaOk || !imgBola) return false;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.drawImage(imgBola, -r * 1.15, -r * 1.15, r * 2.3, r * 2.3);
+  ctx.restore();
+  return true;
+}

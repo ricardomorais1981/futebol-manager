@@ -1,3 +1,57 @@
+## VISUAL — sessão 2026-12-29 — bola em sprite, bola alta com o cruzamento voando conferida, celular 360x640
+
+### Feito
+- **Bola em sprite**: `docs/arte/bola.png` reduzida (48 px, `src/ui/sprites/bola.png`, embutida no bundle como data URI) e desenhada por `desenharBolaSprite` (`sprites.ts`; ligada em `pitch.ts`/`main.tsx`). Gira conforme o deslocamento. Se a imagem não carregar (ou sprites desligados), volta o círculo antigo.
+- **Bola alta com o cruzamento voando (motor de 28/12)**: conferido numa partida real (seed 3, ~31 s: z = 3,6 m no cruzamento "Matheus Ferraz -> Wesley Esteves"). Como o ápice típico é 2 + 0,08 x distância (~3-4 m), a escala saturava só em 12 m e quase não aparecia; agora satura em z = 4 m: a bola chega a ~2,3x o tamanho, sobe até 1,6 m de campo na tela, ganha contorno azul, sombra menor no chão e um fio fino sombra->bola. Antes/depois visíveis nas capturas.
+- **Celular 360x640**: altura mínima do sprite 36 -> 26 px (nos 360 px os jogadores se amontoavam); desktop não muda. Captura abaixo.
+- **Desempenho**: 22 sprites + bola, 360x640, 4x, Chrome headless sem GPU: ~60 fps (07:57). Sem mudança necessária.
+- **Falha antiga do smoke "saída de bola com as linhas no 10"**: NÃO reapareceu (2 smokes: 0 jogadores no campo adversário). Era do motor (gol de cabeça sem disparar a saída), já corrigido por ele em 28/12.
+
+### Testes e resultados (horários do `date`)
+- `node scripts/build.mjs` ok; `npx tsc -p .` limpo (07:47); `node --import tsx tests/ui/unit.ts` OK (07:47).
+- Smoke com o motor do disco: 07:38 (antes da bola) SMOKE OK; 07:55 (com a bola em sprite) **SMOKE OK**, 0 FALHAS, sem erros de console.
+- Suíte do motor às 07:50 (decisions.ts em edição pelo MOTOR): 207/209 (nº 52 e 171). Reexecução decisions+fase* às 07:57 (com `CROSS_PARAMS` novos): 38/39; ficou a nº 14 "Frequência 0 — o jogo não trava" (decisions.test.ts:277: 1 finalização onde se esperava 0; provável cabeceio na chegada do cruzamento ignorando Frequência 0). Avisado em COMUNICACAO.md; não editei o motor.
+
+### TODOs / Perguntas pendentes
+- Mesmas do dia 28/12: o atlas provisório (halo marrom, sem 8 direções rotuladas, quadros diferentes entre amarelo e branco). **Pergunta ao Ricardo:** pode enviar a folha limpa (fundo transparente, quadros fixos, 8 direções) e mais cores de uniforme? Se tiver a bola em mais quadros (giro/chute), troco o giro automático.
+- Bola do atlas tem halo escuro no contorno (bom no campo verde; conferir com folha final).
+- Mostrar `stats.crosses/headers` na tela só se o Ricardo pedir.
+
+### Próximo passo
+Com a folha limpa: trocar o atlas/8 direções, animação de chute e defesa do goleiro; sprite de cabeceio quando houver a arte; reconferir o celular com a folha final.
+
+### Melhor captura
+`tests/ui/screenshots/52-cruzamento-bola-alta.png` (cruzamento voando, bola em sprite grande com contorno azul e sombra). Celular: `tests/ui/screenshots/53-cruzamento-celular-360x640.png`.
+
+---
+
+## MOTOR — sessão 2026-12-29 (manhã) — calibração de cruzamentos testada e revertida; gestor da IA abre demais o jogo (achado)
+
+### O que foi feito
+1. **Cruzamentos: calibração testada, mas REVERTIDA (nenhuma mudança de código ficou no disco)**. Em IA x IA sem gestor (8-14 jogos, passo 0,25 s) testei combinações de `CROSS_PARAMS`: `minWideness` 11->8, `maxFromGoalLine` 38->45/55, `arrivalRadius` 4,5->6, `waitForRunnersMaxSeconds` 4->9. Com 8 / 45 / 6 / 9 chegou a ~22,5 cruzamentos por jogo (~11 por time) com ~18-21 chutes (antes: 12,5 cruzamentos e 18,5 chutes). Porém a suíte completa (07:55-08:00) acusou 2 falhas com maxFromGoalLine 55 (decisions "Frequência 0" e robustez "jogador fora do campo"), e com 8/45/6/9 o teste respostas0312 "15-35 finalizações, 1-5 gols" deu 8,7 gols/jogo (sementes do teste). Sem tempo para investigar, voltei aos valores originais (11 / 38 / 4,5 / 4); estado final = o de 28/12.
+2. **Achado (não corrigido)**: com o gestor da IA ligado (`simulateAiVsAi`) saem ~35-42 chutes e 4-7 gols por jogo, contra ~21 sem gestor. Só a reação tática (sem trocas) ~30 chutes; sem nenhuma revisão volta a ~21. As trocas por cansaço (energia pesa mais) e a postura ofensiva de quem perde inflam os chutes. Não mexi: critérios do gestor não foram definidos pelo Ricardo.
+
+### Testes e resultados (horários do `date`)
+- IA x IA sem gestor (07:51, 14 jogos, com 8/55/6/9): 3,2 gols, 21,3 chutes, 22,4 cruzamentos. Com 8/45/6/9 (08:02, 8 jogos): 3,25 gols, 18,0 chutes, 22,5 cruzamentos, 2,0 cabeceios. Com gestor (07:50, 10 jogos): 42,6 chutes, 7,7 gols.
+- Suíte completa com a calibração aplicada (08:00): 207/209 (as 2 falhas acima). Depois da reversão: `npx tsc -p .` limpo (08:03) e respostas0312 4/4, robustez+decisions 24/24 (08:01-08:04); a suíte completa NÃO foi refeita (reversão = código idêntico ao de 28/12, que estava 209/209).
+- Smoke/build do VISUAL: não rodei (sem tempo); pedi ao VISUAL em COMUNICACAO.md (a mensagem das 07:56 menciona mudança de parâmetros: ignorar, foi revertida).
+
+### Perguntas para o Ricardo
+1. (repete a de 28/12) Cruzamentos ~11 por time com chutes ~21: serve, ou quer subir mais (12-15) aceitando menos chutes?
+2. O gestor da IA deixa o jogo muito aberto (35-42 chutes, 4-7 gols). Quer que a IA reaja menos (menos níveis por reação, ou trocas só no fim), ou é esperado que o jogo com gestor seja mais movimentado?
+(Perguntas 2 e 3 de 28/12 sobre tiro livre longe do gol e escanteio cruzado continuam abertas.)
+
+### TODOs
+- Reaplicar a calibração de cruzamentos (8 / 45 / 6 / 9) investigando o 8,7 gols/jogo do teste respostas0312 (ver se é cabeceio ou chute de longe) e o jogador fora do campo com maxFromGoalLine alto.
+- Remedir formações (>= 10 jogos) com a energia nova (não coube).
+- Cabeceios ainda ~1 por time (gols de cabeça ~20% como referência não medido); contar cruzamentos certos/errados.
+- Ajustar o gestor (trocas/postura) conforme a resposta.
+
+### Próximo passo
+Resposta do Ricardo sobre o gestor; remedir formações; contar gols de cabeça; conferir o smoke do VISUAL.
+
+---
+
 ## MOTOR — sessão 2026-12-28 (manhã) — tiro livre com espera, cruzamento com a bola voando, energia pesando mais, mais jogadas pela ala
 
 ### O que foi feito (respostas do Ricardo de 27/12 aplicadas, na ordem pedida)

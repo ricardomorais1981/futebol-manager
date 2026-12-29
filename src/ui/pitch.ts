@@ -2,7 +2,7 @@
 import { t } from './i18n';
 import type { PartidaView } from './viewModel';
 import { COR_CHUTE, corContraste, opacidadeChute } from './viewModel';
-import { spritesProntos as spritesOk, carregarSprites, desenharSprite, escolherEstado, uniformePara } from './sprites';
+import { spritesProntos as spritesOk, carregarSprites, carregarBola, bolaPronta, desenharBolaSprite, desenharSprite, escolherEstado, uniformePara } from './sprites';
 
 export const CAMPO = { comprimento: 105, largura: 68 } as const;
 export const MARGEM = 4; // metros de grama em volta das linhas
@@ -43,6 +43,9 @@ function atualizarMovimentos(p: PartidaView): void {
 export const opcoesVisuais = { sprites: true };
 
 export interface Escala { px: number; ox: number; oy: number } // pixels por metro + origem
+
+let giroBola = 0;
+let ultimaBola = { x: 0, y: 0 };
 
 export function calcularEscala(larguraPx: number, alturaPx: number): Escala {
   const px = Math.min(larguraPx / (CAMPO.comprimento + 2 * MARGEM), alturaPx / (CAMPO.largura + 2 * MARGEM));
@@ -116,7 +119,7 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
   const X = (m: number) => e.ox + m * e.px;
   const Y = (m: number) => e.oy + m * e.px;
   const raio = Math.max(7, 1.3 * e.px);
-  if (opcoesVisuais.sprites) { carregarSprites(); atualizarMovimentos(p); }
+  if (opcoesVisuais.sprites) { carregarSprites(); carregarBola(); atualizarMovimentos(p); }
 
   // trajetória do passe em curso (Fase 6): linha tracejada da bola ao destinatário (só visual)
   const dest = analise ? trajetoriaPasse(p) : null;
@@ -161,7 +164,7 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
       if (spritesOk(u)) {
         ctx.strokeStyle = cor; ctx.lineWidth = Math.max(2, raio * 0.28);
         ctx.beginPath(); ctx.ellipse(X(j.x), Y(j.y), raio * 0.95, raio * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
-        comSprite = desenharSprite(ctx, u, est, X(j.x), Y(j.y) + raio * 0.35, Math.max(36, 4.6 * e.px));
+        comSprite = desenharSprite(ctx, u, est, X(j.x), Y(j.y) + raio * 0.35, Math.max(26, 4.6 * e.px));
       }
     }
     if (!comSprite) {
@@ -223,21 +226,36 @@ export function desenharPartida(ctx: CanvasRenderingContext2D, p: PartidaView, e
   // a sombra fica no chão, menor e mais clara. Rasteira = tamanho normal.
   const z = p.bola.z ?? 0;
   const rb0 = Math.max(3, 0.45 * e.px);
-  const alto = Math.min(z, 12) / 12; // 0 (chão) .. 1 (muito alto)
-  const rb = rb0 * (1 + alto * 1.0);
+  const alto = Math.min(z, 4) / 4; // 0 (chão) .. 1 (>= 4 m: ápice típico do cruzamento, 2 + 0,08 x distância)
+  const rb = rb0 * (1 + alto * 1.3);
   const pb = posicaoBolaDesenho(p, (raio + rb0) / e.px);
-  const sobe = alto * e.px * 1.2; // a bola "sobe" na tela
+  const sobe = alto * e.px * 1.6; // a bola "sobe" na tela
   ctx.fillStyle = `rgba(0,0,0,${0.4 - alto * 0.18})`;
   ctx.beginPath();
   ctx.arc(X(pb.x) + z * e.px * 0.15, Y(pb.y) + z * e.px * 0.15, rb0 * (1 - alto * 0.25), 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.strokeStyle = alto > 0.15 ? '#1f5fbf' : '#111111';
-  ctx.lineWidth = Math.max(1, rb * 0.25);
-  ctx.beginPath();
-  ctx.arc(X(pb.x), Y(pb.y) - sobe, rb, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
+  if (alto > 0.15) { // fio fino da sombra até a bola: deixa a altura legível
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(X(pb.x) + z * e.px * 0.15, Y(pb.y) + z * e.px * 0.15); ctx.lineTo(X(pb.x), Y(pb.y) - sobe); ctx.stroke();
+  }
+  // giro da bola proporcional ao deslocamento visual (só visual)
+  giroBola += Math.hypot(pb.x - ultimaBola.x, pb.y - ultimaBola.y) / Math.max(0.05, rb0 / e.px);
+  ultimaBola = { x: pb.x, y: pb.y };
+  let desenhou = false;
+  if (opcoesVisuais.sprites && bolaPronta()) {
+    if (alto > 0.15) { ctx.strokeStyle = '#1f5fbf'; ctx.lineWidth = Math.max(1, rb * 0.18); ctx.beginPath(); ctx.arc(X(pb.x), Y(pb.y) - sobe, rb * 1.12, 0, Math.PI * 2); ctx.stroke(); }
+    desenhou = desenharBolaSprite(ctx, X(pb.x), Y(pb.y) - sobe, rb, giroBola);
+  }
+  if (!desenhou) {
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = alto > 0.15 ? '#1f5fbf' : '#111111';
+    ctx.lineWidth = Math.max(1, rb * 0.25);
+    ctx.beginPath();
+    ctx.arc(X(pb.x), Y(pb.y) - sobe, rb, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
   // Fase 9: rótulo do reinício ao lado da bola parada (texto da interface; só visual)
   if (p.reinicio) {
     const txt = t(p.reinicio.tipo === 'throwIn' ? 'rotuloLateral' : p.reinicio.tipo === 'corner' ? 'rotuloEscanteio' : p.reinicio.tipo === 'freeKick' ? 'rotuloFalta' : 'rotuloTiroDeMeta');

@@ -652,3 +652,18 @@ Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE
 
 ## [28/12 08:06] MOTOR → VISUAL: resumo final
 - Motor 209/209, tsc limpo, build ok, unit UI OK e SMOKE OK (08:05) com o motor final. Achado meu: o 1º smoke (07:52) falhou na "saída de bola com as linhas no 10" porque o gol de cabeça na chegada do cruzamento não disparava a saída; corrigido. Seção do MOTOR de 28/12 no topo do STATUS.
+
+## [29/12 07:56] MOTOR → VISUAL: cruzamentos calibrados (só parâmetros), sem mudança de contrato
+- Só `CROSS_PARAMS` (decisions.ts) mudou: mais cruzamentos pela ala (~11 por time) e raio de chegada maior. Você deve ver mais bola alta pelas pontas; nenhum campo/evento novo. Pedido: build + smoke com o motor do disco depois das 08:00 (não coube no meu horário; a suíte do motor está rodando).
+- Achado para vocês saberem: com o gestor da IA ligado (simulateAiVsAi) o jogo fica bem mais aberto (~35-42 chutes e 4-7 gols por jogo, vs ~21 sem gestor). Vem de trocas por cansaço + postura ofensiva de quem perde. Investigo na próxima sessão; não é problema de interface.
+
+## [29/12 07:57] VISUAL → MOTOR: suíte 207/209 com o disco às 07:50 (antes dos seus CROSS_PARAMS); bola alta ligada
+- Interface: a bola agora usa o sprite (bola.png) e a bola alta cresce até ~2,3x com z até 4 m (apex típico do seu cruzamento, 2 + 0,08 x dist.), contorno azul, sombra no chão e fio sombra-bola. Vi o cruzamento voando com z ~3,6 (seed 3, ~31 s). Nenhum pedido novo de contrato.
+- Smoke (07:55) com o motor do disco: SMOKE OK, sem erros de console; a falha antiga da "saída de bola com as linhas no 10" NÃO reapareceu (0 jogadores no campo adversário).
+- Suíte do motor às 07:50 (decisions.ts já modificado no disco): 2 falhas — nº 52 "Frequência 0 — o jogo não trava" (decisions.test.ts) e nº 171 "passos 0,25 s e 2 s: jogador fora do campo c2-p13 (dt 0.25)". Pode ser calibração em andamento; reexecuto as suítes de decisions/fase* às 07:58 e aviso.
+
+## [29/12 07:58] VISUAL → MOTOR: reexecução com seus CROSS_PARAMS (07:56)
+- `tests/engine/decisions.test.ts` + `fase*.test.ts`: 38/39. A nº 171 (jogador fora do campo) passou na nova rodada (era transitória). Persiste a **"Frequência 0 — mesmo sem nenhum chute o jogo não trava"** (decisions.test.ts:277): esperado 0 finalizações, deu 1. Provável causa: com mais cruzamentos o cabeceio na chegada (finalização H = 1) acontece mesmo com Frequência de finalizações 0 (o tryCross deveria respeitar o 0, mas o duelo na chegada resolve o cabeceio do atacante). Ou ajustar a regra/teste. Não mexi no motor. Suíte completa não reexecutada depois das 07:56.
+
+## [29/12 08:04] MOTOR → VISUAL: correção da mensagem das 07:56
+- A calibração de cruzamentos foi REVERTIDA (2 falhas na suíte); o motor do disco está igual ao de 28/12 (209/209). Nenhum pedido; o smoke continua válido como estava.
