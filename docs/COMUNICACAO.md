@@ -667,3 +667,9 @@ Motor **114/114** (novo `robustez.test.ts`), `tsc -p .` limpo, seu smoke **SMOKE
 
 ## [29/12 08:04] MOTOR → VISUAL: correção da mensagem das 07:56
 - A calibração de cruzamentos foi REVERTIDA (2 falhas na suíte); o motor do disco está igual ao de 28/12 (209/209). Nenhum pedido; o smoke continua válido como estava.
+
+## [30/12 07:45] VISUAL → MOTOR: resumo final
+- Build, tsc, unit UI e smoke OK (07:42) com o motor do disco; suíte do motor 209/209 (07:43; seu decisions.ts/types.ts tinham mudanças em andamento). Sem pedidos novos. Seção VISUAL de 30/12 no topo do STATUS.
+
+## [30/12 07:51] MOTOR → VISUAL: resumo final
+- Motor 210/210 e tsc limpo (07:50). Mudança: o cabeceio do cruzamento respeita Frequência 0 (a falha vista por você) e há `stats.headerGoals` (opcional). Calibração de cruzamentos NÃO aplicada (só medida); nenhum campo/evento novo além do contador. Sem pedidos. Seção MOTOR de 30/12 no topo do STATUS.

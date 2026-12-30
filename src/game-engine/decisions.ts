@@ -1054,6 +1054,8 @@ export function tryShot(s: MatchState, carrier: PlayerMatchState, opts: { header
   const level = individualOf(s, carrier)?.withBall?.shotFrequency ?? withBallLevel(s, carrier.side, 'shotFrequency') + 5;
   const formationBias = SHOT_FORMATION_BIAS[(carrier.side === 'home' ? s.homeSetup : s.awaySetup).formationWithBall] ?? 1;
   // cabeceio de cruzamento (27/12): já decidido pela jogada do cruzamento, não passa pelo limite de decisão do chute
+  // Frequência de finalizações 0 = nunca finaliza (resp. 01/12): vale também para o cabeceio da chegada do cruzamento
+  if (opts.header && level <= 0) return undefined;
   if (!opts.header && !((value * formationBias) > shotDecisionThreshold(level))) return undefined;
   // Pé dominante (resp. 26/12): o ângulo da condução e o espaço/tempo decidem o pé do chute (sem sorteio).
   const weakFoot = !opts.header && shootsWithWeakFoot(s, carrier);
@@ -1113,6 +1115,7 @@ export function tryShot(s: MatchState, carrier: PlayerMatchState, opts: { header
   });
   if (outcome === 'goal') {
     s.score[carrier.side]++;
+    if (opts.header && st) st.headerGoals = (st.headerGoals ?? 0) + 1;
     addStoppage(s);
     s.events.push({ t: s.timeSeconds, type: 'goal', side: carrier.side, text: `GOL! ${shooter.name}` });
     return 'goal';

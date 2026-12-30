@@ -359,3 +359,14 @@ test('saída de bola (autoPlay): adversários fora do círculo central e sem pre
   assert.ok(!s.ball.kickoff, 'a bola rolou (passe de saída) em até 10 s');
   assert.ok(s.events.some((e) => e.type === 'pass'));
 });
+
+test('30/12: Frequência 0 também zera o cabeceio na chegada do cruzamento; gols de cabeça <= cabeceios', () => {
+  let s = setup(2);
+  s.homeSetup = withInstructions(s.homeSetup, { withBall: { shotFrequency: 0 } });
+  s.awaySetup = withInstructions(s.awaySetup, { withBall: { shotFrequency: 0 } });
+  while (!s.finished) s = step(s, 1);
+  assert.equal(s.events.filter((e) => e.type === 'shot').length, 0);
+  let t = setup(4);
+  while (!t.finished) t = step(t, 1);
+  for (const k of ['home', 'away'] as const) assert.ok((t.stats![k].headerGoals ?? 0) <= (t.stats![k].headers ?? 0));
+});

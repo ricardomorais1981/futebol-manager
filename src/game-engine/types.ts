@@ -556,6 +556,8 @@ export interface TeamMatchStats {
   /** 27/12: cruzamentos tentados e cabeceios resultantes (opcionais, aditivos) */
   crosses?: number;
   headers?: number;
+  /** 30/12: gols de cabeça (cabeceio na chegada do cruzamento) */
+  headerGoals?: number;
   /** Fase 9 (24/12): escanteios, faltas cometidas, cartões */
   corners: number;
   fouls: number;

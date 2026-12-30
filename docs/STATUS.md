@@ -1,3 +1,52 @@
+## MOTOR — sessão 2026-12-30 (manhã) — cabeceio respeita Frequência 0; gols de cabeça contados; calibração de cruzamentos medida, NÃO aplicada
+
+### Feito
+1. **Corrigido**: o cabeceio na chegada do cruzamento ignorava a Frequência de finalizações 0 (causa da falha "Frequência 0" que o VISUAL viu com a calibração). Agora `tryShot` com `header` retorna sem chutar quando o nível é 0 (decisions.ts). Sem efeito nos outros níveis.
+2. **Novo contador** `stats.headerGoals` (opcional, aditivo; types.ts) = gols de cabeça. Teste novo em decisions.test.ts (Frequência 0 sem chutes; gols de cabeça <= cabeceios).
+3. **Medido** (IA x IA sem gestor, 20 jogos, passo 0,5 s, 07:45): estado atual = 5,5 gols, 27 chutes, 10,4 cruzamentos, 0,65 cabeceios, 0,2 gols de cabeça por jogo (~4% dos gols; referência do documento ~20% não atingida). Com a calibração 8/45/6/9 (só medida, NÃO deixada no disco): 6,1 gols, 28 chutes, 17,5 cruzamentos, 1,7 cabeceios, 0,4 gols de cabeça (~6,5%). Os cruzamentos sobem, mas os gols por jogo já estão altos (5-6 com passo 0,5; o teste respostas0312 aceita até 6) e cabeceios seguem raros: manter os parâmetros até o Ricardo responder.
+
+### Testes e resultados
+- Suíte do motor 210/210 e `npx tsc -p .` limpo (07:50). decisions.test.ts 19/19 (07:43).
+
+### Perguntas para o Ricardo
+1. Cruzamentos ~10 por jogo (5 por time): serve, ou quer ~20 (mais bola alta pelas pontas), sabendo que sobem os gols/jogo e o cabeceio continua ~1-2 por jogo? (reforça a de 28/12.)
+2. Gols por jogo na IA x IA estão em 5-6 (sem gestor), acima do usual (~2,5-3). Quer calibrar a conversão para baixo (menos gols com os mesmos chutes)? Hoje não há regra definida.
+3. Gestor da IA abre o jogo (35-42 chutes): reagir menos, ou é esperado? (de 29/12, aberta.)
+4. Tiro livre longe do gol e escanteio cruzado (28/12) continuam abertas.
+
+### TODOs
+- Remedir formações (>= 10 jogos) com a energia nova (não coube).
+- Recalibrar gols/jogo e cruzamentos após as respostas; investigar jogador fora do campo com maxFromGoalLine alto antes de subir esse parâmetro.
+
+### Próximo passo
+Respostas 1-3 acima; depois recalibrar (cruzamentos, conversão, gestor) e remedir formações.
+
+---
+
+## VISUAL — sessão 2026-12-30 (manhã) — verificação com o motor do disco; sem arte nova, sem mudança de código
+
+### Feito
+- Nenhuma resposta nova do Ricardo em docs/RESPOSTAS.md e nenhuma arte nova em docs/arte/ (a folha limpa de sprites segue pendente). Não alterei código da interface: só conferência de integração.
+- Conferi com a ferramenta de imagem as capturas 52 (desktop, cruzamento com a bola alta e sprites) e 53 (celular 360x640): sprites legíveis, bola grande com sombra, placar/eventos/botões sem corte.
+- Motor do disco com mudanças em andamento (decisions.ts/types.ts, +5 linhas) no momento do teste.
+
+### Testes e resultados (horários do `date`)
+- `node scripts/build.mjs` ok; `npx tsc -p .` limpo; `tests/ui/unit.ts` OK (07:35).
+- Smoke (motor do disco): **SMOKE OK**, sem erros de console (07:42).
+- Suíte do motor: **209/209** (07:43).
+
+### TODOs / Perguntas para o Ricardo
+- Pendente desde 28/12: **pode enviar a folha limpa de sprites (fundo transparente, quadros de tamanho fixo, 8 direções rotuladas) e mais cores de uniforme?** Bola em mais quadros (giro/chute) também ajudaria.
+- Mostrar `stats.crosses/headers` na tela só se o Ricardo pedir.
+
+### Próximo passo
+Com a folha limpa: trocar atlas/8 direções, animação de chute e defesa do goleiro, sprite de cabeceio; reconferir o celular.
+
+### Melhor captura
+`tests/ui/screenshots/52-cruzamento-bola-alta.png` (celular: `tests/ui/screenshots/53-cruzamento-celular-360x640.png`).
+
+---
+
 ## VISUAL — sessão 2026-12-29 — bola em sprite, bola alta com o cruzamento voando conferida, celular 360x640
 
 ### Feito
