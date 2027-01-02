@@ -127,3 +127,6 @@ Manter como está (probabilidades 0,20 nas novas origens; ~8,7 escanteios/jogo, 
 
 ## 28/12/2026 — nova folha de sprites do Ricardo (amarelo e branco)
 - Folha 2 (`docs/arte/referencia-sprites-jogador-2.png`): dois uniformes (amarelo e branco), parado de frente/costas, corrida, caminhada, lateral, de costas, bola. Fundo escuro com brilho (não transparente). Recorte automático PROVISÓRIO gerado por `docs/arte/gerar_atlas.py` -> `atlas-jogador-amarelo.png`, `atlas-jogador-branco.png`, `atlas-jogador.json`, `bola.png`. Página de teste: `docs/arte/teste-sprites.html` (captura: `teste-sprites.png`). Limites: halo marrom no contorno, alguns quadros do amarelo "lateral" juntam dois bonecos, quantidade de quadros por faixa diferente entre os times (amarelo 68, branco 76), e as faixas não trazem as 8 direções rotuladas. PENDENTE para ligar ao jogo: folha limpa com fundo transparente, quadros de tamanho fixo e a ordem/direção de cada quadro.
+
+## 01/01/2027 — resposta do Ricardo (cruzamentos por jogo, pergunta 1 de 30/12)
+- **Cruzamentos:** ~10 por jogo em média (somando os dois times) está BOM. Manter os parâmetros atuais de cruzamento; NÃO aplicar a calibração 8/45/6/9. DEFINIDO (MOTOR). (Isso substitui a meta de 12-15 por time de 27/12.)
