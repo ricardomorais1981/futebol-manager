@@ -488,6 +488,8 @@ export interface MatchConfig {
 }
 
 export interface MatchState {
+  /** 01/01/2027: lados controlados pela IA (marcado por `aiManagerReview`); só eles "protegem a vantagem" quando ganham. */
+  aiSides?: { home?: boolean; away?: boolean };
   /** Fase 7: trajetória da última finalização (ausente até o 1º chute). */
   lastShot?: ShotTrajectory;
   timeSeconds: number; // tempo de jogo decorrido

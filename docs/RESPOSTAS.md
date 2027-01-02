@@ -130,3 +130,6 @@ Manter como está (probabilidades 0,20 nas novas origens; ~8,7 escanteios/jogo, 
 
 ## 01/01/2027 — resposta do Ricardo (cruzamentos por jogo, pergunta 1 de 30/12)
 - **Cruzamentos:** ~10 por jogo em média (somando os dois times) está BOM. Manter os parâmetros atuais de cruzamento; NÃO aplicar a calibração 8/45/6/9. DEFINIDO (MOTOR). (Isso substitui a meta de 12-15 por time de 27/12.)
+
+## 01/01/2027 — pedido do Ricardo (IA mais realista; não abrir tanto o jogo, principalmente ganhando)
+- **Ganhando, a IA mantém a posse**, passa com mais cuidado e NÃO arrisca passes, dribles nem chutes a não ser que a chance de acerto seja > 70%. DEFINIDO (MOTOR, feito em 01/01: `protectingLead`, `PROTECT_LEAD_PARAMS`, reação tática `protectingLead`). Interpretação (PROVISÓRIA): passe = estimativa geométrica (tipo, linha, marcação do receptor, técnica); chute = chance de ir no alvo; cruzamento = chance de a bola chegar à área; drible (segurar sob marcação) = desligado.

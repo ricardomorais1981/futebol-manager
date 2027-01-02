@@ -60,7 +60,7 @@ function timeScale(state: MatchState): number {
   return (state.halfLengthSeconds * 2) / 5400;
 }
 
-export type AiManagerReason = 'losing' | 'planFailingLowPossession' | 'planFailingFewShots';
+export type AiManagerReason = 'losing' | 'protectingLead' | 'planFailingLowPossession' | 'planFailingFewShots';
 
 export interface AiManagerAction {
   t: number;
@@ -127,6 +127,11 @@ const DELTA_ATTACK: Delta = {
   withBall: { attackVerticality: 1, attackDepth: 1 },
   withoutBall: { counterPress: 1 },
 };
+/** Ganhando: manter a posse, jogo paciente (a proteção de passes/dribles/chutes < 70% está em decisions.ts). */
+const DELTA_PROTECT: Delta = {
+  withBall: { attackVerticality: -1, shotFrequency: -1, attackDepth: -0.5, counterAttackSpeed: -0.5 },
+  withoutBall: {},
+};
 /** Postura reativa (posse baixa e plano falhando). */
 const DELTA_REACTIVE: Delta = {
   withBall: { counterAttackSpeed: 1, attackVerticality: 0.5 },
@@ -158,6 +163,8 @@ function applyDelta(cur: CollectiveInstructions, initial: CollectiveInstructions
 export function aiTacticReaction(state: MatchState, side: Side, mem: AiManagerMemory): AiManagerReason | null {
   const diff = state.score[side] - state.score[side === 'home' ? 'away' : 'home'];
   if (diff < 0) return 'losing';
+  // 01/01/2027 (resp. Ricardo): ganhando, a IA muda para postura de posse (menos vertical, menos chutes)
+  if (diff > 0) return 'protectingLead';
   const plan = aiPlanScore(state, side, mem);
   if (plan.windowSeconds < AI_MANAGER_PARAMS.minWindowSeconds * timeScale(state) || plan.score >= AI_MANAGER_PARAMS.planFailScore) return null;
   return plan.possessionShare < AI_MANAGER_PARAMS.lowPossessionShare ? 'planFailingLowPossession' : 'planFailingFewShots';
@@ -207,6 +214,8 @@ export function aiChooseSubstitutions(state: MatchState, side: Side, club: Club,
  */
 export function aiManagerReview(state: MatchState, side: Side, club: Club, memory: AiManagerMemory): { state: MatchState; memory: AiManagerMemory; actions: AiManagerAction[] } {
   const P = AI_MANAGER_PARAMS;
+  // marca o lado como controlado pela IA (ativa a proteção da vantagem nas decisões dos jogadores)
+  if (!state.aiSides?.[side]) state = { ...state, aiSides: { ...(state.aiSides ?? {}), [side]: true } };
   if (state.finished || state.timeSeconds < memory.nextReviewT) return { state, memory, actions: [] };
   const mem: AiManagerMemory = structuredClone(memory);
   const sc = timeScale(state);
@@ -222,11 +231,11 @@ export function aiManagerReview(state: MatchState, side: Side, club: Club, memor
   if (reason) {
     const setup = side === 'home' ? s.homeSetup : s.awaySetup;
     const cur = setup.instructions ?? defaultCollectiveInstructions();
-    const delta = reason === 'losing' ? DELTA_ATTACK : reason === 'planFailingLowPossession' ? DELTA_REACTIVE : DELTA_VERTICAL;
+    const delta = reason === 'protectingLead' ? DELTA_PROTECT : reason === 'losing' ? DELTA_ATTACK : reason === 'planFailingLowPossession' ? DELTA_REACTIVE : DELTA_VERTICAL;
     const next = applyDelta(cur, mem.initial, delta);
     if (JSON.stringify(next) !== JSON.stringify(cur)) {
       s = setCollectiveInstructions(s, side, next);
-      const label = { losing: 'perdendo: postura ofensiva', planFailingLowPossession: 'plano falhando (pouca posse): postura reativa', planFailingFewShots: 'plano falhando (poucos chutes): jogo mais vertical' }[reason];
+      const label = { losing: 'perdendo: postura ofensiva', protectingLead: 'ganhando: manter a posse', planFailingLowPossession: 'plano falhando (pouca posse): postura reativa', planFailingFewShots: 'plano falhando (poucos chutes): jogo mais vertical' }[reason];
       const text = `Mudança tática (${side === 'home' ? 'casa' : 'visitante'}): ${label}`;
       s = { ...s, events: [...s.events, { t, type: 'tacticChange', side, text }] };
       actions.push({ t, kind: 'tactic', reason, text });

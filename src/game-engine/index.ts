@@ -39,6 +39,9 @@ export {
   INDIVIDUAL_INSTRUCTIONS_WITH_EFFECT,
   progressionDeltaOf,
   tryClearance,
+  protectingLead,
+  passSuccessEstimate,
+  PROTECT_LEAD_PARAMS,
 } from './decisions';
 export { BALL_PARAMS, PASS_PARAMS, RESTART_PARAMS, applyLongBall, ballOutOfPlay, launchSpeedFor, maxControlSpeedOf, carrySpeedFactorOf } from './ball';
 export {

@@ -1,3 +1,27 @@
+## MOTOR — sessão 2026-01-01 (pedido do Ricardo) — IA ganhando protege a vantagem (posse, passes seguros, sem riscos < 70%)
+
+### Feito
+- `MatchState.aiSides` (marcado por `aiManagerReview`): só o time da IA protege; o do gestor humano não muda.
+- `protectingLead` (ganhando): passes só com estimativa de acerto >= 70% (`passSuccessEstimate`; sem opção, segura até o tempo máximo e passa no mais seguro), progresso do passe pesa 0,35, decide antes (nota mínima e tempo ×0,6), sem drible; chute só se a chance de ir no alvo >= 70%; cruzamento só se a chance de a bola chegar à área >= 70%.
+- `ai-manager.ts`: nova reação tática `protectingLead` (menos vertical, menos chutes/profundidade/contra-ataque) sempre que a IA ganha.
+- Cruzamentos: resposta do Ricardo (10/jogo está bom) mantida, calibração 8/45/6/9 NÃO aplicada.
+
+### Medições (IA x IA com gestor, 12 jogos, dt 1 s)
+- Antes: 5,9 gols, 37 chutes por jogo; time que ganha: 51% da posse, 1,9 chutes/10 min.
+- Depois: 2,9 gols, 22 chutes por jogo; time que ganha: 65% da posse, ~0,04 chutes/10 min.
+
+### Testes
+- Novo `tests/engine/ia-protege-vantagem.test.ts`; `ai-manager.test.ts` ajustado (ganhando agora reage). Suíte do motor e `tsc` limpos; smoke da interface OK.
+
+### Perguntas para o Ricardo
+1. "Chance de acerto" do chute = ir no alvo (>= 70%) serve, ou quer a chance de GOL? (quase nunca passaria de 70%.)
+2. Quer o mesmo cuidado com o empate nos minutos finais?
+
+### Próximo passo
+Respostas acima; depois, se quiser, remedir com mais jogos e recalibrar o gestor quando PERDE (ainda abre o jogo).
+
+---
+
 ## MOTOR — sessão 2026-12-30 (manhã) — cabeceio respeita Frequência 0; gols de cabeça contados; calibração de cruzamentos medida, NÃO aplicada
 
 ### Feito

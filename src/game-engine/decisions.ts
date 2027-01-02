@@ -394,7 +394,42 @@ function distToSegment(p: Vec2, a: Vec2, b: Vec2): number {
   return Math.hypot(p.x - (a.x + vx * t), p.y - (a.y + vy * t));
 }
 
+/**
+ * 01/01/2027 (resp. Ricardo): IA mais realista — GANHANDO, a IA mantém a posse e passa com cuidado; só arrisca
+ * passe, drible (segurar a bola sob marcação), cruzamento ou chute com chance de acerto acima de `minSuccess` (70%).
+ * Vale só para lados marcados em `state.aiSides` (o time do gestor humano não é afetado). "Chance de acerto":
+ * passe = estimativa geométrica (`passSuccessEstimate`); chute = chance de ir no alvo (1 − parcela para fora);
+ * cruzamento = chance de a bola chegar à área. Estimativas e fatores PROVISÓRIOS.
+ */
+export const PROTECT_LEAD_PARAMS = {
+  minSuccess: 0.7,
+  /** peso do progresso (verticalidade) do passe enquanto protege a vantagem */
+  progressWeight: 0.35,
+  /** nota mínima e tempo máximo segurando a bola × este fator (passa antes, sem driblar) */
+  minScoreFactor: 0.6,
+  holdFactor: 0.6,
+  baseShort: 0.97,
+  baseLong: 0.86,
+  baseLaunch: 0.62,
+} as const;
+
+export function protectingLead(s: MatchState, side: Side): boolean {
+  return !!s.aiSides?.[side] && s.score[side] > s.score[side === 'home' ? 'away' : 'home'];
+}
+
+/** Estimativa (0–1) de o passe chegar ao companheiro: tipo, linha de passe, marcação do receptor e técnica do passador. */
+export function passSuccessEstimate(kind: 'short' | 'long' | 'launch', laneMin: number, open: number, passer: Player): number {
+  const K = PROTECT_LEAD_PARAMS;
+  const base = kind === 'short' ? K.baseShort : kind === 'long' ? K.baseLong : K.baseLaunch;
+  const lane = kind === 'launch' ? 1 : Math.min(1, 0.35 + 0.65 * (laneMin / DECISION_PARAMS.laneMargin));
+  const receiver = Math.min(1, 0.8 + 0.2 * (open / 4));
+  const tech = kind === 'launch' ? passer.attributes.technical.launching : kind === 'long' ? passer.attributes.technical.longPassing ?? passer.attributes.technical.shortPassing : passer.attributes.technical.shortPassing;
+  return Math.max(0, Math.min(1, base * lane * receiver * (0.85 + 0.15 * (tech / 100))));
+}
+
 export interface PassOption {
+  /** 01/01/2027: estimativa de acerto do passe (0–1) */
+  success?: number;
   receiverId: string;
   score: number; // nota "real" (sem ruído)
   /** resp. 6: curto (≤ 20 m), longo (20–40 m, no pé) ou lançamento (> 30 m, pelo alto, no espaço) */
@@ -411,6 +446,8 @@ export function evaluatePassOptions(s: MatchState, carrier: PlayerMatchState): P
   const riskLevel = individualOf(s, carrier)?.withBall?.riskyPasses ?? 0;
   const safety = Math.max(0, 1 - K.riskyPassesSafetyPerLevel * riskLevel);
   const vert = Math.max(0, 1 + DECISION_INSTRUCTION_PARAMS.verticalityPerLevel * withBallLevel(s, carrier.side, 'attackVerticality')) * (1 + K.preferForwardPerLevel * fwdLevel) * (1 + K.riskyPassesProgressPerLevel * riskLevel);
+  const protect = protectingLead(s, carrier.side);
+  const passerPl = s.roster[carrier.playerId]!;
   const pd = pressDirectionOf(s, carrier.side === 'home' ? 'away' : 'home');
   const sideBias = s.ball.presserId && thirdOf(s, carrier) < 2 ? K.pressDirectionScorePerLevel * pd.delta * pd.rightY : 0;
   for (const mate of s.players) {
@@ -437,12 +474,13 @@ export function evaluatePassOptions(s: MatchState, carrier: PlayerMatchState): P
       const openness = Math.min(2, open / 5);
       // 20–30 m no pé pesa como antes; o risco do passe longo cresce só acima de 30 m
       const risk = kind === 'long' ? (K.longPassPenalty * Math.max(0, d - PASS_PARAMS.launchMinDistance)) / 10 : kind === 'launch' ? K.launchPenalty : 0;
+      if (protect) progress = Math.max(0, progress) * PROTECT_LEAD_PARAMS.progressWeight;
       let score = DECISION_PARAMS.weightProgress * vert * progress + (DECISION_PARAMS.weightOpenness * openness + DECISION_PARAMS.weightLane * lane) * safety - risk;
       // 28/12 (resp. Ricardo: mais jogadas pela ponta; PROVISÓRIO): no ataque, passe para quem está na ala vale mais
       if (Math.abs(target.y - PITCH_WIDTH / 2) >= CROSS_PARAMS.minWideness && thirdOf(s, mate) >= 1 && !mate.isGoalkeeper) score += CROSS_PARAMS.wingPassBonus;
       // 55: pressionado na saída, o lado que o adversário deixa aberto fica mais atraente
       if (sideBias !== 0) score += sideBias * Math.sign(target.y - carrier.pos.y);
-      out.push({ receiverId: mate.playerId, score, kind });
+      out.push({ receiverId: mate.playerId, score, kind, success: passSuccessEstimate(kind, laneMin, open, passerPl) });
     }
   }
   return out;
@@ -560,6 +598,8 @@ export function tryCross(s: MatchState, carrier: PlayerMatchState): boolean {
   s.rngState = rng.state;
   if (draw >= chance) return false;
   const crosser = s.roster[carrier.playerId]!;
+  // ganhando (IA): só cruza se a chance de a bola chegar à área for > 70%
+  if (protectingLead(s, carrier.side) && 1 - lerp(K.deliveryMin, K.deliveryMax, crosser.attributes.technical.crossing / 100) < PROTECT_LEAD_PARAMS.minSuccess) return false;
   const score = (p: PlayerMatchState) => {
     const pl = s.roster[p.playerId]!;
     return pl.attributes.technical.offensiveHeading * 0.6 + pl.attributes.physical.jumping * 0.4 +
@@ -670,7 +710,10 @@ export function carrierDecision(s: MatchState, carrier: PlayerMatchState): strin
       }
     }
   }
-  const options = evaluatePassOptions(s, carrier);
+  const allOptions = evaluatePassOptions(s, carrier);
+  // ganhando (IA): só passes com chance de acerto > 70% (se não houver, segura até o tempo máximo e então passa no mais seguro)
+  const safeOptions = protectingLead(s, carrier.side) ? allOptions.filter((o) => (o.success ?? 1) >= PROTECT_LEAD_PARAMS.minSuccess) : allOptions;
+  const options = safeOptions;
   const rng = createRng(s.rngState);
   const sd = lerp(DECISION_PARAMS.perceptionSdMax, DECISION_PARAMS.perceptionSdMin, pl.attributes.technical.vision);
   let best: PassOption | undefined;
@@ -685,11 +728,12 @@ export function carrierDecision(s: MatchState, carrier: PlayerMatchState): strin
   s.rngState = rng.state;
   const held = s.timeSeconds - (b.carrierSince ?? s.timeSeconds);
   const prog = progressionDeltaOf(s, carrier);
-  const drib = dribblingLevelOf(s, carrier);
-  const minScore = DECISION_PARAMS.minScore + DESCRIBED_INSTRUCTION_PARAMS.progressionMinScorePerLevel * prog +
+  const protect = protectingLead(s, carrier.side);
+  const drib = protect ? 0 : dribblingLevelOf(s, carrier);
+  const minScore = (protect ? PROTECT_LEAD_PARAMS.minScoreFactor : 1) * DECISION_PARAMS.minScore + DESCRIBED_INSTRUCTION_PARAMS.progressionMinScorePerLevel * prog +
     DESCRIBED_INSTRUCTION_PARAMS.dribblingMinScorePerLevel * drib;
   const maxHold = DECISION_PARAMS.forcePassAfterSeconds * (1 + DESCRIBED_INSTRUCTION_PARAMS.progressionHoldPerLevel * prog) *
-    (1 + DESCRIBED_INSTRUCTION_PARAMS.dribblingHoldPerLevel * drib);
+    (1 + DESCRIBED_INSTRUCTION_PARAMS.dribblingHoldPerLevel * drib) * (protect ? PROTECT_LEAD_PARAMS.holdFactor : 1);
   // Sem nenhuma opção de passe (todos longe demais) e sem ninguém pressionando, o portador ficava parado
   // na linha de condução por muitos minutos: depois de um tempo longo, lança o companheiro mais próximo.
   if (!best && held >= DECISION_PARAMS.noOptionForcePassSeconds) {
@@ -702,6 +746,11 @@ export function carrierDecision(s: MatchState, carrier: PlayerMatchState): strin
       applyLongBall(s, carrier.playerId, mate.playerId, 'launch');
       return mate.playerId;
     }
+  }
+  if (!best && protect && allOptions.length > 0 && held >= maxHold) {
+    // nada acima de 70%: depois do tempo máximo, passa no mais seguro em vez de perder a bola segurando
+    best = allOptions.reduce((a, b) => ((b.success ?? 0) > (a.success ?? 0) ? b : a));
+    bestPerceived = Infinity;
   }
   if (best && (bestPerceived >= minScore || held >= maxHold)) {
     if (best.kind === 'short') applyShortPass(s, carrier.playerId, best.receiverId);
@@ -1057,6 +1106,8 @@ export function tryShot(s: MatchState, carrier: PlayerMatchState, opts: { header
   // Frequência de finalizações 0 = nunca finaliza (resp. 01/12): vale também para o cabeceio da chegada do cruzamento
   if (opts.header && level <= 0) return undefined;
   if (!opts.header && !((value * formationBias) > shotDecisionThreshold(level))) return undefined;
+  // ganhando (IA): só chuta com chance de acerto (ir no alvo) acima de 70%
+  if (!opts.header && protectingLead(s, carrier.side) && 1 - wideShareOf(shooter, inp.distance) < PROTECT_LEAD_PARAMS.minSuccess) return undefined;
   // Pé dominante (resp. 26/12): o ângulo da condução e o espaço/tempo decidem o pé do chute (sem sorteio).
   const weakFoot = !opts.header && shootsWithWeakFoot(s, carrier);
   const A = finisherRating(shooter, { header: !!opts.header, distance: inp.distance, weakFoot });

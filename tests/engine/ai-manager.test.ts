@@ -64,12 +64,12 @@ test('Fase 8 (IA em jogo): perdendo → postura ofensiva, evento tacticChange, i
   for (const k of Object.keys(fin.withoutBall) as Array<keyof typeof fin.withoutBall>) assert.ok(Math.abs(fin.withoutBall[k] - mem.initial.withoutBall[k]) <= AI_MANAGER_PARAMS.maxShift);
 });
 
-test('Fase 8 (IA em jogo): ganhando com plano ok não muda; plano falhando (empate, pouca posse) → reativa', () => {
+test('Fase 8 (IA em jogo): ganhando → manter a posse (01/01: antes não mudava nada); plano falhando (empate, pouca posse) → reativa', () => {
   const { s } = setupMatch();
   let st = step(s, 1000);
   const mem = aiManagerInit(st, 'home');
   st = { ...st, score: { home: 1, away: 0 } };
-  assert.equal(aiTacticReaction(st, 'home', mem), null);
+  assert.equal(aiTacticReaction(st, 'home', mem), 'protectingLead');
   // empate, janela longa, adversário com toda a posse e todos os chutes
   const stats = structuredClone(st.stats!);
   stats.away.possessionSeconds += 500;
